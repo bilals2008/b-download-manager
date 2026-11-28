@@ -7,7 +7,7 @@ import { BrowserSettings } from "@/components/settings/browser-settings";
 import { ConnectionsSettings } from "@/components/settings/connections-settings";
 import { DownloadsSettings } from "@/components/settings/downloads-settings";
 import { DebridSettings } from "@/components/settings/debrid-settings";
-import { RemoteSettings } from "@/components/settings/remote-settings";
+
 import { TorrentSettings } from "@/components/settings/torrent-settings";
 import {
   GeneralSettings,
@@ -410,8 +410,7 @@ export function SettingsDialog({
         return <ProxySettings settings={settings} onChange={update} />;
       case "debrid":
         return <DebridSettings />;
-      case "remote":
-        return <RemoteSettings />;
+
       case "torrent":
         return <TorrentSettings />;
 

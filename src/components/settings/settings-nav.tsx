@@ -23,7 +23,7 @@ export type SettingsPageId =
   | "connections"
   | "proxy"
   | "debrid"
-  | "remote"
+
   | "torrent"
   | "advanced"
   | "about";
@@ -110,12 +110,7 @@ export const SETTINGS_GROUPS: readonly {
         glyph: "sites",
         descriptionKey: "settings.debrid.description",
       },
-      {
-        id: "remote",
-        labelKey: "settings.remote",
-        glyph: "dial-up",
-        descriptionKey: "settings.remote.description",
-      },
+
       {
         id: "torrent",
         labelKey: "settings.torrent",

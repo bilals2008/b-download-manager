@@ -195,14 +195,6 @@ impl AppState {
         self.settings_file.load(Ordering::SeqCst)
     }
 
-    /// The folder the application keeps its own data in, when it has been
-    /// told where. The device list of the phone remote lives there.
-    pub fn data_directory(&self) -> Option<PathBuf> {
-        self.data_directory
-            .lock()
-            .expect("data dir lock poisoned")
-            .clone()
-    }
 
     /// The engine's settings as they are saved.
     pub fn engine_settings(&self) -> EngineSettings {

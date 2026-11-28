@@ -22,7 +22,7 @@ mod prefs;
 mod progress;
 mod proxy;
 mod queue;
-mod remote;
+
 mod schedule;
 mod settings_store;
 mod share;
@@ -164,17 +164,7 @@ pub fn run() {
             // The proxy script is fetched with the same client policy as
             // everything else, and fetched again now and then.
             proxy::start(app.handle().clone());
-            // The phone remote is off until the reader turns it on; when it
-            // is on, it starts with the application so a paired phone finds
-            // it on the same address.
-            if state.engine_settings().remote_enabled {
-                if let Err(error) = remote::start(app.handle(), &state) {
-                    idm_core::log::write(
-                        "warn",
-                        &format!("the phone remote is on but could not start: {error}"),
-                    );
-                }
-            }
+
             // A copied link is offered while the application is in the tray.
             clipboard::start(app.handle().clone());
             // The queue's schedule is read on a clock, so a window that opens
@@ -245,10 +235,7 @@ pub fn run() {
             get_queue,
             schedule::queue_schedule,
             schedule::set_queue_schedule,
-            remote::remote_set_enabled,
-            remote::remote_status,
-            remote::remote_pairing_code,
-            remote::remote_revoke,
+
             torrent::torrent_start,
             torrent::torrent_lookup,
             torrent::torrent_jobs,

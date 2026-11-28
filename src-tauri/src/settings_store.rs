@@ -123,7 +123,7 @@ pub struct EngineSettings {
     /// Whether a phone on the same home network may list, add, pause, resume
     /// and remove downloads after a one-time pairing. Off by default: the
     /// listener binds only when the reader turns it on.
-    pub remote_enabled: bool,
+
     /// Whether a finished BitTorrent download keeps uploading to the swarm.
     /// Off by default: uploading after the file is complete is a choice with
     /// a cost the reader sees coming.
@@ -182,7 +182,7 @@ impl Default for EngineSettings {
             power_off_after_queue: false,
             debrid_auto_unlock: false,
             mcp_enabled: false,
-            remote_enabled: false,
+
             torrent_seeding: false,
             torrent_upload_kbps: 0,
             torrent_seed_ratio: 2.0,

@@ -2060,18 +2060,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "idm-remote"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.4.3",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "subtle",
- "tokio",
-]
-
-[[package]]
 name = "idm-torrent"
 version = "0.1.0"
 dependencies = [
@@ -2647,7 +2635,6 @@ dependencies = [
  "idm-core",
  "idm-crash",
  "idm-debrid",
- "idm-remote",
  "idm-torrent",
  "reqwest 0.12.28",
  "reqwest 0.13.5",
