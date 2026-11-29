@@ -504,7 +504,13 @@ export type ThemePreference =
   | "graphite"
   | "bloom"
   | "bloom-dark"
-  | "hive";
+  | "hive"
+  | "porcelain-ember"
+  | "arctic-breeze"
+  | "sage-linen"
+  | "obsidian-ember"
+  | "midnight-pine"
+  | "midnight-harbor";
 
 /** The saved values, in one place so the loader and the picker agree. */
 const THEME_PREFERENCES: readonly ThemePreference[] = [
@@ -519,6 +525,12 @@ const THEME_PREFERENCES: readonly ThemePreference[] = [
   "bloom",
   "bloom-dark",
   "hive",
+  "porcelain-ember",
+  "arctic-breeze",
+  "sage-linen",
+  "obsidian-ember",
+  "midnight-pine",
+  "midnight-harbor",
 ];
 
 /**

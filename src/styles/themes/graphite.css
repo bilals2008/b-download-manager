@@ -3,7 +3,8 @@
   surfaces and squared corners. Finished work is chalk, never green, and red
   stays for destruction only.
 */
-:root[data-theme="graphite"] {
+:root[data-theme="graphite"],
+[data-theme="graphite"]:not(:root) {
   color-scheme: dark;
 
   --radius: 0.25rem;

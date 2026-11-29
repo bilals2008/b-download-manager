@@ -27,7 +27,13 @@ export function resolveTheme(preference: ThemePreference): ResolvedTheme {
  * this list when its canvas is pale.
  */
 export function isLightTheme(theme: ResolvedTheme): boolean {
-  return theme === "light" || theme === "bloom";
+  return (
+    theme === "light" ||
+    theme === "bloom" ||
+    theme === "porcelain-ember" ||
+    theme === "arctic-breeze" ||
+    theme === "sage-linen"
+  );
 }
 
 export function applyTheme(preference: ThemePreference): void {

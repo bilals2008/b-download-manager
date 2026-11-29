@@ -2,7 +2,8 @@
   Volt. The QuickPrompt palette: an ink-black canvas with a teal cast, cool
   cyan-grey text and an electric lime accent.
 */
-:root[data-theme="volt"] {
+:root[data-theme="volt"],
+[data-theme="volt"]:not(:root) {
   color-scheme: dark;
 
   --radius: 0.625rem;

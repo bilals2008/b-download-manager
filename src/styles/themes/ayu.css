@@ -3,7 +3,8 @@
   the editor theme of the same name uses. Green still marks finished work and
   red still destroys; only the inks change.
 */
-:root[data-theme="ayu"] {
+:root[data-theme="ayu"],
+[data-theme="ayu"]:not(:root) {
   color-scheme: dark;
 
   --radius: 0.625rem;

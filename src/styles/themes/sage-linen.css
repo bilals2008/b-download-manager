@@ -1,0 +1,97 @@
+/*
+  Sage & Linen. Natural linen paper with a deep sage accent: a calm, matte
+  light appearance whose green is quiet and only marks the action.
+*/
+:root[data-theme="sage-linen"],
+[data-theme="sage-linen"]:not(:root) {
+  color-scheme: light;
+
+  --background: #f7f6f0;
+  --foreground: #1e241e;
+  --card: #eeeee4;
+  --card-foreground: #1e241e;
+  --popover: #fdfcf8;
+  --popover-foreground: #1e241e;
+
+  --primary: #4a6b4f;
+  --primary-foreground: #ffffff;
+  --progress: #4a6b4f;
+
+  --progress-track: rgb(30 36 30 / 0.1);
+  --progress-active-from: #047857;
+  --progress-active-via: #0e7490;
+  --progress-active-to: #2563eb;
+  --progress-complete-from: #047857;
+  --progress-complete-to: #15803d;
+  --progress-paused-from: #5872a8;
+  --progress-paused-to: #445c88;
+  --progress-failed-from: #dc2626;
+  --progress-failed-to: #b91c1c;
+
+  --secondary: #e4e6da;
+  --secondary-foreground: #222a22;
+
+  --muted: #edeee4;
+  --muted-foreground: #4f584e;
+
+  --accent: #dbe5d4;
+  --accent-foreground: #1d2a1c;
+
+  --success: #34a853;
+  --success-foreground: #04130a;
+
+  --destructive: #a8342b;
+  --destructive-foreground: #ffffff;
+
+  --border: #d8d9c9;
+  --input: #77806f;
+  --ring: #4a6b4f;
+
+  --float-shadow:
+    0 18px 40px -22px rgb(29 42 28 / 0.24), 0 4px 12px -8px rgb(29 42 28 / 0.14);
+
+  --chrome-title: #eeeee4;
+  --chrome-title-text: #1e241e;
+  --chrome-menu: #f7f6f0;
+  --chrome-menu-text: #1e241e;
+  --chrome-menu-hover: #eef0e6;
+  --chrome-menu-active: #e3e6d8;
+  --chrome-toolbar: #f7f6f0;
+  --chrome-toolbar-text: #1e241e;
+  --chrome-toolbar-hover: #eef0e6;
+  --chrome-toolbar-active: #e3e6d8;
+  --chrome-popup: #fdfcf8;
+  --chrome-popup-hover: #eeeee4;
+  --chrome-row-alt: #faf9f4;
+  --chrome-muted: #4f584e;
+  --chrome-canvas: #f7f6f0;
+  --chrome-panel: #eeeee4;
+  --chrome-line: #d8d9c9;
+  --chrome-focus: #4a6b4f;
+  --chrome-danger: #a8342b;
+  --chrome-danger-text: #ffffff;
+  --chrome-error: #9c2f26;
+
+  --icon-green: #217a43;
+  --icon-green-bright: #1a6b3a;
+  --icon-green-deep: #12522b;
+  --icon-red: #b93227;
+  --icon-red-bright: #a8281d;
+  --icon-red-deep: #7c1f18;
+  --icon-silver: #5c655a;
+  --icon-silver-bright: #d7dccf;
+  --icon-silver-deep: #41483f;
+  --icon-purple: #7052ad;
+  --icon-purple-bright: #5b3f94;
+  --icon-purple-deep: #3c2a63;
+  --icon-blue: #4a63a8;
+  --icon-blue-bright: #3d5498;
+  --icon-blue-deep: #2f4176;
+  --icon-amber: #8a5906;
+  --icon-amber-bright: #9c6608;
+  --icon-amber-deep: #5f3b03;
+
+  --file-paper: #ffffff;
+  --file-paper-edge: #7c8778;
+  --file-mark: #ffffff;
+}

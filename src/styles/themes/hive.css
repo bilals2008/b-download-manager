@@ -3,7 +3,8 @@
   soft corners. The living comb behind the window is not part of the token
   layer; these are its inks.
 */
-:root[data-theme="hive"] {
+:root[data-theme="hive"],
+[data-theme="hive"]:not(:root) {
   color-scheme: dark;
 
   --radius: 0.875rem;

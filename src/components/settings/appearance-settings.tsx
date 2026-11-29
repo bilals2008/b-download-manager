@@ -1,28 +1,8 @@
-import { useId } from "react";
-
-import {
-  Section,
-  SettingRow,
-  SettingsPage,
-} from "@/components/settings/settings-page";
-import { ListBox } from "@/components/ui/listbox";
+import { ChoiceCard, ChoiceGroup } from "@/components/settings/choice-card";
+import { Section, SettingsPage } from "@/components/settings/settings-page";
+import { ThemePicker } from "@/components/settings/theme-picker";
 import { FONT_OPTIONS, WEIGHT_OPTIONS } from "@/lib/fonts";
-import type { Settings, ThemePreference, UiFont } from "@/lib/settings";
-
-/** The appearances in the order the page offers them. */
-const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: "auto", label: "Auto" },
-  { value: "light", label: "Light" },
-  { value: "bloom", label: "Bloom" },
-  { value: "bloom-dark", label: "Bloom Dark" },
-  { value: "dark", label: "Dark" },
-  { value: "cyberpunk", label: "Cyberpunk" },
-  { value: "volt", label: "Volt" },
-  { value: "softblack", label: "Soft Black" },
-  { value: "ayu", label: "Ayu Dark" },
-  { value: "graphite", label: "Graphite" },
-  { value: "hive", label: "Hive" },
-];
+import type { Settings } from "@/lib/settings";
 
 interface AppearanceSettingsProps {
   settings: Settings;
@@ -36,99 +16,74 @@ export function AppearanceSettings({
   return (
     <SettingsPage page="appearance">
       <Section title="Theme">
-        <SettingRow settingId="setting-theme" label="Theme">
-          <div className="w-52">
-            <ListBox
-              label="Theme"
-              value={settings.theme}
-              onChange={(theme) => onChange("theme", theme as ThemePreference)}
-              options={THEME_OPTIONS.map((option) => ({
-                ...option,
-                swatch: `var(--theme-swatch-${option.value})`,
-              }))}
-            />
-          </div>
-        </SettingRow>
+        <div
+          id="setting-theme"
+          tabIndex={-1}
+          data-setting-row=""
+          className="py-2.5 focus:outline-none"
+        >
+          <ThemePicker
+            value={settings.theme}
+            onChange={(theme) => onChange("theme", theme)}
+          />
+        </div>
       </Section>
 
       <Section title="Typography">
-        <SettingRow settingId="setting-font" label="Font">
-          <div className="w-52">
-            <FontChoice
-              value={settings.uiFont}
-              onChange={(font) => onChange("uiFont", font)}
-            />
-          </div>
-        </SettingRow>
-        <SettingRow settingId="setting-weight" label="Weight">
-          <Segmented
-            label="Weight"
-            value={settings.uiWeight}
-            onChange={(weight) => onChange("uiWeight", weight)}
-            options={WEIGHT_OPTIONS}
-          />
-        </SettingRow>
+        <div
+          id="setting-font"
+          tabIndex={-1}
+          data-setting-row=""
+          className="py-2.5 focus:outline-none"
+        >
+          <ChoiceGroup label="Font">
+            {FONT_OPTIONS.map((option) => (
+              <ChoiceCard
+                key={option.value}
+                label={option.label}
+                selected={settings.uiFont === option.value}
+                onSelect={() => onChange("uiFont", option.value)}
+              >
+                {/* The card is drawn in the face it names: `data-font` sets
+                    the stack on this element, not just on the root. */}
+                <span
+                  data-font={option.value}
+                  aria-hidden="true"
+                  className="flex h-9 items-center justify-center bg-background font-sans text-base text-foreground"
+                >
+                  Aa
+                </span>
+              </ChoiceCard>
+            ))}
+          </ChoiceGroup>
+        </div>
+
+        <div
+          id="setting-weight"
+          tabIndex={-1}
+          data-setting-row=""
+          className="py-2.5 focus:outline-none"
+        >
+          <ChoiceGroup label="Weight">
+            {WEIGHT_OPTIONS.map((option) => (
+              <ChoiceCard
+                key={option.value}
+                label={option.label}
+                selected={settings.uiWeight === option.value}
+                onSelect={() => onChange("uiWeight", option.value)}
+              >
+                <span
+                  data-weight={option.value}
+                  aria-hidden="true"
+                  className="flex h-9 items-center justify-center bg-background text-base font-normal text-foreground"
+                >
+                  Aa
+                </span>
+              </ChoiceCard>
+            ))}
+          </ChoiceGroup>
+        </div>
       </Section>
     </SettingsPage>
-  );
-}
-
-function Segmented<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: { value: T; label: string }[];
-}) {
-  const name = useId();
-
-  return (
-    <fieldset
-      aria-label={label}
-      className="inline-flex min-w-0 rounded-chrome bg-chrome-canvas p-0.5"
-    >
-      {options.map((option) => (
-        <label key={option.value} className="cursor-pointer">
-          <input
-            type="radio"
-            name={name}
-            value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
-            className="peer sr-only"
-          />
-          <span className="flex h-6 items-center rounded-chrome px-2.5 text-xs text-chrome-muted transition-colors hover:text-chrome-title-text peer-checked:bg-chrome-menu-active peer-checked:text-chrome-title-text peer-focus-visible:ring-2 peer-focus-visible:ring-chrome-focus peer-focus-visible:ring-inset">
-            {option.label}
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-function FontChoice({
-  value,
-  onChange,
-}: {
-  value: UiFont;
-  onChange: (font: UiFont) => void;
-}) {
-  const current =
-    FONT_OPTIONS.find((option) => option.value === value) ?? FONT_OPTIONS[0];
-
-  return (
-    <ListBox
-      label="Font"
-      value={current.value}
-      onChange={(next) => onChange(next)}
-      options={FONT_OPTIONS.map((option) => ({
-        value: option.value,
-        label: option.label,
-      }))}
-    />
   );
 }

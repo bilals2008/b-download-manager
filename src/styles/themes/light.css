@@ -8,7 +8,8 @@
   so Auto follows the system and the setting can override it. Components never
   read the attribute; they read the tokens.
 */
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-theme="light"]:not(:root) {
   color-scheme: light;
 
   --background: #f3f4f6;
