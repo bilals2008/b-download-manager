@@ -581,6 +581,40 @@ impl TorrentClient {
         Ok(())
     }
 
+    /// The `.torrent` of a job, as bytes, so the reader can keep it or hand
+    /// it to another client. A magnet job has none until a peer has sent its
+    /// file list, and says so instead.
+    pub fn torrent_bytes(&self, id: &str) -> Result<Vec<u8>, TorrentError> {
+        let jobs = self.jobs.lock().expect("the jobs");
+        let entry = jobs
+            .get(id)
+            .ok_or_else(|| TorrentError::Failed(format!("{id} is not a job of this session")))?;
+        let mut metainfo = match &entry.source {
+            Source::Metainfo(metainfo) => metainfo.clone(),
+            Source::Magnet(_) => entry
+                .state
+                .lock()
+                .ok()
+                .and_then(|state| state.metainfo.clone())
+                .ok_or_else(|| {
+                    TorrentError::Failed("the torrent has no file list yet".into())
+                })?,
+        };
+        // The trackers the reader added belong to the file as much as the
+        // ones it came with.
+        if let Ok(edits) = entry.edits.lock() {
+            for tracker in &edits.added {
+                if !metainfo.trackers.iter().any(|known| known == tracker) {
+                    metainfo.trackers.push(tracker.clone());
+                }
+            }
+            metainfo
+                .trackers
+                .retain(|tracker| !edits.removed.iter().any(|gone| gone == tracker));
+        }
+        Ok(metainfo.to_torrent_bytes())
+    }
+
     /// What the job is doing.
     pub fn status(&self, id: &str) -> Option<JobStatus> {
         let jobs = self.jobs.lock().expect("the jobs");

@@ -8,6 +8,7 @@ import {
   torrentRecheck,
   torrentRemove,
   torrentResume,
+  torrentSetFiles,
   torrentSetSeeding,
   type TorrentJob,
 } from "@/lib/ipc-torrent";
@@ -126,7 +127,15 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
         className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-3 scrollbar-thin [scrollbar-gutter:stable] motion-safe:animate-page-in motion-reduce:animate-none"
       >
         {tab === "overview" ? <TorrentOverview job={job} /> : null}
-        {tab === "files" ? <TorrentFiles job={job} /> : null}
+        {tab === "files" ? (
+          <TorrentFiles
+            job={job}
+            busy={busy}
+            onWanted={(wanted) => {
+              void run(() => torrentSetFiles(job.infoHash, wanted));
+            }}
+          />
+        ) : null}
         {tab === "pieces" ? <TorrentPieces job={job} /> : null}
         {tab === "peers" ? <TorrentPeers job={job} /> : null}
         {tab === "trackers" ? <TorrentTrackers job={job} run={run} /> : null}

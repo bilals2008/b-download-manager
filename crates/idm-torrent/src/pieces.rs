@@ -185,6 +185,7 @@ mod tests {
             ],
             trackers: vec![],
             total_length: 3,
+            raw_info: Vec::new(),
         }
     }
 

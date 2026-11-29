@@ -1,8 +1,10 @@
 import { Tooltip } from "@/components/ui/tooltip";
-import { formatSize } from "@/lib/downloads";
+import { formatDate, formatSize } from "@/lib/downloads";
 import type { TorrentJob } from "@/lib/ipc-torrent";
 
+import { TorrentConnection } from "./torrent-connection";
 import { PieceGrid } from "./piece-grid";
+import { PeersTable } from "./torrent-peers-table";
 import { Legend } from "./torrent-pieces";
 import { ratioOf } from "./torrent-status";
 
@@ -64,6 +66,55 @@ function swarmHint(job: TorrentJob): string | null {
   return "No trackers. Peers come from the peer table and the local network.";
 }
 
+/** How many peers the summary page lists before pointing at the full page. */
+const PEER_ROWS = 8;
+
+/**
+ * The swarm under the map: a live table of who is sharing, the same rows the
+ * Peers page lists, answering as the job is read again.
+ *
+ * A torrent client puts the peers under the pieces and this one does too: the
+ * map says what is left, the table says who is sending it. Connected peers
+ * come first, then the ones sending the most.
+ */
+function Swarm({ job }: { job: TorrentJob }) {
+  const connected = job.peers.filter((peer) => peer.connected).length;
+  const order = [...job.peers].sort(
+    (a, b) =>
+      Number(b.connected) - Number(a.connected) || b.downSpeed - a.downSpeed,
+  );
+  const listed = order.slice(0, PEER_ROWS);
+
+  return (
+    <section className="min-w-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-chrome-micro text-chrome-muted">Peers</p>
+        <p className="text-chrome-micro tabular-nums text-chrome-menu-text">
+          {job.peers.length === 0
+            ? "None yet"
+            : `${connected} connected · ${job.seeders} of ${job.seeders + job.leechers} seeders`}
+        </p>
+      </div>
+      {job.peers.length === 0 ? (
+        <p className="mt-1 text-chrome-micro text-chrome-muted">
+          The trackers are asked again every minute.
+        </p>
+      ) : (
+        <>
+          <div className="mt-1">
+            <PeersTable peers={listed} compact />
+          </div>
+          {job.peers.length > listed.length ? (
+            <p className="mt-1 text-chrome-caption text-chrome-muted">
+              {job.peers.length - listed.length} more on the Peers page.
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
 /**
  * The summary page of a job: its piece map on the left, its facts on the
  * right.
@@ -96,48 +147,57 @@ export function TorrentOverview({ job }: TorrentOverviewProps) {
   const gridLabel = `${have} of ${count} pieces on disk, ${onDisk}.${coming}`;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_13rem] gap-x-6 gap-y-4 pb-3">
-      <section className="flex min-w-0 flex-col">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-chrome-micro text-chrome-muted">Pieces</p>
-          <p className="text-chrome-micro tabular-nums text-chrome-menu-text">
-            {count > 0 ? `${have} of ${count} · ${onDisk}` : "Not known yet"}
-          </p>
-        </div>
-        {count > 0 ? (
-          <>
-            <div className="mt-2">
-              <PieceGrid
-                bits={job.pieceBits}
-                count={count}
-                inflight={job.pieceInflight}
-                label={gridLabel}
-              />
-            </div>
-            <Legend />
-          </>
-        ) : (
-          <p className="mt-1 text-chrome-micro text-chrome-muted">
-            The map appears once a peer sends the file list.
-          </p>
-        )}
-        {hint ? (
-          <p className="mt-2 text-chrome-micro text-chrome-muted">{hint}</p>
-        ) : null}
-      </section>
+    <div className="flex flex-col gap-4 pb-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_13rem] gap-x-6 gap-y-4">
+        <section className="flex min-w-0 flex-col">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-chrome-micro text-chrome-muted">Pieces</p>
+            <p className="text-chrome-micro tabular-nums text-chrome-menu-text">
+              {count > 0 ? `${have} of ${count} · ${onDisk}` : "Not known yet"}
+            </p>
+          </div>
+          {count > 0 ? (
+            <>
+              <div className="mt-2">
+                <PieceGrid
+                  bits={job.pieceBits}
+                  count={count}
+                  inflight={job.pieceInflight}
+                  label={gridLabel}
+                />
+              </div>
+              <Legend />
+            </>
+          ) : (
+            <p className="mt-1 text-chrome-micro text-chrome-muted">
+              {job.peers.length > 0
+                ? `Fetching the file list from ${job.peers.length} ${job.peers.length === 1 ? "peer" : "peers"}.`
+                : "Waiting for a peer to send the file list."}
+            </p>
+          )}
+          {hint ? (
+            <p className="mt-2 text-chrome-micro text-chrome-muted">{hint}</p>
+          ) : null}
+        </section>
 
-      <dl className="flex min-w-0 flex-col">
-        <Row label="Size" value={formatSize(job.totalLength)} />
-        <Row label="On disk" value={onDisk} />
-        <Row label="Uploaded" value={formatSize(job.uploaded)} />
-        {ratio ? <Row label="Ratio" value={ratio} /> : null}
-        <Row label="Files" value={files} />
-        <Row
-          label="Trackers"
-          value={`${answered} of ${job.trackers.length}`}
-        />
-        <Row label="Saved in" value={job.directory} title={job.directory} />
-      </dl>
+        <dl className="flex min-w-0 flex-col">
+          <Row label="Size" value={formatSize(job.totalLength)} />
+          <Row label="On disk" value={onDisk} />
+          <Row label="Uploaded" value={formatSize(job.uploaded)} />
+          {ratio ? <Row label="Ratio" value={ratio} /> : null}
+          <Row label="Files" value={files} />
+          <Row
+            label="Trackers"
+            value={`${answered} of ${job.trackers.length}`}
+          />
+          <Row label="Added" value={formatDate(job.addedAt)} />
+          <Row label="Saved in" value={job.directory} title={job.directory} />
+        </dl>
+      </div>
+
+      <Swarm job={job} />
+
+      <TorrentConnection />
     </div>
   );
 }

@@ -26,6 +26,8 @@ interface TorrentJobListProps {
   onToggle: (job: TorrentJob) => void;
   /** Whether a command is on its way. */
   busy: boolean;
+  /** Open the row's commands where the pointer asked for them. */
+  onMenu: (job: TorrentJob, at: { x: number; y: number }) => void;
 }
 
 /** The meter's colour for the row's tone. */
@@ -60,6 +62,7 @@ export function TorrentJobList({
   onSelect,
   onToggle,
   busy,
+  onMenu,
 }: TorrentJobListProps) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -93,6 +96,11 @@ export function TorrentJobList({
                   ? "bg-chrome-menu-active"
                   : "hover:bg-chrome-menu-hover",
               )}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                onSelect(job.infoHash);
+                onMenu(job, { x: event.clientX, y: event.clientY });
+              }}
             >
               <button
                 ref={(node) => {
@@ -114,6 +122,15 @@ export function TorrentJobList({
                   } else if (event.key === "End") {
                     event.preventDefault();
                     focusAt(jobs.length - 1);
+                  } else if (
+                    event.key === "ContextMenu" ||
+                    (event.shiftKey && event.key === "F10")
+                  ) {
+                    // The keyboard's right click: the row is the pointer.
+                    event.preventDefault();
+                    const box = event.currentTarget.getBoundingClientRect();
+                    onSelect(job.infoHash);
+                    onMenu(job, { x: box.left + 16, y: box.bottom });
                   }
                 }}
                 className="flex w-full flex-col rounded-chrome pt-1 pr-7 pb-1 pl-2 text-left focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none"

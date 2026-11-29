@@ -23,6 +23,7 @@ everything.
 | [12-implementation-prompt.md](./12-implementation-prompt.md) | the copy-paste prompt to hand this work to an implementing agent |
 | [13-theme-and-icon-style-plan.md](./13-theme-and-icon-style-plan.md) | the proposal for more themes and for isometric icon styles |
 | [14-own-youtube-and-native-muxer-plan.md](./14-own-youtube-and-native-muxer-plan.md) | the plan that removed `yt-dlp` and `ffmpeg` and rebuilt both in-house |
+| [15-torrent-window-follow-ups.md](./15-torrent-window-follow-ups.md) | what the torrent window redesign shipped, and the five engine features still missing |
 | [decisions/](./decisions/) | architecture decision records |
 
 ## Where the evidence lives

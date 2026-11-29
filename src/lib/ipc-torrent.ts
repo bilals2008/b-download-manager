@@ -306,6 +306,15 @@ export function torrentSetFiles(
   return invoke<void>("torrent_set_files", { id, wanted: [...wanted] });
 }
 
+/**
+ * Write the `.torrent` of a job where the reader asked for it. The file keeps
+ * its info hash, so another client takes it; a magnet with no file list yet
+ * answers with an error instead.
+ */
+export function torrentExport(id: string, path: string): Promise<void> {
+  return invoke<void>("torrent_export", { id, path });
+}
+
 /** What one tracker answered when the window asked about a job. */
 export interface TrackerCheck {
   /** The address that was asked. */

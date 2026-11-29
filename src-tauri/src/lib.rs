@@ -32,6 +32,7 @@ mod state;
 mod toolbars;
 mod torrent;
 mod torrent_list;
+mod torrent_notify;
 mod tray;
 mod updater;
 mod video;
@@ -59,6 +60,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(grabber::Grabber::default())
@@ -167,6 +169,9 @@ pub fn run() {
 
             // A copied link is offered while the application is in the tray.
             clipboard::start(app.handle().clone());
+            // A torrent that finishes or breaks says so in the notification
+            // area, because its window is usually closed by then.
+            torrent_notify::start(app.handle().clone());
             // The queue's schedule is read on a clock, so a window that opens
             // while nobody is looking still starts the queue.
             schedule::start(app.handle().clone());
@@ -248,6 +253,7 @@ pub fn run() {
             torrent::torrent_remove,
             torrent::torrent_recheck,
             torrent::torrent_set_files,
+            torrent::torrent_export,
             torrent::torrent_add_trackers,
             torrent::torrent_remove_trackers,
             torrent::torrent_announce_now,

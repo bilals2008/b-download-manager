@@ -70,6 +70,21 @@ pub struct TorrentInfo {
     trackers: Vec<String>,
 }
 
+/// Write the `.torrent` of a job where the reader asked for it.
+///
+/// The file is the one the job came from, or the metadata a peer sent, written
+/// back with its info hash untouched, so another client accepts it. A magnet
+/// that has not met a peer yet has no file list and says so.
+#[tauri::command]
+pub fn torrent_export(id: String, path: String) -> Result<(), String> {
+    let bytes = torrents()
+        .client
+        .torrent_bytes(&id)
+        .map_err(|error| error.to_string())?;
+    std::fs::write(&path, bytes)
+        .map_err(|error| format!("the torrent could not be written: {error}"))
+}
+
 /// The choices the reader makes about torrents, as the torrent window shows
 /// and edits them.
 ///

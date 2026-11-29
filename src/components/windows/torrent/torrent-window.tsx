@@ -216,6 +216,7 @@ export function TorrentWindow() {
             onToggle={toggle}
             busy={busy}
             searchRef={searchRef}
+            run={run}
           />
         </aside>
 
