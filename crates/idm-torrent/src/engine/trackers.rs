@@ -1,8 +1,8 @@
 //! The trackers of a job, as the rows the window shows: which one answered,
 //! what it counted, and which one is quiet.
 
-use std::sync::Arc;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::error::TorrentError;
@@ -82,6 +82,8 @@ pub(super) fn note_tracker(
 ///
 /// The answer says whether any tracker replied and the shortest interval one
 /// asked for, which is how soon a swarm's new peers are heard about.
+// One caller supplies all nine; a struct would only rename the same values.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn announce_all(
     job: &Arc<Job>,
     peer_id: &str,
@@ -101,16 +103,9 @@ pub(super) async fn announce_all(
         let peer = peer_id.to_string();
         let proxy = proxy.map(str::to_string);
         asking.spawn(async move {
-            let answer = tracker::announce(
-                &url,
-                &hash,
-                &peer,
-                port,
-                "started",
-                left,
-                proxy.as_deref(),
-            )
-            .await;
+            let answer =
+                tracker::announce(&url, &hash, &peer, port, "started", left, proxy.as_deref())
+                    .await;
             (url, answer)
         });
     }

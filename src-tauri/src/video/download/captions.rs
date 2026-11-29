@@ -209,18 +209,18 @@ async fn fetch_caption(
     // The panel is asked before the helper, because it is a different service
     // than the throttled one, it answers in one request, and it can be asked
     // in the language of the chosen track.
-    if let Ok(text) = crate::video::yt::transcript::fetch(
-        &job.page_url,
-        rendition.language.as_deref(),
-    )
-    .await
+    if let Ok(text) =
+        crate::video::yt::transcript::fetch(&job.page_url, rendition.language.as_deref()).await
     {
         if !text.trim().is_empty() {
             idm_core::log::write(
                 "info",
                 &format!(
                     "the caption address did not answer; the transcript was read in {}",
-                    rendition.language.as_deref().unwrap_or("the video's own language")
+                    rendition
+                        .language
+                        .as_deref()
+                        .unwrap_or("the video's own language")
                 ),
             );
             return Ok(Fetched {

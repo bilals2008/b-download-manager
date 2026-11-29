@@ -235,7 +235,6 @@ pub fn run() {
             get_queue,
             schedule::queue_schedule,
             schedule::set_queue_schedule,
-
             torrent::torrent_start,
             torrent::torrent_lookup,
             torrent::torrent_jobs,

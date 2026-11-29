@@ -195,7 +195,6 @@ impl AppState {
         self.settings_file.load(Ordering::SeqCst)
     }
 
-
     /// The engine's settings as they are saved.
     pub fn engine_settings(&self) -> EngineSettings {
         self.engine_settings

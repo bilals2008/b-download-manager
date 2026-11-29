@@ -65,7 +65,9 @@ pub struct Delivery {
 /// The panel names the untransformed track `source`, which is the same choice
 /// as naming no conversion at all; the reference product writes `ba` for it.
 /// Anything else is a selector the core reads.
-fn conversion(asked: Option<&str>) -> Result<Option<idm_core::media::audio::AudioSelector>, String> {
+fn conversion(
+    asked: Option<&str>,
+) -> Result<Option<idm_core::media::audio::AudioSelector>, String> {
     let asked = asked.map(str::trim).unwrap_or("");
     if asked.is_empty() || asked.eq_ignore_ascii_case("source") {
         return Ok(None);

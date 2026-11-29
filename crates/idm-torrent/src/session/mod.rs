@@ -11,7 +11,6 @@ use tokio::task::JoinHandle;
 mod trackers;
 
 use crate::engine::{self, Control, Job, JobState, Limits, Source};
-use crate::tracker_list::TrackerEdits;
 use crate::error::TorrentError;
 use crate::lpd::Lpd;
 use crate::magnet::{parse_magnet, MagnetInfo};
@@ -22,6 +21,7 @@ use crate::pieces::{file_progress, file_selection, piece_bitmap, present_bytes, 
 use crate::portmap::{PortMap, Status as PortMappingStatus};
 use crate::safe::safe_path;
 use crate::storage::pieces_on_disk;
+use crate::tracker_list::TrackerEdits;
 use crate::util::base64_encode;
 
 /// What a job is doing.

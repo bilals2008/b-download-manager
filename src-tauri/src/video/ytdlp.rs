@@ -105,7 +105,6 @@ async fn fallback(
     }))
 }
 
-
 /// Ask the helper for one page.
 pub async fn resolve(
     app: &AppHandle,

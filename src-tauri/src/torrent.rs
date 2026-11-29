@@ -375,16 +375,9 @@ pub async fn torrent_check_trackers(
         let proxy = proxy.clone();
         let id = id.clone();
         tasks.spawn(async move {
-            let answer = idm_torrent::announce(
-                &url,
-                &id,
-                &peer_id,
-                port,
-                "started",
-                left,
-                proxy.as_deref(),
-            )
-            .await;
+            let answer =
+                idm_torrent::announce(&url, &id, &peer_id, port, "started", left, proxy.as_deref())
+                    .await;
             match answer {
                 Ok(result) => TrackerCheck {
                     url,

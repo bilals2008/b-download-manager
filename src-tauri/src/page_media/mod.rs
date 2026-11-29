@@ -89,12 +89,7 @@ pub fn inspect(html: &str, page_url: &str) -> PageMedia {
 }
 
 /// Add one address to the list, unless it names nothing this list carries.
-fn push(
-    files: &mut Vec<FoundMedia>,
-    seen: &mut HashSet<String>,
-    truncated: &mut bool,
-    url: Url,
-) {
+fn push(files: &mut Vec<FoundMedia>, seen: &mut HashSet<String>, truncated: &mut bool, url: Url) {
     let Some((kind, extension)) = classify(&url) else {
         return;
     };
@@ -109,8 +104,7 @@ fn push(
 }
 
 fn found(kind: &'static str, url: Url, extension: &'static str) -> FoundMedia {
-    let name = dest::name_from_url(url.as_str())
-        .unwrap_or_else(|| format!("media.{extension}"));
+    let name = dest::name_from_url(url.as_str()).unwrap_or_else(|| format!("media.{extension}"));
     FoundMedia {
         url: url.to_string(),
         name,

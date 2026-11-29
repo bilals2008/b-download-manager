@@ -60,10 +60,7 @@ mod tests {
         let mut edits = TrackerEdits::default();
         edits.added.push("udp://new.example:6969".into());
         let urls = trackers_of(&source(&["udp://old.example:80"]), &edits);
-        assert_eq!(
-            urls,
-            vec!["udp://old.example:80", "udp://new.example:6969"]
-        );
+        assert_eq!(urls, vec!["udp://old.example:80", "udp://new.example:6969"]);
     }
 
     #[test]

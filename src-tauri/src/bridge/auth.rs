@@ -187,7 +187,9 @@ mod tests {
         assert!(is_extension_origin(
             "safari-web-extension://e0b5d7c7-c079-484b-8825-44d261383cb6"
         ));
-        assert!(is_extension_origin("safari-web-extension://com.example.app.Ext"));
+        assert!(is_extension_origin(
+            "safari-web-extension://com.example.app.Ext"
+        ));
         assert!(!is_extension_origin("safari-web-extension://"));
         assert!(!is_extension_origin("safari-web-extension://a/path"));
         assert!(!is_extension_origin("moz-extension://"));

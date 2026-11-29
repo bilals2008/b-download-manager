@@ -117,15 +117,17 @@ fn sync_tracker_rows(entry: &Entry) {
     state.trackers = urls
         .into_iter()
         .map(|url| {
-            known.remove(&url.to_ascii_lowercase()).unwrap_or(TrackerState {
-                url,
-                state: TrackerHealth::Working,
-                message: None,
-                peers: 0,
-                seeders: 0,
-                leechers: 0,
-                next_in: None,
-            })
+            known
+                .remove(&url.to_ascii_lowercase())
+                .unwrap_or(TrackerState {
+                    url,
+                    state: TrackerHealth::Working,
+                    message: None,
+                    peers: 0,
+                    seeders: 0,
+                    leechers: 0,
+                    next_in: None,
+                })
         })
         .collect();
 }
