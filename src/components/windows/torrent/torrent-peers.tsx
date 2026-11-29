@@ -24,8 +24,7 @@ export function TorrentPeers({ job }: TorrentPeersProps) {
   if (job.peers.length === 0) {
     return (
       <p className="py-8 text-center text-xs text-chrome-muted">
-        No peers yet. The trackers and the peer table are asked again and
-        again; a torrent nobody shares stays empty.
+        No peers yet. The trackers are asked again every minute.
       </p>
     );
   }

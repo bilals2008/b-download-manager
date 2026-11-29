@@ -23,8 +23,7 @@ export function TorrentFiles({ job }: TorrentFilesProps) {
   if (job.files.length === 0) {
     return (
       <p className="py-8 text-center text-xs text-chrome-muted">
-        The file list of this torrent is not known yet. A magnet asks its peers
-        for it; the list appears here when one answers.
+        File list not known yet. It appears when a peer answers.
       </p>
     );
   }

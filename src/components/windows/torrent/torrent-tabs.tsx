@@ -50,7 +50,7 @@ export function TorrentTabs({ active, onChange }: TorrentTabsProps) {
     <div
       role="tablist"
       aria-label="Torrent details"
-      className="flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-chrome bg-chrome-menu p-1 scrollbar-thin"
+      className="flex w-fit max-w-full gap-0.5 overflow-x-auto scrollbar-none"
     >
       {TABS.map((tab, index) => {
         const selected = tab.id === active;
@@ -83,7 +83,7 @@ export function TorrentTabs({ active, onChange }: TorrentTabsProps) {
               }
             }}
             className={cn(
-              "flex items-center gap-1.5 rounded-chrome px-2.5 py-1 text-[13px] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none",
+              "flex items-center gap-1.5 rounded-chrome px-2.5 py-1 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none",
               selected
                 ? "bg-chrome-menu-active text-chrome-title-text"
                 : "text-chrome-muted hover:bg-chrome-menu-hover hover:text-chrome-menu-text",

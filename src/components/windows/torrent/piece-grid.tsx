@@ -1,11 +1,9 @@
 import { useEffect, useRef } from "react";
 
-/** How wide a cell is, in pixels. */
-const CELL = 6;
-/** The gap between two cells, in pixels. */
-const GAP = 1;
-/** The distance from one cell to the next, in pixels. */
-const PITCH = CELL + GAP;
+/** The distance from one cell to the next, in pixels: a 5px cell and its gap. */
+const PITCH = 6;
+/** The tallest map the browser can paint, in device pixels. */
+const MAX_HEIGHT = 30000;
 
 interface PieceGridProps {
   /** The pieces that are on disk, as a bitmap in base64. */
@@ -16,9 +14,6 @@ interface PieceGridProps {
   inflight: number | null;
   /** The words the picture is given to a screen reader. */
   label: string;
-  /** Grow the cells to fill the height of the frame, so a small torrent is
-   * a map of the whole panel instead of a thin strip at its top. */
-  fill?: boolean;
 }
 
 /** The bytes a base64 bitmap stands for. */
@@ -62,7 +57,6 @@ export function PieceGrid({
   count,
   inflight,
   label,
-  fill = false,
 }: PieceGridProps) {
   const frame = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -83,25 +77,18 @@ export function PieceGrid({
       if (width <= 0 || count <= 0) {
         return;
       }
-      // A filled grid takes the largest square that still fits every piece in
-      // the height it was given; the default keeps the time-tested 6px cell.
-      let cell = CELL;
-      let pitch = PITCH;
-      if (fill) {
-        const height = holder.clientHeight;
-        for (let candidate = 22; candidate >= 2; candidate -= 1) {
-          const columns = Math.max(1, Math.floor(width / candidate));
-          const rows = Math.ceil(count / columns);
-          if (rows * candidate <= height) {
-            pitch = candidate;
-            cell = Math.max(1, candidate - 1);
-            break;
-          }
-        }
-      }
-      const columns = Math.max(1, Math.floor(width / pitch));
-      const rows = Math.ceil(count / columns);
       const ratio = window.devicePixelRatio || 1;
+      // The default pitch is the one a torrent client uses. A map of a very
+      // large torrent would grow past what a canvas can paint, so it is
+      // tightened a pixel at a time rather than left blank.
+      let pitch = PITCH;
+      let columns = Math.max(1, Math.floor(width / pitch));
+      while (pitch > 1 && Math.ceil(count / columns) * pitch * ratio > MAX_HEIGHT) {
+        pitch -= 1;
+        columns = Math.max(1, Math.floor(width / pitch));
+      }
+      const cell = Math.max(1, pitch - 1);
+      const rows = Math.ceil(count / columns);
 
       element.style.width = `${columns * pitch}px`;
       element.style.height = `${rows * pitch}px`;
@@ -150,15 +137,10 @@ export function PieceGrid({
       resize.disconnect();
       appearance.disconnect();
     };
-  }, [bits, count, inflight, fill]);
+  }, [bits, count, inflight]);
 
   return (
-    <div
-      ref={frame}
-      role="img"
-      aria-label={label}
-      className={fill ? "h-full w-full" : "w-full"}
-    >
+    <div ref={frame} role="img" aria-label={label} className="w-full">
       <canvas ref={canvas} aria-hidden="true" className="block" />
     </div>
   );

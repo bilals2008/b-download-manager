@@ -97,15 +97,13 @@ export function TorrentTrackers({ job, run }: TorrentTrackersProps) {
         </div>
       </div>
 
-      <p className="pb-3 text-chrome-micro leading-4 text-chrome-muted">
-        Trackers are servers that tell the app who else has this torrent. A
-        torrent stuck at zero usually needs one more from its page.
+      <p className="pb-3 text-chrome-micro text-chrome-muted">
+        Trackers tell the app who else has this torrent.
       </p>
 
       {job.trackers.length === 0 ? (
         <p className="py-6 text-center text-xs text-chrome-muted">
-          This torrent names no tracker. Its peers come from the peer table and
-          the local network, and a tracker added here is asked at once.
+          No trackers. Peers come from the peer table and the local network.
         </p>
       ) : (
         <table className="w-full table-fixed border-collapse text-xs">

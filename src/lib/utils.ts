@@ -1,5 +1,21 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/**
+ * The design system's own font sizes.
+ *
+ * tailwind-merge reads an unknown `text-*` class as a text colour, so before
+ * these were declared it dropped `text-chrome-micro` or `text-chrome-caption`
+ * whenever the same element also named a colour — leaving the browser's 16px
+ * behind. Teaching it about the two tokens keeps size and colour independent.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: ["chrome-micro", "chrome-caption"] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

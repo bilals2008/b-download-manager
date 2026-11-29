@@ -49,7 +49,7 @@ import {
   sortDownloads,
 } from "./list";
 import { useMediaRows } from "./media";
-import { useCompletionSound } from "../use-completion-sound";
+import { useDownloadSounds } from "../use-download-sounds";
 import { useRowMapping } from "./rows";
 import { useStartPath } from "./start";
 import { useTorrentRows } from "./torrents";
@@ -95,9 +95,9 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
     latest.current = state;
   }, [state]);
 
-  // Every finished download is announced once, media rows included: they
-  // arrive in the same list.
-  useCompletionSound(state.downloads);
+  // Every finished or failed download is announced once, media rows included:
+  // they arrive in the same list.
+  useDownloadSounds(state.downloads);
 
   const run = useCallback((task: Promise<unknown>) => {
     task.catch((failure: unknown) => setError(describeError(failure)));

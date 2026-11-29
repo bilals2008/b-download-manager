@@ -1,10 +1,7 @@
 import { useState } from "react";
 
-import { SpinnerGlyph } from "@/components/icons/ui-icons";
+import { SpinnerGlyph, TorrentGlyph } from "@/components/icons/ui-icons";
 import { DialogAction } from "@/components/ui/dialog-action";
-import { Progress } from "@/components/ui/progress";
-import { Tooltip } from "@/components/ui/tooltip";
-import { formatSize } from "@/lib/downloads";
 import { openPath } from "@/lib/ipc";
 import {
   torrentPause,
@@ -14,15 +11,15 @@ import {
   torrentSetSeeding,
   type TorrentJob,
 } from "@/lib/ipc-torrent";
-import { cn } from "@/lib/utils";
 
 import { TorrentFiles } from "./torrent-files";
+import { TorrentHero } from "./torrent-hero";
 import { TorrentOverview } from "./torrent-overview";
 import { TorrentPeers } from "./torrent-peers";
 import { TorrentPieces } from "./torrent-pieces";
 import { TorrentTabs, type TorrentTabId } from "./torrent-tabs";
 import { TorrentTrackers } from "./torrent-trackers";
-import { fraction, statusSentence } from "./torrent-status";
+import { isDone } from "./torrent-status";
 
 interface TorrentDetailsProps {
   /** The job the reader is looking at. */
@@ -59,13 +56,25 @@ function shown(
   );
 }
 
+/** The pane with nothing in it: what the window is for, and how to start. */
+function Empty() {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-8 text-center">
+      <TorrentGlyph className="size-7 text-chrome-muted" />
+      <p className="mt-3 text-xs text-chrome-menu-text">No torrents yet</p>
+      <p className="mt-1 max-w-56 text-chrome-micro text-chrome-muted">
+        Add a magnet link or a .torrent file from Tasks › Add torrent.
+      </p>
+    </div>
+  );
+}
+
 /**
- * What one job is: its progress, its numbers, its files and its swarm.
+ * What one job is: its progress, its files and its swarm.
  *
- * The summary stays above the pages, so the reader never loses the answer to
- * "how is it going" while looking at a tracker. The commands sit below the
- * pages, and removing a job asks once, in place, instead of opening a second
- * question.
+ * The hero stays above the pages, so the answer to "how is it going" never
+ * scrolls away. The commands sit below the pages at one weight, and removing
+ * a job asks once, in place, instead of opening a second window.
  */
 export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
   const [tab, setTab] = useState<TorrentTabId>("overview");
@@ -74,23 +83,12 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
   const [working, setWorking] = useState<string | null>(null);
 
   if (!job) {
-    return (
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-8 text-center">
-        <p className="max-w-64 text-xs text-chrome-menu-text">
-          No torrent chosen
-        </p>
-        <p className="mt-1 max-w-64 text-chrome-micro text-chrome-muted">
-          Pick one on the left to see its files, pieces, peers and what it is
-          doing.
-        </p>
-      </div>
-    );
+    return <Empty />;
   }
 
   const paused = job.status.state === "paused";
-  const done = job.status.state === "completed" || job.status.state === "seeding";
+  const done = isDone(job);
   const seeding = job.status.state === "seeding";
-  const percent = Math.round(fraction(job) * 100);
 
   /** Run one command with its button marked until it answers. */
   function act(
@@ -110,39 +108,10 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4">
-      <div className="shrink-0 pt-1 pb-2">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <Tooltip content={job.name} className="block min-w-0">
-              <p className="truncate text-[13px] font-medium text-chrome-title-text">
-                {job.name}
-              </p>
-            </Tooltip>
-            <p
-              className={cn(
-                "mt-0.5 truncate text-chrome-micro",
-                job.error || job.status.state === "failed"
-                  ? "text-chrome-error"
-                  : "text-chrome-muted",
-              )}
-            >
-              {statusSentence(job.status)} · {formatSize(job.downloaded)} of{" "}
-              {formatSize(job.totalLength)}
-            </p>
-          </div>
-          <p className="shrink-0 text-lg leading-6 tabular-nums text-chrome-title-text">
-            {percent}%
-          </p>
-        </div>
-        <Progress
-          value={fraction(job) * 100}
-          aria-label={`Progress of ${job.name}`}
-          className="mt-2 h-1.5"
-        />
-      </div>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <TorrentHero job={job} />
 
-      <div className="shrink-0">
+      <div className="shrink-0 px-3">
         <TorrentTabs active={tab} onChange={setTab} />
       </div>
 
@@ -154,7 +123,7 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
         role="tabpanel"
         id={`torrent-panel-${tab}`}
         aria-labelledby={`torrent-tab-${tab}`}
-        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-2 pr-2 scrollbar-thin [scrollbar-gutter:stable] motion-safe:animate-page-in motion-reduce:animate-none"
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-3 scrollbar-thin [scrollbar-gutter:stable] motion-safe:animate-page-in motion-reduce:animate-none"
       >
         {tab === "overview" ? <TorrentOverview job={job} /> : null}
         {tab === "files" ? <TorrentFiles job={job} /> : null}
@@ -163,7 +132,7 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
         {tab === "trackers" ? <TorrentTrackers job={job} run={run} /> : null}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 pt-2 pb-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 pt-2 pb-3 px-4">
         {paused ? (
           <DialogAction
             tone="primary"
@@ -193,7 +162,7 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
         )}
         {done ? (
           <DialogAction
-            tone="secondary"
+            tone="quiet"
             icon={wheel("seeding")}
             disabled={busy}
             onClick={() =>
@@ -202,7 +171,7 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
               )
             }
           >
-            {seeding ? "Stop seeding" : "Seed this"}
+            {seeding ? "Stop seeding" : "Seed"}
           </DialogAction>
         ) : null}
         <DialogAction
@@ -211,7 +180,7 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
           disabled={busy}
           onClick={() => act("recheck", () => torrentRecheck(job.infoHash))}
         >
-          Check again
+          Recheck
         </DialogAction>
         <DialogAction
           tone="quiet"
@@ -223,16 +192,16 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
         </DialogAction>
 
         {removing ? (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
             <span className="mr-1 text-chrome-micro text-chrome-muted">
-              Remove this torrent?
+              Remove?
             </span>
             <DialogAction
               tone="quiet"
               disabled={busy}
               onClick={() => setRemoving(false)}
             >
-              Keep
+              Cancel
             </DialogAction>
             <DialogAction
               tone="danger"

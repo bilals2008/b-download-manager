@@ -1,112 +1,170 @@
-import { Progress } from "@/components/ui/progress";
+import { useRef } from "react";
+
+import { PauseGlyph, PlayGlyph } from "@/components/icons/ui-icons";
+import { PROGRESS_FILL } from "@/components/ui/progress-fill";
 import { Tooltip } from "@/components/ui/tooltip";
-import { formatSize, formatSpeed } from "@/lib/downloads";
+import { formatSpeed } from "@/lib/downloads";
 import type { TorrentJob } from "@/lib/ipc-torrent";
 import { cn } from "@/lib/utils";
 
-import { fraction, statusSentence, statusTone } from "./torrent-status";
+import {
+  canPause,
+  canResume,
+  fraction,
+  statusSentence,
+  statusTone,
+} from "./torrent-status";
 
 interface TorrentJobListProps {
-  /** Every job of the session. */
+  /** The jobs to draw, already filtered. */
   jobs: readonly TorrentJob[];
   /** The job the reader is looking at. */
   chosen: string | null;
   /** Look at another job. */
   onSelect: (id: string) => void;
+  /** Hold or let go one job from its row. */
+  onToggle: (job: TorrentJob) => void;
+  /** Whether a command is on its way. */
+  busy: boolean;
 }
 
-/** The dot that says whether a job is moving, held, done or broken. */
-const DOT: Record<string, string> = {
-  active: "bg-chrome-focus",
-  paused: "bg-chrome-muted",
-  done: "bg-chrome-focus",
-  failed: "bg-chrome-error",
-};
+/** The meter's colour for the row's tone. */
+function rowFill(job: TorrentJob) {
+  switch (statusTone(job.status)) {
+    case "done":
+      return PROGRESS_FILL.complete;
+    case "paused":
+      return PROGRESS_FILL.paused;
+    case "failed":
+      return PROGRESS_FILL.failed;
+    default:
+      return PROGRESS_FILL.active;
+  }
+}
 
 /**
- * The jobs of the session, one after another.
+ * The jobs of the session, one compact row each.
  *
- * Every row says the same four things in the same order: what the torrent is,
- * how far it is, what it is doing and how fast. The chosen row is a surface,
- * not a marker in the margin, so the eye lands on the name first.
+ * A row says the three things that decide which torrent to open: its name,
+ * what it is doing and how far it is. The meter is a hairline under the words
+ * so a reader can scan the column without reading a number. The pause command
+ * sits in the row itself, because holding one torrent should not cost a trip
+ * to the page on the right.
+ *
+ * Arrow keys walk the list from the focused row, which is what a list of
+ * choices is expected to do.
  */
 export function TorrentJobList({
   jobs,
   chosen,
   onSelect,
+  onToggle,
+  busy,
 }: TorrentJobListProps) {
-  if (jobs.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-1 px-5 py-8 text-center">
-        <p className="text-xs text-chrome-menu-text">No torrents yet</p>
-        <p className="text-chrome-micro text-chrome-muted">
-          Add one from Tasks › Add torrent, or paste a magnet link into Add URL.
-        </p>
-      </div>
-    );
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function focusAt(index: number) {
+    const next = Math.max(0, Math.min(jobs.length - 1, index));
+    refs.current[next]?.focus();
+    onSelect(jobs[next].infoHash);
   }
 
   return (
     <ul className="flex flex-col gap-0.5 p-1.5">
-      {jobs.map((job) => {
+      {jobs.map((job, index) => {
         const selected = job.infoHash === chosen;
         const tone = statusTone(job.status);
         const percent = Math.round(fraction(job) * 100);
+        const speed = formatSpeed(job.downSpeed);
+        const meta = speed || statusSentence(job.status);
+        const action = canResume(job)
+          ? { label: "Resume", Glyph: PlayGlyph }
+          : canPause(job)
+            ? { label: "Pause", Glyph: PauseGlyph }
+            : null;
+        const ActionGlyph = action?.Glyph;
+
         return (
           <li key={job.infoHash}>
-            <button
-              type="button"
-              onClick={() => onSelect(job.infoHash)}
-              aria-current={selected}
+            <div
               className={cn(
-                "flex w-full flex-col gap-1 rounded-chrome px-2.5 py-[7px] text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none",
+                "group relative rounded-chrome transition-colors duration-150",
                 selected
                   ? "bg-chrome-menu-active"
                   : "hover:bg-chrome-menu-hover",
               )}
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    DOT[tone] ?? DOT.active,
-                  )}
-                />
-                <Tooltip content={job.name} className="min-w-0 flex-1">
-                  <span className="block truncate text-xs text-chrome-title-text">
-                    {job.name}
+              <button
+                ref={(node) => {
+                  refs.current[index] = node;
+                }}
+                type="button"
+                onClick={() => onSelect(job.infoHash)}
+                aria-current={selected}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    focusAt(index + 1);
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    focusAt(index - 1);
+                  } else if (event.key === "Home") {
+                    event.preventDefault();
+                    focusAt(0);
+                  } else if (event.key === "End") {
+                    event.preventDefault();
+                    focusAt(jobs.length - 1);
+                  }
+                }}
+                className="flex w-full flex-col rounded-chrome pt-1 pr-7 pb-1 pl-2 text-left focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none"
+              >
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <Tooltip content={job.name} className="min-w-0 flex-1">
+                    <span className="block truncate text-xs text-chrome-title-text">
+                      {job.name}
+                    </span>
+                  </Tooltip>
+                  <span
+                    className={
+                      tone === "failed"
+                        ? "shrink-0 text-chrome-caption tabular-nums text-chrome-error"
+                        : "shrink-0 text-chrome-caption tabular-nums text-chrome-muted"
+                    }
+                  >
+                    {meta}
                   </span>
-                </Tooltip>
-                <span className="shrink-0 text-chrome-micro tabular-nums text-chrome-muted">
-                  {job.totalLength > 0 ? `${percent}%` : ""}
+                  <span className="shrink-0 text-chrome-caption tabular-nums text-chrome-muted">
+                    {job.totalLength > 0 ? `${percent}%` : ""}
+                  </span>
                 </span>
-              </span>
-              {/* A hairline, not a meter: the rail is a list of jobs, and
-                  the number beside the name already says how far it is. */}
-              <Progress
-                value={fraction(job) * 100}
-                aria-label={`Progress of ${job.name}`}
-                className="h-[3px] rounded-none"
-              />
-              <span className="flex min-w-0 items-baseline justify-between gap-2 text-chrome-micro">
-                <span
-                  className={cn(
-                    "min-w-0 truncate",
-                    tone === "failed"
-                      ? "text-chrome-error"
-                      : "text-chrome-muted",
-                  )}
+                <span className="mt-1 block h-0.5 overflow-hidden rounded-full bg-progress-track/70">
+                  <span
+                    className={cn(
+                      "block h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+                      rowFill(job),
+                    )}
+                    style={{ width: `${percent}%` }}
+                  />
+                </span>
+              </button>
+
+              {action && ActionGlyph ? (
+                <Tooltip
+                  content={action.label}
+                  className="absolute top-1/2 right-0.5 -translate-y-1/2"
                 >
-                  {statusSentence(job.status)}
-                </span>
-                <span className="shrink-0 tabular-nums text-chrome-muted">
-                  {job.downSpeed > 0
-                    ? formatSpeed(job.downSpeed)
-                    : formatSize(job.downloaded)}
-                </span>
-              </span>
-            </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`${action.label} ${job.name}`}
+                    onClick={() => onToggle(job)}
+                    className="flex size-5 items-center justify-center rounded-chrome text-chrome-muted opacity-0 transition-colors group-hover:opacity-100 hover:bg-chrome-menu-hover hover:text-chrome-menu-text focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:outline-none disabled:opacity-0"
+                  >
+                    <ActionGlyph className="size-3.5" />
+                  </button>
+                </Tooltip>
+              ) : null}
+            </div>
           </li>
         );
       })}

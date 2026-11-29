@@ -95,6 +95,23 @@ export function CheckGlyph({ className }: GlyphProps) {
   );
 }
 
+/** The two transfer commands: two bars, and a triangle with a soft corner. */
+export function PauseGlyph({ className }: GlyphProps) {
+  return (
+    <Glyph className={className} width={1.7}>
+      <path d="M5.6 3.2v9.6M10.4 3.2v9.6" />
+    </Glyph>
+  );
+}
+
+export function PlayGlyph({ className }: GlyphProps) {
+  return (
+    <Glyph className={className} width={1.7}>
+      <path d="M5.4 3.1v9.8l7-4.9z" />
+    </Glyph>
+  );
+}
+
 export function CloseGlyph({ className }: GlyphProps) {
   return (
     <Glyph className={className}>

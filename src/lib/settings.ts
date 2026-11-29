@@ -24,6 +24,12 @@ export interface Settings {
   completionSoundName: string;
   /** How loud that sound is, from 0 to 100. */
   completionSoundVolume: number;
+  /** Whether a failed download plays a sound. */
+  failureSound: boolean;
+  /** Which of the five failure sounds it plays. */
+  failureSoundName: string;
+  /** How loud that sound is, from 0 to 100. */
+  failureSoundVolume: number;
   /** Whether a new download opens its progress window. */
   showProgressOnStart: boolean;
   /** Whether a video download opens the quality window that follows it. */
@@ -114,6 +120,9 @@ export const DEFAULT_SETTINGS: Settings = {
   completionSound: true,
   completionSoundName: "chime",
   completionSoundVolume: 60,
+  failureSound: true,
+  failureSoundName: "thud",
+  failureSoundVolume: 60,
   showProgressOnStart: false,
   showVideoWindowOnStart: false,
   torrentClosedHint: true,
@@ -214,6 +223,17 @@ export function loadSettings(): Settings {
       completionSoundVolume: number(
         value.completionSoundVolume,
         DEFAULT_SETTINGS.completionSoundVolume,
+        0,
+        100,
+      ),
+      failureSound: boolean(value.failureSound, DEFAULT_SETTINGS.failureSound),
+      failureSoundName: text(
+        value.failureSoundName,
+        DEFAULT_SETTINGS.failureSoundName,
+      ),
+      failureSoundVolume: number(
+        value.failureSoundVolume,
+        DEFAULT_SETTINGS.failureSoundVolume,
         0,
         100,
       ),

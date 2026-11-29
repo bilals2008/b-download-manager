@@ -6,7 +6,12 @@ import {
   SettingRow,
   SettingsPage,
 } from "@/components/settings/settings-page";
-import { COMPLETION_SOUNDS, playCompletionSound } from "@/lib/completion-sound";
+import {
+  COMPLETION_SOUNDS,
+  FAILURE_SOUNDS,
+  playCompletionSound,
+  playFailureSound,
+} from "@/lib/completion-sound";
 import { ListBox } from "@/components/ui/listbox";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -164,6 +169,61 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
             suffix="%"
             disabled={!settings.completionSound}
             onChange={(value) => onChange("completionSoundVolume", value)}
+          />
+        </SettingRow>
+      </Section>
+
+      <Section title="When a download fails">
+        <SettingRow
+          settingId="setting-failure-sound"
+          label="Play a sound when a download fails"
+        >
+          <Switch
+            label="Play a sound when a download fails"
+            checked={settings.failureSound}
+            onChange={(checked) => onChange("failureSound", checked)}
+          />
+        </SettingRow>
+        <SettingRow
+          settingId="setting-failure-sound-name"
+          label="The failure sound"
+        >
+          <div className="flex items-center gap-2">
+            <div className="w-36">
+              <ListBox
+                label="The failure sound"
+                value={settings.failureSoundName}
+                onChange={(value) => onChange("failureSoundName", value)}
+                options={FAILURE_SOUNDS}
+                disabled={!settings.failureSound}
+              />
+            </div>
+            <SettingsButton
+              disabled={!settings.failureSound}
+              onClick={() => {
+                playFailureSound(
+                  settings.failureSoundName,
+                  settings.failureSoundVolume,
+                );
+              }}
+            >
+              Play
+            </SettingsButton>
+          </div>
+        </SettingRow>
+        <SettingRow
+          settingId="setting-failure-sound-volume"
+          label="Failure sound volume"
+          htmlFor="failure-sound-volume"
+        >
+          <NumberInput
+            id="failure-sound-volume"
+            value={settings.failureSoundVolume}
+            min={0}
+            max={100}
+            suffix="%"
+            disabled={!settings.failureSound}
+            onChange={(value) => onChange("failureSoundVolume", value)}
           />
         </SettingRow>
       </Section>

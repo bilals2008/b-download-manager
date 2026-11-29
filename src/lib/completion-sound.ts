@@ -1,11 +1,11 @@
 /**
- * The sound that says a download is finished.
+ * The sounds that say a download finished or failed.
  *
  * The tones are built from an oscillator rather than shipped as an audio file:
  * no extra bytes in the build, no licence to carry, and the volume is the
- * reader's own setting. Each sound is a plan first — `completionNotes` — and
- * played second — `playCompletionSound` — so the plan can be checked on a
- * machine with no audio device.
+ * reader's own setting. Each sound is a plan first — `completionNotes` and
+ * `failureNotes` — and played second, so the plan can be checked on a machine
+ * with no audio device.
  */
 
 /** The built-in sounds, by the name the settings file stores. */
@@ -23,6 +23,9 @@ export type CompletionSound =
   | "drop"
   | "robot"
   | "cathedral";
+
+/** The five built-in sounds for a download that failed. */
+export type FailureSound = "buzz" | "thud" | "fall" | "warn" | "glitch";
 
 /** One tone: a frequency, when it starts, how long it lasts, and how loud. */
 export interface CompletionNote {
@@ -52,8 +55,20 @@ export const COMPLETION_SOUNDS: { value: CompletionSound; label: string }[] = [
   { value: "cathedral", label: "Cathedral" },
 ];
 
-/** The default, and the fallback for a name that is not one of the three. */
+/** The default, and the fallback for a name that is not one of the thirteen. */
 export const DEFAULT_COMPLETION_SOUND: CompletionSound = "chime";
+
+/** The failure sounds the settings page offers, in the order it lists them. */
+export const FAILURE_SOUNDS: { value: FailureSound; label: string }[] = [
+  { value: "buzz", label: "Buzz" },
+  { value: "thud", label: "Thud" },
+  { value: "fall", label: "Falling" },
+  { value: "warn", label: "Warning" },
+  { value: "glitch", label: "Glitch" },
+];
+
+/** The default, and the fallback for a name that is not one of the five. */
+export const DEFAULT_FAILURE_SOUND: FailureSound = "thud";
 
 const NOTES: Record<CompletionSound, readonly CompletionNote[]> = {
   // Two falling bells: what a finished transfer has sounded like for decades.
@@ -124,6 +139,35 @@ const NOTES: Record<CompletionSound, readonly CompletionNote[]> = {
   ],
 };
 
+const FAILURE_NOTES: Record<FailureSound, readonly CompletionNote[]> = {
+  // Two low square notes stepping down: the familiar "something stopped".
+  buzz: [
+    { frequency: 220, start: 0, duration: 0.12, peak: 0.12, wave: "square" },
+    { frequency: 165, start: 0.14, duration: 0.18, peak: 0.1, wave: "square" },
+  ],
+  // Weight rather than sparkle: one soft knock and a lower tail.
+  thud: [
+    { frequency: 196, start: 0, duration: 0.14, peak: 0.2, wave: "triangle" },
+    { frequency: 110, start: 0.12, duration: 0.3, peak: 0.16, wave: "triangle" },
+  ],
+  // Three notes falling a third each time, ending lower than it began.
+  fall: [
+    { frequency: 523.25, start: 0, duration: 0.14, peak: 0.14, wave: "sine" },
+    { frequency: 392, start: 0.1, duration: 0.16, peak: 0.13, wave: "sine" },
+    { frequency: 261.63, start: 0.2, duration: 0.34, peak: 0.14, wave: "sine" },
+  ],
+  // Two identical mid blips: the way a device says it needs attention.
+  warn: [
+    { frequency: 440, start: 0, duration: 0.08, peak: 0.1, wave: "square" },
+    { frequency: 440, start: 0.14, duration: 0.08, peak: 0.1, wave: "square" },
+  ],
+  // Two notes a tritone apart: the one that sounds like a mistake.
+  glitch: [
+    { frequency: 311.13, start: 0, duration: 0.06, peak: 0.12, wave: "sawtooth" },
+    { frequency: 233.08, start: 0.08, duration: 0.12, peak: 0.1, wave: "sawtooth" },
+  ],
+};
+
 export function isCompletionSound(value: unknown): value is CompletionSound {
   return COMPLETION_SOUNDS.some((sound) => sound.value === value);
 }
@@ -131,6 +175,15 @@ export function isCompletionSound(value: unknown): value is CompletionSound {
 /** The notes of one sound; an unknown name plays the default. */
 export function completionNotes(name: unknown): readonly CompletionNote[] {
   return NOTES[isCompletionSound(name) ? name : DEFAULT_COMPLETION_SOUND];
+}
+
+export function isFailureSound(value: unknown): value is FailureSound {
+  return FAILURE_SOUNDS.some((sound) => sound.value === value);
+}
+
+/** The notes of one failure sound; an unknown name plays the default. */
+export function failureNotes(name: unknown): readonly CompletionNote[] {
+  return FAILURE_NOTES[isFailureSound(name) ? name : DEFAULT_FAILURE_SOUND];
 }
 
 /** The setting as a fraction of full scale, 0 to 1. */
@@ -167,12 +220,12 @@ function audioDevice(): AudioContext | undefined {
 }
 
 /**
- * Play one sound at the reader's volume.
+ * Play one plan at the reader's volume.
  *
  * True when it was played. False is not an error: zero volume, or a host with
- * no audio device, is a finished download nobody asked to hear.
+ * no audio device, is a download nobody asked to hear.
  */
-export function playCompletionSound(name: unknown, volume: unknown): boolean {
+function play(notes: readonly CompletionNote[], volume: unknown): boolean {
   const level = completionLevel(volume);
   if (level <= 0) {
     return false;
@@ -182,7 +235,7 @@ export function playCompletionSound(name: unknown, volume: unknown): boolean {
     return false;
   }
   const start = context.currentTime + 0.01;
-  for (const note of completionNotes(name)) {
+  for (const note of notes) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = note.wave;
@@ -200,4 +253,14 @@ export function playCompletionSound(name: unknown, volume: unknown): boolean {
     oscillator.stop(end + 0.02);
   }
   return true;
+}
+
+/** Play the sound chosen for a finished download. */
+export function playCompletionSound(name: unknown, volume: unknown): boolean {
+  return play(completionNotes(name), volume);
+}
+
+/** Play the sound chosen for a download that failed. */
+export function playFailureSound(name: unknown, volume: unknown): boolean {
+  return play(failureNotes(name), volume);
 }
