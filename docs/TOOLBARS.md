@@ -24,8 +24,9 @@ Settings style list.
 draws glossy folders, globes, gears and an alarm clock with bevels and
 highlights. **Classic** draws the same motifs flat, with dark outlines.
 **Isometric** turns every body into a chunky slab with a thick ink outline,
-painted in riso inks. **Blueprint** is the same isometric geometry in one blue
-hue at six lightnesses. **Pixel** draws every button block by block on a 16x16
+painted in riso inks. **Blueprint** draws its own buttons as a technical plan
+instead: tinted bodies, a thin ink contour and dashed construction lines, all in
+one blue. **Pixel** draws every button block by block on a 16x16
 grid, so the set looks like an 8-bit icon sheet. **Sticker** gives the solid
 silhouettes the `fun-isometric` sticker treatment: a white die-cut rim, a thick
 ink outline and a drop shadow. **Duotone** keeps those silhouettes flat in two

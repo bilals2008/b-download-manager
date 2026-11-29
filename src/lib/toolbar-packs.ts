@@ -20,10 +20,8 @@ import {
 } from "./toolbars.ts";
 import { TOOLBAR_ICONS_3D } from "./toolbar-art-3d.ts";
 import { TOOLBAR_ICONS_CLASSIC } from "./toolbar-art-classic.ts";
-import {
-  TOOLBAR_ICONS_BLUEPRINT,
-  TOOLBAR_ICONS_ISOMETRIC,
-} from "./toolbar-art-isometric.ts";
+import { TOOLBAR_ICONS_BLUEPRINT } from "./toolbar-art-blueprint.ts";
+import { TOOLBAR_ICONS_ISOMETRIC } from "./toolbar-art-isometric.ts";
 import { TOOLBAR_ICONS_DUOTONE, TOOLBAR_ICONS_STICKER } from "./toolbar-art-flat.ts";
 import { TOOLBAR_ICONS_NEON } from "./toolbar-art-line.ts";
 import { TOOLBAR_ICONS_PIXEL } from "./toolbar-art-pixel.ts";
@@ -191,8 +189,9 @@ export function normalizeToolbarPack(
 /**
  * The bars that ship with the application. Default keeps the button drawings
  * the shell was built with; 3D Style and Classic are original vector sets in
- * the classic desktop idiom; the slab styles follow the fun-isometric skill's
- * slab geometry; Duotone and Sticker share one set of solid silhouettes, one
+ * the classic desktop idiom; Isometric follows the fun-isometric skill's slab
+ * geometry and Blueprint draws its own drafting plan; Duotone and Sticker share
+ * one set of solid silhouettes, one
  * flat and one die-cut; Pixel is drawn on a 16x16 block grid; Neon is stroke
  * drawings lit by a glow. No style is another style in a different colour, and
  * no artwork from another product is bundled.
@@ -253,7 +252,7 @@ const BLUEPRINT_PACK: ToolbarPack = Object.freeze({
   version: "1.0.0",
   author: "B Download Manager",
   description:
-    "The same isometric slabs in one blue hue at six lightnesses, like a stamped blueprint.",
+    "A technical plan in one blue: tinted bodies, thin ink contours and dashed guide lines.",
   style: Object.freeze({}),
   icons: Object.freeze(TOOLBAR_ICONS_BLUEPRINT),
   buttons: null,

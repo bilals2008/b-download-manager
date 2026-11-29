@@ -1,10 +1,9 @@
 /**
- * The Isometric and Blueprint toolbar artwork.
+ * The Isometric toolbar artwork.
  *
  * Drawn in the fun-isometric idiom: every body is a chunky slab with a thick
  * ink outline and a flat side, the subject sits in a square, and colour comes
- * from palette slots rather than fixed values. The geometry is painted twice:
- * the kit's RISO inks, and one blue hue at six lightnesses.
+ * from palette slots rather than fixed values. Painted in the kit's RISO inks.
  */
 
 import { toolbarIconDataUrl } from "./toolbar-art.ts";
@@ -31,20 +30,6 @@ const RISO: SlabPalette = {
   ok: "#15b9a6",
   hot: "#ff7a1a",
   deep: "#2b50e0",
-  white: "#ffffff",
-  grey: "#cccccc",
-  paper: "#f7f7f7",
-  ink: "#000000",
-};
-
-/** `mono('#2b50e0')` from the kit: one hue at six lightnesses. */
-const BLUEPRINT: SlabPalette = {
-  main: "#5682ff",
-  gold: "#a5c0ff",
-  tint: "#e2ebff",
-  ok: "#81a2f2",
-  hot: "#3f66dd",
-  deep: "#1f3dcd",
   white: "#ffffff",
   grey: "#cccccc",
   paper: "#f7f7f7",
@@ -206,4 +191,3 @@ ${slab("M46 24c-6-4-11-7-11-12 0-3 4-5 7-2l4 3 4-3c3-3 7-1 7 2 0 5-5 8-11 12Z", 
 }
 
 export const TOOLBAR_ICONS_ISOMETRIC = paint(RISO);
-export const TOOLBAR_ICONS_BLUEPRINT = paint(BLUEPRINT);
