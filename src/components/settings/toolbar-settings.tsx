@@ -81,7 +81,9 @@ export function ToolbarSettings({
   return (
     <SettingsPage page="toolbar">
       <Section id="setting-toolbar-style" title="Style">
-        <fieldset className="flex flex-col">
+        {/* A fieldset keeps its own min-content width; without this the long
+            descriptions push the page sideways and the dialog grows a bar. */}
+        <fieldset className="flex min-w-0 flex-col">
           <legend className="sr-only">Toolbar style</legend>
           {packs.map((choice) => {
             const active = choice.id === pack.id;
@@ -90,7 +92,7 @@ export function ToolbarSettings({
               <div
                 key={choice.id}
                 className={cn(
-                  "flex items-center gap-2 rounded-chrome px-2 py-2 transition-colors",
+                  "flex min-w-0 items-center gap-2 rounded-chrome px-2 py-2 transition-colors",
                   active ? "bg-chrome-menu-active" : "hover:bg-chrome-menu-hover",
                 )}
               >
