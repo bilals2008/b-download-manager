@@ -10,6 +10,61 @@ edit one before its release ships if a bullet needs better words.
 
 ---
 
+## [2.1.0] - 30 November 2026
+
+### Added
+
+- **toolbar:** Remove an installed pack from the settings style list and document AI-made packs
+- **toolbar:** Give sticker its own drawings so no style shares another's shapes
+- **toolbar:** Draw blueprint as its own drafting set instead of recoloured isometric slabs
+- **toolbar:** Drop the outline style so no two bars share a drawing
+- **toolbar:** Add pixel, sticker and duotone styles in place of the recolours
+- **torrent:** Log the toast outcome and test that an exported torrent reopens
+- **torrent:** Add file priorities, rail menu, peer controls, notifications and export
+- **downloads:** Add failure sounds and expand the torrent window
+- **theme:** Add six appearances and card pickers for theme, font and weight
+- **remote:** Remove phone remote control feature
+- **torrent:** Show torrents in the download list and make the torrent window answer at once
+- **torrent:** Manage trackers and rebuild the torrent window around the pieces a job is working on
+- **downloads:** Split small files across every connection and offer the page's own media in Add URL
+- **progress:** Show the server's country flag beside its name
+- **downloads:** Offer ten more completion sounds
+- **downloads:** Play a sound when a download finishes
+- **site:** Link the chrome, edge and brave builds to their install steps
+- **extension:** Share one extension source and add chromium and safari packages
+- **batch:** Add batch download with a previewed address pattern
+- **app:** Bring the phone remote, assistant door and scheduler out of coming soon
+
+### Changed
+
+- **whats-new:** Write the 2.1.0 notes
+- **toolbars:** Ship a copy-me example pack and check it stays valid
+- **site:** Explain how to install the chromium and safari builds
+- **extension:** Load the chromium worker as a service worker and detach adapted listeners
+- Align README and site copy with current features
+
+### Fixed
+
+- **settings:** Keep the toolbar style list from overflowing the dialog sideways
+- **add-url:** Give General and Other their own file icons
+- **add-url:** Draw category choices with the download list's file icons
+- **add-url:** Use the folder artwork for categories and show the page being read
+- **ci:** Satisfy cargo fmt and clippy gates
+- **torrent:** Keep the category the reader picked on a torrent row
+- **video:** Show the page's qualities in the Add URL dialog and stop converting formats that need none
+- **video:** Ask the transcript panel for the chosen caption language and name the saved captions with it
+- **video:** Read the captions from the transcript panel when timed-text is throttled
+- **video:** Keep the download when a caption track cannot be fetched
+- **video:** Choose a caption track in the quality panel and save it beside the video
+- **bridge:** Accept a safari web extension origin
+- **batch:** Keep typed batch addresses when the clipboard answers late
+- **ci:** Restore README version badge and make category test portable
+
+### Performance
+
+- **progress:** Draw the server's flag from one atlas picture instead of every country's SVG
+
+
 ## [2.0.1] - 19 November 2026
 
 ### Changed
