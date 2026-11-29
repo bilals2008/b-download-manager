@@ -1,7 +1,10 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FileTypeIcon } from "@/components/icons/desktop-icons";
+import {
+  CategoryFileIcon,
+  FileTypeIcon,
+} from "@/components/icons/desktop-icons";
 import { defaultCategoryIcon } from "@/lib/category-icons";
 
 describe("FileTypeIcon", () => {
@@ -27,6 +30,17 @@ describe("FileTypeIcon", () => {
       view.container.querySelector("img")?.getAttribute("src");
 
     expect(source(page)).toBe(source(named));
+  });
+
+  it("draws a category with the download list's own artwork", () => {
+    const video = render(<CategoryFileIcon category="Video" />);
+    const music = render(<CategoryFileIcon category="Music" />);
+    const source = (view: typeof video) =>
+      view.container.querySelector("img")?.getAttribute("src");
+
+    expect(source(video)).not.toBeNull();
+    expect(video.container.querySelector("svg")).toBeNull();
+    expect(source(video)).not.toBe(source(music));
   });
 
   it("draws the category glyph when no file is named", () => {

@@ -1,6 +1,6 @@
 import { FolderGlyph } from "@/components/icons/action-icons";
 import {
-  CategoryFolderIcon,
+  CategoryFileIcon,
   FileTypeIcon,
   WarningMark,
 } from "@/components/icons/desktop-icons";
@@ -458,7 +458,7 @@ export function AddDownloadDialog({
             disabled={busy}
             className="inline-flex h-9 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
           >
-            <CategoryFolderIcon
+            <CategoryFileIcon
               category={category}
               icon={categoryIcon}
               className="size-4 shrink-0"
