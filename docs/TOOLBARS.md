@@ -27,10 +27,11 @@ highlights. **Classic** draws the same motifs flat, with dark outlines.
 painted in riso inks. **Blueprint** draws its own buttons as a technical plan
 instead: tinted bodies, a thin ink contour and dashed construction lines, all in
 one blue. **Pixel** draws every button block by block on a 16x16
-grid, so the set looks like an 8-bit icon sheet. **Sticker** gives the solid
-silhouettes the `fun-isometric` sticker treatment: a white die-cut rim, a thick
-ink outline and a drop shadow. **Duotone** keeps those silhouettes flat in two
-colours with no outline. **Neon** is cyan and magenta strokes lit by a glow on
+grid, so the set looks like an 8-bit icon sheet. **Duotone** draws solid
+silhouettes flat in two colours with no outline. **Sticker** is a drawing set of
+its own in the `fun-isometric` sticker idiom — a white die-cut rim, a thick ink
+outline and a drop shadow — with its own shapes: sliders for the options, a
+calendar for the scheduler, a card stack for the queues. **Neon** is cyan and magenta strokes lit by a glow on
 its own near-black bar. No style is another style in a different colour, and no
 two styles share a drawing: every set is an original vector drawing for this
 application, and no bitmap from another download manager is bundled.

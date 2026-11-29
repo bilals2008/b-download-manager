@@ -1,10 +1,9 @@
 /**
- * The Duotone and Sticker toolbar artwork.
+ * The Duotone toolbar artwork.
  *
- * One set of solid silhouettes, drawn twice: Duotone lays them flat in two
- * colours with no outline, and Sticker gives them the fun-isometric sticker
- * treatment — a white die-cut rim, a thick ink outline and a soft drop shadow.
- * Both are original drawings for this application.
+ * Solid silhouettes in two flat colours with no outline, drawn to read as a
+ * modern app icon set. The Sticker style has its own drawings; nothing here is
+ * shared with another style. Original drawings for this application.
  */
 
 import { toolbarIconDataUrl } from "./toolbar-art.ts";
@@ -21,8 +20,6 @@ interface FlatPalette {
   ok: string;
   /** The light colour of a face or a detail. */
   paper: string;
-  /** The ink of the sticker outline. */
-  ink: string;
 }
 
 const DUOTONE: FlatPalette = {
@@ -31,16 +28,6 @@ const DUOTONE: FlatPalette = {
   hot: "#c9483d",
   ok: "#2f9468",
   paper: "#eef3fb",
-  ink: "#1c3f74",
-};
-
-const STICKER: FlatPalette = {
-  main: "#ff58a8",
-  deep: "#2b50e0",
-  hot: "#ff6b3d",
-  ok: "#15b9a6",
-  paper: "#ffffff",
-  ink: "#141414",
 };
 
 /** A cog: eight teeth around a solid wheel. */
@@ -116,28 +103,13 @@ function bodies(p: FlatPalette): Record<ToolbarCommand, string> {
   };
 }
 
-/** The die-cut sticker pass: shadow, white rim, then the ink outline. */
-function sticker(path: FlatPalette, body: string): string {
-  return (
-    `<g transform="translate(2.4 3.2)" fill="#000" opacity=".22">${body}</g>` +
-    `<g stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">${body}</g>` +
-    `<g stroke="${path.ink}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">${body}</g>`
-  );
-}
-
-function paint(
-  palette: FlatPalette,
-  dieCut: boolean,
-): Record<ToolbarCommand, string> {
+function paint(palette: FlatPalette): Record<ToolbarCommand, string> {
   const drawings = bodies(palette);
   const out = {} as Record<ToolbarCommand, string>;
   for (const [command, body] of Object.entries(drawings)) {
-    out[command as ToolbarCommand] = toolbarIconDataUrl(
-      dieCut ? sticker(palette, body) : body,
-    );
+    out[command as ToolbarCommand] = toolbarIconDataUrl(body);
   }
   return out;
 }
 
-export const TOOLBAR_ICONS_DUOTONE = paint(DUOTONE, false);
-export const TOOLBAR_ICONS_STICKER = paint(STICKER, true);
+export const TOOLBAR_ICONS_DUOTONE = paint(DUOTONE);
