@@ -25,6 +25,12 @@ pub struct Metainfo {
     pub trackers: Vec<String>,
     /// How many bytes the whole torrent holds.
     pub total_length: u64,
+    /// The info dictionary exactly as it was read, so the torrent can be
+    /// written back byte for byte. A re-encoded dictionary can hash to
+    /// something else, and an info hash that does not match the torrent is a
+    /// file no other client will take.
+    #[serde(skip)]
+    pub raw_info: Vec<u8>,
 }
 
 /// One file of a torrent.
@@ -51,6 +57,7 @@ pub fn parse_torrent(bytes: &[u8]) -> Result<Metainfo, TorrentError> {
 
     let mut metainfo = metainfo_from_info(info, info_hash)?;
     metainfo.trackers = trackers_of(&value);
+    metainfo.raw_info = bytes[start..end].to_vec();
     Ok(metainfo)
 }
 
@@ -101,6 +108,7 @@ pub(crate) fn metainfo_from_info(
         files,
         trackers: Vec::new(),
         total_length,
+        raw_info: Vec::new(),
     })
 }
 
@@ -213,7 +221,51 @@ pub(crate) fn metainfo_from_metadata(
     if metainfo.trackers.is_empty() {
         metainfo.trackers = trackers;
     }
+    metainfo.raw_info = metadata.to_vec();
     Ok(metainfo)
+}
+
+impl Metainfo {
+    /// The `.torrent` file of this torrent, as bytes.
+    ///
+    /// The info dictionary is written back exactly as it was read, so the file
+    /// keeps its info hash and another client takes it. The trackers are
+    /// written beside it, the first one as `announce` and all of them as one
+    /// tier of `announce-list`; a torrent with no tracker is still a torrent.
+    pub fn to_torrent_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.raw_info.len() + 256);
+        out.push(b'd');
+        if let Some(first) = self.trackers.first() {
+            push_text(&mut out, b"announce", first.as_bytes());
+        }
+        if self.trackers.len() > 1 {
+            // A list of tiers, one tracker in each: a client that fails a
+            // tracker then tries the next one instead of the whole list.
+            out.extend_from_slice(b"13:announce-listl");
+            for tracker in &self.trackers {
+                out.push(b'l');
+                push_text(&mut out, b"", tracker.as_bytes());
+                out.push(b'e');
+            }
+            out.push(b'e');
+        }
+        out.extend_from_slice(b"4:info");
+        out.extend_from_slice(&self.raw_info);
+        out.push(b'e');
+        out
+    }
+}
+
+/// Write one `<length>:<text>` field, under its name when it has one.
+fn push_text(out: &mut Vec<u8>, name: &[u8], text: &[u8]) {
+    if !name.is_empty() {
+        out.extend_from_slice(name.len().to_string().as_bytes());
+        out.push(b':');
+        out.extend_from_slice(name);
+    }
+    out.extend_from_slice(text.len().to_string().as_bytes());
+    out.push(b':');
+    out.extend_from_slice(text);
 }
 
 #[cfg(test)]
@@ -304,6 +356,18 @@ mod tests {
         assert!(found.is_err());
         let accepted = metainfo_from_metadata(&metadata, Vec::new(), None);
         assert!(accepted.is_ok());
+    }
+
+    #[test]
+    fn a_torrent_is_written_back_with_the_same_info_hash() {
+        let bytes = a_torrent();
+        let metainfo = parse_torrent(&bytes).unwrap();
+        let again = parse_torrent(&metainfo.to_torrent_bytes()).unwrap();
+        assert_eq!(again.info_hash, metainfo.info_hash);
+        assert_eq!(again.trackers, metainfo.trackers);
+        assert_eq!(again.files, metainfo.files);
+        assert_eq!(again.pieces, metainfo.pieces);
+        assert_eq!(again.total_length, metainfo.total_length);
     }
 
     #[test]

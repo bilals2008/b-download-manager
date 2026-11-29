@@ -4,7 +4,8 @@
   draws a dark surface from a wallpaper seed. Ink lines are pale, buttons are
   honey, and finished work stays green as everywhere else.
 */
-:root[data-theme="bloom-dark"] {
+:root[data-theme="bloom-dark"],
+[data-theme="bloom-dark"]:not(:root) {
   color-scheme: dark;
 
   --background: #17130e;

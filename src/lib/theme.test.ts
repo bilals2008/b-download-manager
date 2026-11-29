@@ -31,6 +31,12 @@ describe("resolveTheme", () => {
     expect(resolveTheme("bloom")).toBe("bloom");
     expect(resolveTheme("bloom-dark")).toBe("bloom-dark");
     expect(resolveTheme("hive")).toBe("hive");
+    expect(resolveTheme("porcelain-ember")).toBe("porcelain-ember");
+    expect(resolveTheme("arctic-breeze")).toBe("arctic-breeze");
+    expect(resolveTheme("sage-linen")).toBe("sage-linen");
+    expect(resolveTheme("obsidian-ember")).toBe("obsidian-ember");
+    expect(resolveTheme("midnight-pine")).toBe("midnight-pine");
+    expect(resolveTheme("midnight-harbor")).toBe("midnight-harbor");
   });
 
   it("follows the operating system in auto mode", () => {
@@ -46,6 +52,9 @@ describe("isLightTheme", () => {
   it("names the appearances drawn on pale surfaces", () => {
     expect(isLightTheme("light")).toBe(true);
     expect(isLightTheme("bloom")).toBe(true);
+    expect(isLightTheme("porcelain-ember")).toBe(true);
+    expect(isLightTheme("arctic-breeze")).toBe(true);
+    expect(isLightTheme("sage-linen")).toBe(true);
   });
 
   it("keeps the dark appearances off the light tray inks", () => {
@@ -57,6 +66,9 @@ describe("isLightTheme", () => {
     expect(isLightTheme("graphite")).toBe(false);
     expect(isLightTheme("bloom-dark")).toBe(false);
     expect(isLightTheme("hive")).toBe(false);
+    expect(isLightTheme("obsidian-ember")).toBe(false);
+    expect(isLightTheme("midnight-pine")).toBe(false);
+    expect(isLightTheme("midnight-harbor")).toBe(false);
   });
 });
 

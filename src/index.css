@@ -216,7 +216,8 @@
   values are the ones the palette checker (`pnpm check:palette`) verifies for
   WCAG contrast, so change them here and run the checker.
 */
-:root {
+:root,
+[data-theme="dark"]:not(:root) {
   color-scheme: dark;
 
   /*
@@ -362,23 +363,6 @@
   --file-paper: #eef3f3;
   --file-paper-edge: #7f8d8a;
   --file-mark: #ffffff;
-
-  /*
-    The dot each appearance carries in the theme picker. These are fixed
-    identities, not tokens: they describe a theme instead of following the
-    active one, so all of them sit here once.
-  */
-  --theme-swatch-auto: linear-gradient(135deg, #f3f4f6 50%, #0b1416 50%);
-  --theme-swatch-light: #022c1e;
-  --theme-swatch-dark: #c8ff00;
-  --theme-swatch-bloom: #8a5100;
-  --theme-swatch-bloom-dark: #693c00;
-  --theme-swatch-cyberpunk: #00f0ff;
-  --theme-swatch-volt: #c8ff00;
-  --theme-swatch-softblack: #e9e9e6;
-  --theme-swatch-ayu: #e6b450;
-  --theme-swatch-graphite: #e8eaed;
-  --theme-swatch-hive: #ffb95f;
 }
 
 /*
@@ -386,55 +370,77 @@
   stays second in each stack: it covers the characters the chosen face leaves
   out, so a name never jumps to a different typeface in the middle of a word.
 */
-:root[data-font="googlesans"] {
+/*
+  Each face is also offered to a `:not(:root)` element, because the appearance
+  page draws every card in the face it names. Inter and Regular repeat the base
+  values for the same reason: a card has to show its own face even when the
+  window is running another one.
+*/
+:root[data-font="inter"],
+[data-font="inter"]:not(:root) {
+  --app-font-ui:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+}
+
+:root[data-font="googlesans"],
+[data-font="googlesans"]:not(:root) {
   --app-font-ui:
     "Google Sans Flex", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-font="geist"] {
+:root[data-font="geist"],
+[data-font="geist"]:not(:root) {
   --app-font-ui:
     "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, sans-serif;
 }
 
-:root[data-font="instrument"] {
+:root[data-font="instrument"],
+[data-font="instrument"]:not(:root) {
   --app-font-ui:
     "Instrument Sans", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-font="bricolage"] {
+:root[data-font="bricolage"],
+[data-font="bricolage"]:not(:root) {
   --app-font-ui:
     "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-font="dmsans"] {
+:root[data-font="dmsans"],
+[data-font="dmsans"]:not(:root) {
   --app-font-ui:
     "DM Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, sans-serif;
 }
 
-:root[data-font="jakarta"] {
+:root[data-font="jakarta"],
+[data-font="jakarta"]:not(:root) {
   --app-font-ui:
     "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-font="jetbrains"] {
+:root[data-font="jetbrains"],
+[data-font="jetbrains"]:not(:root) {
   --app-font-ui:
     "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, "Inter",
     ui-sans-serif, system-ui, sans-serif;
 }
 
-:root[data-font="plex"] {
+:root[data-font="plex"],
+[data-font="plex"]:not(:root) {
   --app-font-ui:
     "IBM Plex Sans", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-font="system"] {
+:root[data-font="system"],
+[data-font="system"]:not(:root) {
   --app-font-ui:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -444,14 +450,24 @@
   between body, labels and headings survives the choice. Semibold tops out at
   900, which every bundled face reaches or clamps to.
 */
-:root[data-weight="medium"] {
+:root[data-weight="regular"],
+[data-weight="regular"]:not(:root) {
+  --app-font-weight: 400;
+  --app-font-weight-medium: 500;
+  --app-font-weight-semibold: 600;
+  --app-font-weight-bold: 700;
+}
+
+:root[data-weight="medium"],
+[data-weight="medium"]:not(:root) {
   --app-font-weight: 500;
   --app-font-weight-medium: 600;
   --app-font-weight-semibold: 700;
   --app-font-weight-bold: 800;
 }
 
-:root[data-weight="semibold"] {
+:root[data-weight="semibold"],
+[data-weight="semibold"]:not(:root) {
   --app-font-weight: 600;
   --app-font-weight-medium: 700;
   --app-font-weight-semibold: 800;
@@ -629,9 +645,6 @@
   --color-icon-blue-bright: var(--icon-blue-bright);
   --color-icon-purple-bright: var(--icon-purple-bright);
   --color-icon-silver: var(--icon-silver);
-
-  /* The cards on the Appearance page: the theme a choice stands for, not the
-     one that is running. */
 }
 
 /* The track the meter of an unknown size sends its segment across. */

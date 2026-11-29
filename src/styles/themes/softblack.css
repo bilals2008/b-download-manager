@@ -2,7 +2,8 @@
   Soft Black. One warm neutral black across the whole window: no blue, purple
   or grey cast, off-white text and a monochrome action.
 */
-:root[data-theme="softblack"] {
+:root[data-theme="softblack"],
+[data-theme="softblack"]:not(:root) {
   color-scheme: dark;
 
   --radius: 0.625rem;

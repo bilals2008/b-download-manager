@@ -11,18 +11,18 @@ interface TorrentPiecesProps {
 /** What the three kinds of cell mean, in words and not only in colour. */
 export function Legend() {
   return (
-    <ul className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-chrome-micro text-chrome-muted">
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="size-1.5 bg-chrome-focus" />
-        On disk
+    <ul className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-chrome-caption text-chrome-muted">
+      <li className="flex items-center gap-1">
+        <span aria-hidden="true" className="size-1 bg-chrome-focus" />
+        Downloaded
       </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="size-1.5 bg-chrome-line" />
-        Missing
+      <li className="flex items-center gap-1">
+        <span aria-hidden="true" className="size-1 bg-chrome-line" />
+        Not yet
       </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="size-1.5 bg-chrome-focus/55" />
-        Coming in
+      <li className="flex items-center gap-1">
+        <span aria-hidden="true" className="size-1 bg-chrome-focus/55" />
+        Downloading
       </li>
     </ul>
   );
@@ -42,8 +42,7 @@ export function TorrentPieces({ job }: TorrentPiecesProps) {
   if (count === 0) {
     return (
       <p className="py-6 text-center text-xs text-chrome-muted">
-        The pieces of this torrent are not known yet. A magnet asks its peers
-        for them.
+        Pieces are not known yet. They arrive with the file list.
       </p>
     );
   }

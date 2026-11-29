@@ -37,7 +37,7 @@ function tokensIn(text) {
 // that comes later can never leak its values into an earlier appearance.
 const blocks = [
   ...`${css}\n${themeCss}`.matchAll(
-    /:root(?:\[data-theme="([a-z0-9-]+)"\])?\s*\{([^}]*)\}/g,
+    /:root(?:\[data-theme="([a-z0-9-]+)"\])?(?:\s*,\s*\[data-theme="[a-z0-9-]+"\]:not\(:root\))?\s*\{([^}]*)\}/g,
   ),
 ];
 const baseBlock = blocks.find(([, name]) => !name);
@@ -63,6 +63,12 @@ const APPEARANCES = [
   "ayu",
   "graphite",
   "hive",
+  "porcelain-ember",
+  "arctic-breeze",
+  "sage-linen",
+  "obsidian-ember",
+  "midnight-pine",
+  "midnight-harbor",
 ];
 for (const name of APPEARANCES) {
   if (name !== "dark" && !overrides.has(name)) {

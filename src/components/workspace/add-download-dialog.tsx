@@ -1,5 +1,6 @@
 import { FolderGlyph } from "@/components/icons/action-icons";
 import {
+  CategoryFileIcon,
   FileTypeIcon,
   WarningMark,
 } from "@/components/icons/desktop-icons";
@@ -14,8 +15,10 @@ import { ListBox } from "@/components/ui/listbox";
 import { DialogAction } from "@/components/ui/dialog-action";
 import { Switch } from "@/components/ui/switch";
 import { FIELD } from "@/components/ui/field";
+import { FormatCheckList, FormatList } from "@/components/ui/quality-list";
 import { Tooltip } from "@/components/ui/tooltip";
 import { driveExports } from "@/lib/drive";
+import { formatDuration, type QualityRow } from "@/lib/media";
 import { useAddDownloadForm } from "@/components/workspace/use-add-download-form";
 
 interface AddDownloadDialogProps {
@@ -29,6 +32,12 @@ interface AddDownloadDialogProps {
 }
 
 const LABEL = "mb-1.5 block text-xs text-chrome-muted";
+
+/** The word beside one media row. */
+const MEDIA_KIND: Record<string, string> = {
+  video: "Video",
+  audio: "Audio",
+};
 
 const FOLDER_ROW =
   "group flex h-9 w-full min-w-0 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line";
@@ -96,12 +105,55 @@ export function AddDownloadDialog({
     pickFolder,
     submit,
     downloadGallery,
+    media,
+    mediaChoice,
+    toggleMedia,
+    videoPage,
+    video,
+    qualities,
+    qualityChoice,
+    chooseQuality,
+    qualityError,
+    downloadMediaFiles,
     toggleCategoryMenu,
     categoryRows,
     showProblem,
     details,
   } = useAddDownloadForm({ open, onClose, seedUrl });
 
+  // The files a page names, drawn as the same rows as its qualities.
+  const fileRows: QualityRow[] = (media?.files ?? []).map((file) => ({
+    id: file.url,
+    label: file.name,
+    note: MEDIA_KIND[file.kind] ?? null,
+    size: null,
+    audio: null,
+    kind: file.kind,
+    height: null,
+    bandwidth: null,
+  }));
+
+  // The page is being read until its job answers: no list yet and no reason
+  // it failed. The row below says so with a wheel instead of a still line.
+  const readingVideo =
+    !qualityError && (video === null || video.state === "parsing");
+
+  const qualitySummary = (() => {
+    if (qualityError) {
+      return "The page's video could not be read.";
+    }
+    if (!qualities.length) {
+      return video?.state === "ready"
+        ? "This page offers no downloadable quality."
+        : "Reading the page's video…";
+    }
+    const count =
+      qualities.length === 1 ? "1 quality" : `${qualities.length} qualities`;
+    const duration = formatDuration(video?.duration ?? null);
+    return [video?.title?.trim() || null, count, duration || null]
+      .filter(Boolean)
+      .join(" · ");
+  })();
 
   return (
     <Dialog
@@ -147,6 +199,12 @@ export function AddDownloadDialog({
         id="add-url-form"
         onSubmit={(event) => {
           event.preventDefault();
+          // Enter on a magnet link opens the torrent dialog, the one place a
+          // torrent's files are chosen; submitting here would do nothing.
+          if (torrent) {
+            onTorrent?.(address);
+            return;
+          }
           void submit();
         }}
         aria-busy={busy}
@@ -206,12 +264,22 @@ export function AddDownloadDialog({
         {/* What the address adds up to, before anything starts: the file it
             becomes, its size and whether it can be resumed. It is the answer
             to "did I paste the right link"; the category below it. */}
+        {torrent ? (
+          <p className="text-chrome-micro text-chrome-menu-text">
+            This is a magnet link. It opens in Add torrent, where its files are
+            chosen before anything starts.
+          </p>
+        ) : null}
+
         {valid ? (
           <div className="flex min-w-0 items-center gap-2.5">
             <FileTypeIcon
               category={category}
               icon={categoryIcon}
               name={name}
+              // The row names a page, not a file: its address has no extension,
+              // so the picture is the one a video has.
+              kind={videoPage ? "video" : undefined}
               className="size-7 shrink-0"
             />
             <div className="min-w-0 flex-1" aria-live="polite">
@@ -229,7 +297,7 @@ export function AddDownloadDialog({
           </div>
         ) : null}
 
-        {valid && probe.kind === "failed" ? (
+        {valid && probe.kind === "failed" && !videoPage ? (
           <p
             role="status"
             className="flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text"
@@ -253,6 +321,82 @@ export function AddDownloadDialog({
             >
               Download gallery
             </DialogAction>
+          </div>
+        ) : null}
+
+        {/* A page that plays a video shows its qualities here, in the same
+            list the quality panel draws: the reader chooses without a second
+            window. The files below it are the ones the markup names plainly,
+            and only when the page's video could not be read. */}
+        {videoPage ? (
+          <div className="rounded-chrome bg-chrome-canvas px-3 py-2.5">
+            <div
+              role="status"
+              className="flex min-w-0 items-center gap-1.5"
+            >
+              {readingVideo ? (
+                <SpinnerGlyph className="size-3.5 shrink-0 text-chrome-muted motion-safe:animate-spin motion-reduce:animate-none" />
+              ) : null}
+              <Tooltip
+                content={qualitySummary}
+                side="top"
+                className="block min-w-0 flex-1"
+              >
+                <p
+                  className={`truncate text-chrome-micro ${readingVideo ? "text-chrome-muted" : "text-chrome-menu-text"}`}
+                >
+                  {qualitySummary}
+                </p>
+              </Tooltip>
+            </div>
+            {qualityError ? (
+              <p
+                role="alert"
+                className="mt-1 text-chrome-micro break-words text-chrome-error"
+              >
+                {qualityError}
+              </p>
+            ) : null}
+            {qualities.length > 0 ? (
+              <div className="mt-1.5 flex max-h-56 flex-col">
+                <FormatList
+                  rows={qualities}
+                  value={qualityChoice}
+                  onSelect={chooseQuality}
+                  onActivate={() => void submit()}
+                  disabled={busy}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {valid && media && fileRows.length > 0 && (!videoPage || qualityError) ? (
+          <div className="rounded-chrome bg-chrome-canvas px-3 py-2.5">
+            <p className="text-chrome-micro text-chrome-menu-text">
+              {fileRows.length === 1
+                ? "This page offers one media file."
+                : `This page offers ${fileRows.length} media files.`}
+              {media.truncated ? " Only the first ones are shown." : null}
+            </p>
+            <div className="mt-1.5 flex max-h-56 flex-col">
+              <FormatCheckList
+                label="Media files"
+                rows={fileRows}
+                values={mediaChoice}
+                onToggle={toggleMedia}
+                disabled={busy}
+              />
+            </div>
+            <div className="mt-2 flex justify-end">
+              <DialogAction
+                tone="quiet"
+                disabled={busy || mediaChoice.length === 0}
+                onClick={() => void downloadMediaFiles()}
+              >
+                Download selected
+              </DialogAction>
+            </div>
           </div>
         ) : null}
 
@@ -314,10 +458,10 @@ export function AddDownloadDialog({
             disabled={busy}
             className="inline-flex h-9 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
           >
-            <FileTypeIcon
+            <CategoryFileIcon
               category={category}
               icon={categoryIcon}
-              className="size-3.5 shrink-0"
+              className="size-4 shrink-0"
             />
             <span className="min-w-0 truncate">{category}</span>
             <ChevronDown className="size-3.5 shrink-0 text-chrome-muted" />

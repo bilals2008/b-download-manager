@@ -4,7 +4,8 @@
   palette. Every token keeps its meaning, so green still marks finished work and
   red still destroys; only the inks change.
 */
-:root[data-theme="cyberpunk"] {
+:root[data-theme="cyberpunk"],
+[data-theme="cyberpunk"]:not(:root) {
   color-scheme: dark;
 
   /* Corners go sharp: the theme is a screen, not a window. */

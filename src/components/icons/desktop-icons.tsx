@@ -8,9 +8,12 @@ import documentIcon from "@/assets/file-icons/material/document.svg?url";
 import exeIcon from "@/assets/file-icons/material/exe.svg?url";
 import fileIcon from "@/assets/file-icons/material/file.svg?url";
 import fontIcon from "@/assets/file-icons/material/font.svg?url";
+import gameIcon from "@/assets/file-icons/material/game.svg?url";
+import generalIcon from "@/assets/file-icons/material/general.svg?url";
 import imageIcon from "@/assets/file-icons/material/image.svg?url";
 import javascriptIcon from "@/assets/file-icons/material/javascript.svg?url";
 import jsonIcon from "@/assets/file-icons/material/json.svg?url";
+import otherIcon from "@/assets/file-icons/material/other.svg?url";
 import pdfIcon from "@/assets/file-icons/material/pdf.svg?url";
 import powerpointIcon from "@/assets/file-icons/material/powerpoint.svg?url";
 import pythonIcon from "@/assets/file-icons/material/python.svg?url";
@@ -230,6 +233,7 @@ export function FileTypeIcon({
   icon,
   name,
   mimeType,
+  kind,
   className,
 }: {
   category: CategoryName;
@@ -239,13 +243,16 @@ export function FileTypeIcon({
   name?: string;
   /** Optional MIME type used when the filename has no recognized extension. */
   mimeType?: string | null;
+  /** A known family that wins over the name: a page's video is a video even
+   * when the address's last segment has no extension. */
+  kind?: FileKind;
   className?: string;
 }) {
   if (name !== undefined) {
-    const kind = fileKind(name, mimeType);
+    const family = kind ?? fileKind(name, mimeType);
     return (
       <img
-        src={kind ? fileIconSource(name, kind) : fileIcon}
+        src={family ? fileIconSource(name, family) : fileIcon}
         className={className}
         alt=""
         aria-hidden="true"
@@ -355,6 +362,58 @@ const MATERIAL_EXTENSION_ICONS: Record<string, string> = {
   yml: yamlIcon,
   zip: zipIcon,
 };
+
+/**
+ * The file a category's drawing stands for, in the set the download list uses.
+ * A category that names no file is drawn as the kind of file it holds, which is
+ * what the list would show for one of them; a drawing with no file behind it
+ * (a star, a box) falls back to the generic page.
+ */
+const GLYPH_FILES: Record<CategoryGlyphId, string> = {
+  folder: generalIcon,
+  page: generalIcon,
+  video: videoIcon,
+  music: audioIcon,
+  document: documentIcon,
+  program: exeIcon,
+  game: gameIcon,
+  archive: zipIcon,
+  image: imageIcon,
+  code: javascriptIcon,
+  book: documentIcon,
+  cloud: generalIcon,
+  globe: generalIcon,
+  star: generalIcon,
+  box: generalIcon,
+  ellipsis: otherIcon,
+};
+
+/**
+ * A category drawn with the download list's own artwork: the file icon of the
+ * kind it holds, so a category menu and a row of that kind agree. The saved
+ * palette and colour do not apply here, because a file icon carries its own.
+ */
+export function CategoryFileIcon({
+  category,
+  icon,
+  className,
+}: {
+  category: CategoryName;
+  /** The saved icon of the category; omitted means the default for its name. */
+  icon?: CategoryIcon;
+  className?: string;
+}) {
+  const art = artFor(category, icon);
+  return (
+    <img
+      src={GLYPH_FILES[art.glyph]}
+      className={className}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+    />
+  );
+}
 
 function fileIconSource(name: string, kind: FileKind): string {
   const basename = name.trim().split(/[\\/]/).pop() ?? "";

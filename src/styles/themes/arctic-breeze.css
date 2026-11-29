@@ -1,0 +1,97 @@
+/*
+  Arctic Breeze. Cool daylight on snow: blue-grey surfaces with a steel-blue
+  accent that stays legible as a control edge and as a meter.
+*/
+:root[data-theme="arctic-breeze"],
+[data-theme="arctic-breeze"]:not(:root) {
+  color-scheme: light;
+
+  --background: #f6f9fc;
+  --foreground: #16202b;
+  --card: #edf3f8;
+  --card-foreground: #16202b;
+  --popover: #ffffff;
+  --popover-foreground: #16202b;
+
+  --primary: #1f6f9e;
+  --primary-foreground: #ffffff;
+  --progress: #1f6f9e;
+
+  --progress-track: rgb(22 32 43 / 0.1);
+  --progress-active-from: #047857;
+  --progress-active-via: #0e7490;
+  --progress-active-to: #2563eb;
+  --progress-complete-from: #047857;
+  --progress-complete-to: #15803d;
+  --progress-paused-from: #5872a8;
+  --progress-paused-to: #445c88;
+  --progress-failed-from: #dc2626;
+  --progress-failed-to: #b91c1c;
+
+  --secondary: #e1ebf3;
+  --secondary-foreground: #17242f;
+
+  --muted: #edf3f8;
+  --muted-foreground: #475563;
+
+  --accent: #d5e8f6;
+  --accent-foreground: #0f2839;
+
+  --success: #34a853;
+  --success-foreground: #04130a;
+
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+
+  --border: #d3e0ea;
+  --input: #74838f;
+  --ring: #1f6f9e;
+
+  --float-shadow:
+    0 18px 40px -22px rgb(15 40 57 / 0.24), 0 4px 12px -8px rgb(15 40 57 / 0.14);
+
+  --chrome-title: #eaf1f7;
+  --chrome-title-text: #16202b;
+  --chrome-menu: #f6f9fc;
+  --chrome-menu-text: #16202b;
+  --chrome-menu-hover: #e8f0f6;
+  --chrome-menu-active: #dde8f1;
+  --chrome-toolbar: #f6f9fc;
+  --chrome-toolbar-text: #16202b;
+  --chrome-toolbar-hover: #e8f0f6;
+  --chrome-toolbar-active: #dde8f1;
+  --chrome-popup: #ffffff;
+  --chrome-popup-hover: #edf3f8;
+  --chrome-row-alt: #f9fbfd;
+  --chrome-muted: #475563;
+  --chrome-canvas: #f6f9fc;
+  --chrome-panel: #edf3f8;
+  --chrome-line: #d3e0ea;
+  --chrome-focus: #1f6f9e;
+  --chrome-danger: #b3261e;
+  --chrome-danger-text: #ffffff;
+  --chrome-error: #a8221a;
+
+  --icon-green: #1a7f37;
+  --icon-green-bright: #146c2e;
+  --icon-green-deep: #0f5323;
+  --icon-red: #b93227;
+  --icon-red-bright: #a8281d;
+  --icon-red-deep: #7c1f18;
+  --icon-silver: #586673;
+  --icon-silver-bright: #d2dbe3;
+  --icon-silver-deep: #3d4854;
+  --icon-purple: #7052ad;
+  --icon-purple-bright: #5b3f94;
+  --icon-purple-deep: #3c2a63;
+  --icon-blue: #3d63a8;
+  --icon-blue-bright: #345493;
+  --icon-blue-deep: #283f73;
+  --icon-amber: #8a5906;
+  --icon-amber-bright: #9c6608;
+  --icon-amber-deep: #5f3b03;
+
+  --file-paper: #ffffff;
+  --file-paper-edge: #7a8896;
+  --file-mark: #ffffff;
+}

@@ -3,9 +3,10 @@ title: Toolbar packs
 description: Change the button bar, install a custom toolbar from a JSON file, or make one yourself.
 ---
 
-The button bar under the menu can change its look and its buttons. Five styles
-ship with the app — **Default**, **3D Style**, **Classic**, **Isometric** and
-**Blueprint** — and you can add more from a toolbar pack file.
+The button bar under the menu can change its look and its buttons. Nine styles
+ship with the app — **Default**, **3D Style**, **Classic**, **Isometric**,
+**Blueprint**, **Pixel**, **Sticker**, **Duotone** and **Neon** — and you can
+add more from a toolbar pack file.
 
 A toolbar pack is one JSON file. It can pick the buttons, choose the colours
 and replace any icon with your own SVG. Nothing is downloaded from the
@@ -69,7 +70,7 @@ You can also copy the file into the toolbars folder yourself and choose
 - **Linux:** `~/.local/share/com.bilal.bdownloadmanager\toolbars`
 
 The folder is created the first time the app starts. The folder window only
-shows packs you installed; the five built-in styles live in **View → Toolbar**
+shows packs you installed; the nine built-in styles live in **View → Toolbar**
 and **Settings → Toolbar**.
 
 ## Make a toolbar pack
@@ -118,12 +119,31 @@ theme.
 Only the icon for `add-download` is replaced above. The other buttons keep the
 style's own icons.
 
+### Made with AI, checked by the app
+
+The example above and the built-in artwork were drawn with AI help; every pack
+still goes through the checks below, so a bad drawing is refused rather than
+shown. You can hand the job to an assistant with this prompt:
+
+```text
+Write one B Download Manager toolbar pack as JSON, and reply with the JSON only.
+Use "format": 1, a lower-case id, a short name and a one-line description.
+Pick "buttons" from: add-download, resume, stop, stop-all, delete,
+delete-completed, options, scheduler, start-queue, stop-queue, tell-friend, and
+"separator" between groups. Optionally give "style" hex colours (background,
+text, accent, hover, active, line) and "icons" as inline <svg viewBox="0 0 24 24">
+markup keyed by button name.
+Theme: warm paper and ink, drawn by hand.
+```
+
+Save the answer as `<id>.json` and install it like any other pack.
+
 ### Fields
 
 | Field | What it does | Rules |
 | --- | --- | --- |
 | `format` | File format version | Must be `1`; leaving it out means `1` |
-| `id` | Stable name, used when replacing or removing | Lower-case letters, digits, `.`, `-`, `_`; up to 48 characters; `default`, `3d`, `classic`, `isometric` and `blueprint` are taken |
+| `id` | Stable name, used when replacing or removing | Lower-case letters, digits, `.`, `-`, `_`; up to 48 characters; `default`, `3d`, `classic`, `isometric`, `blueprint`, `pixel`, `sticker`, `duotone` and `neon` are taken |
 | `name` | The name in the menu and the style list | Up to 48 characters |
 | `version` | Optional version shown in the toolbars window | Up to 24 characters |
 | `author` | Optional author shown beside the version | Up to 64 characters |
@@ -201,12 +221,14 @@ Duplicate ids keep the first file in the folder and report the other one.
 
 ## Replace or remove a pack
 
-Open **Look for new toolbars...** and use **Remove** beside an installed pack.
-The pack in use cannot leave the bar empty — removing it switches back to
-**Default**. The built-in styles cannot be removed.
+A pack you installed shows a **Remove** button beside its row in
+**Settings → Toolbar**; the row asks **Keep** or **Remove** first. The same
+button sits in **Look for new toolbars...**. The pack in use cannot leave the
+bar empty — removing it switches back to **Default**. The built-in styles
+cannot be removed.
 
 To update a pack, install the new file with the same id and confirm **Replace**.
 Your customized button order for that pack is kept.
 
-Special toolbar packs are coming soon. Until then, the five built-in styles
-and any pack you make work with the same Customize window.
+The nine built-in styles and any pack you make work with the same Customize
+window.

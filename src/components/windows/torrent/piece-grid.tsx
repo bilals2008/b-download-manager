@@ -1,11 +1,9 @@
 import { useEffect, useRef } from "react";
 
-/** How wide a cell is, in pixels. */
-const CELL = 6;
-/** The gap between two cells, in pixels. */
-const GAP = 1;
-/** The distance from one cell to the next, in pixels. */
-const PITCH = CELL + GAP;
+/** The distance from one cell to the next, in pixels: a 5px cell and its gap. */
+const PITCH = 6;
+/** The tallest map the browser can paint, in device pixels. */
+const MAX_HEIGHT = 30000;
 
 interface PieceGridProps {
   /** The pieces that are on disk, as a bitmap in base64. */
@@ -54,7 +52,12 @@ function hasPiece(bytes: Uint8Array, index: number): boolean {
  * name, so nothing has to walk twenty thousand cells to learn what the
  * torrent has.
  */
-export function PieceGrid({ bits, count, inflight, label }: PieceGridProps) {
+export function PieceGrid({
+  bits,
+  count,
+  inflight,
+  label,
+}: PieceGridProps) {
   const frame = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
@@ -74,14 +77,23 @@ export function PieceGrid({ bits, count, inflight, label }: PieceGridProps) {
       if (width <= 0 || count <= 0) {
         return;
       }
-      const columns = Math.max(1, Math.floor(width / PITCH));
-      const rows = Math.ceil(count / columns);
       const ratio = window.devicePixelRatio || 1;
+      // The default pitch is the one a torrent client uses. A map of a very
+      // large torrent would grow past what a canvas can paint, so it is
+      // tightened a pixel at a time rather than left blank.
+      let pitch = PITCH;
+      let columns = Math.max(1, Math.floor(width / pitch));
+      while (pitch > 1 && Math.ceil(count / columns) * pitch * ratio > MAX_HEIGHT) {
+        pitch -= 1;
+        columns = Math.max(1, Math.floor(width / pitch));
+      }
+      const cell = Math.max(1, pitch - 1);
+      const rows = Math.ceil(count / columns);
 
-      element.style.width = `${columns * PITCH}px`;
-      element.style.height = `${rows * PITCH}px`;
-      element.width = Math.round(columns * PITCH * ratio);
-      element.height = Math.round(rows * PITCH * ratio);
+      element.style.width = `${columns * pitch}px`;
+      element.style.height = `${rows * pitch}px`;
+      element.width = Math.round(columns * pitch * ratio);
+      element.height = Math.round(rows * pitch * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
       // The colours are the tokens of the appearance, so the grid follows the
@@ -95,7 +107,7 @@ export function PieceGrid({ bits, count, inflight, label }: PieceGridProps) {
         context.fillStyle = hasPiece(bytes, index) ? accent : empty;
         const column = index % columns;
         const row = Math.floor(index / columns);
-        context.fillRect(column * PITCH, row * PITCH, CELL, CELL);
+        context.fillRect(column * pitch, row * pitch, cell, cell);
       }
 
       // The piece that is on its way is drawn in the accent at half strength:
@@ -105,7 +117,7 @@ export function PieceGrid({ bits, count, inflight, label }: PieceGridProps) {
         context.fillStyle = accent;
         const column = inflight % columns;
         const row = Math.floor(inflight / columns);
-        context.fillRect(column * PITCH, row * PITCH, CELL, CELL);
+        context.fillRect(column * pitch, row * pitch, cell, cell);
         context.globalAlpha = 1;
       }
     }

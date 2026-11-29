@@ -28,7 +28,17 @@ const MAX_AUTHOR: usize = 64;
 const MAX_DESCRIPTION: usize = 240;
 
 /// Ids the application owns; an installed file may not take them.
-const RESERVED_IDS: [&str; 5] = ["default", "3d", "classic", "isometric", "blueprint"];
+const RESERVED_IDS: [&str; 9] = [
+    "default",
+    "3d",
+    "classic",
+    "isometric",
+    "blueprint",
+    "pixel",
+    "sticker",
+    "duotone",
+    "neon",
+];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -550,7 +560,17 @@ mod tests {
 
     #[test]
     fn a_pack_cannot_take_a_built_in_id() {
-        for id in ["default", "3d", "classic", "isometric", "blueprint"] {
+        for id in [
+            "default",
+            "3d",
+            "classic",
+            "isometric",
+            "blueprint",
+            "pixel",
+            "sticker",
+            "duotone",
+            "neon",
+        ] {
             let mut value = base();
             value["id"] = json!(id);
             assert!(read(value).unwrap_err().contains("ships with"));

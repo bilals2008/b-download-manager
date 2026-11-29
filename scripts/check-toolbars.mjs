@@ -3,6 +3,7 @@
 // same modules the window imports. Run it with `ppnpm check:toolbars`.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const store = new Map();
 globalThis.window = {
@@ -19,6 +20,7 @@ const {
   TOOLBAR_CATALOG,
   TOOLBAR_PREFERENCE_KEY,
   defaultToolbarPreference,
+  isToolbarCommand,
   loadToolbarPreference,
   normalizeToolbarLayout,
   resolveToolbarLayout,
@@ -150,13 +152,33 @@ is(
 
 is(
   BUILTIN_TOOLBAR_PACKS.map((pack) => pack.id),
-  ["default", "3d", "classic", "isometric", "blueprint"],
-  "five bars ship with the app",
+  [
+    "default",
+    "3d",
+    "classic",
+    "isometric",
+    "blueprint",
+    "pixel",
+    "sticker",
+    "duotone",
+    "neon",
+  ],
+  "nine bars ship with the app",
 );
 is(DEFAULT_TOOLBAR_PACK.id, DEFAULT_TOOLBAR_ID, "the fallback pack is the default one");
 
 for (const builtin of BUILTIN_TOOLBAR_PACKS.slice(1)) {
-  is(builtin.style.glow, undefined, `${builtin.name} is a plain bar, not a glow`);
+  // Only Neon lights its artwork; a glow on any other bar is a mistake.
+  is(
+    builtin.style.glow,
+    builtin.id === "neon" ? true : undefined,
+    `${builtin.name} glows only when it is Neon`,
+  );
+  is(
+    builtin.id === "neon",
+    Boolean(builtin.style.background),
+    "a bar that paints its own surface is the glowing one",
+  );
   is(
     defaultToolbarLayoutFor(builtin),
     [...DEFAULT_TOOLBAR_LAYOUT],
@@ -192,6 +214,34 @@ is(
   normalizeToolbarPack({ id: "no-buttons", name: "No Buttons", buttons: [] }).buttons,
   null,
   "a pack without buttons leaves the layout alone",
+);
+
+/* ------------------------------------------------------------ the example */
+
+// The pack a reader copies to start their own. It has to stay a file the app
+// accepts, so the same reader that loads the folder loads it here.
+const exampleRaw = JSON.parse(
+  readFileSync(new URL("../examples/toolbars/example-bar.json", import.meta.url), "utf8"),
+);
+const example = normalizeToolbarPack(exampleRaw);
+assert.ok(example, "examples/toolbars/example-bar.json reads as a pack");
+checks += 1;
+is(example.id, "example-bar", "the example keeps its own id");
+is(example.style.background, "#141a22", "the example paints its own bar");
+is(
+  example.buttons?.[0],
+  "add-download",
+  "the example suggests a button order",
+);
+is(
+  Object.keys(exampleRaw.icons ?? {}).every((command) => isToolbarCommand(command)),
+  true,
+  "every icon in the example is keyed by a real command",
+);
+is(
+  Object.values(exampleRaw.icons ?? {}).every((markup) => markup.startsWith("<svg")),
+  true,
+  "every icon in the example is inline SVG",
 );
 
 console.log(`toolbars: ${checks} checks pass`);

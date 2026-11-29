@@ -23,6 +23,7 @@ everything.
 | [12-implementation-prompt.md](./12-implementation-prompt.md) | the copy-paste prompt to hand this work to an implementing agent |
 | [13-theme-and-icon-style-plan.md](./13-theme-and-icon-style-plan.md) | the proposal for more themes and for isometric icon styles |
 | [14-own-youtube-and-native-muxer-plan.md](./14-own-youtube-and-native-muxer-plan.md) | the plan that removed `yt-dlp` and `ffmpeg` and rebuilt both in-house |
+| [15-torrent-window-follow-ups.md](./15-torrent-window-follow-ups.md) | what the torrent window redesign shipped, and the five engine features still missing |
 | [decisions/](./decisions/) | architecture decision records |
 
 ## Where the evidence lives
@@ -58,7 +59,7 @@ the file that proves it.
 | Scheduler (start times, named queues) | not implemented; the menu item is disabled | `src/components/shell/menus.ts` |
 | Media capture (HLS / DASH / file) | implemented: parsers, quality panel, segment resume, native remux | `media/{hls,dash,download,quality}.rs`, `src-tauri/src/video/mp4.rs` |
 | YouTube extraction | implemented in-house; `yt-dlp` and `ffmpeg` removed | `src-tauri/src/video/yt.rs`, [14](./14-own-youtube-and-native-muxer-plan.md) |
-| Browser capture | implemented: Firefox and Chrome/Edge extensions, paired loopback bridge, referer, batch hand-over | `browser-extension/`, `extension-firefox/`, `src-tauri/src/bridge/` |
+| Browser capture | implemented: one extension source packaged for Chromium, Firefox and Safari, paired loopback bridge, referer, batch hand-over | `extensions/`, `src-tauri/src/bridge/` |
 | Site Grabber | implemented: crawl, robots, filters, its own window | `src-tauri/src/grabber/` |
 | Integrity verification of chunk heads | implemented | `downloader.rs`, tested in `downloader/tests.rs` |
 | File-signature verification (content of a range) | not implemented | — |

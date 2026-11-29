@@ -29,11 +29,13 @@ for (const file of files) {
 }
 
 // 2. The base block names a face and a weight, so the window has both before
-//    any choice.
-if (!/:root\s*\{[^}]*--app-font-ui:/.test(css)) {
+//    any choice. The block may also be offered to a `:not(:root)` element, which
+//    is how the appearance page previews a face on a card.
+const base = String.raw`:root(?:\s*,\s*\[[^\]]*\]:not\(:root\))?\s*\{`;
+if (!new RegExp(`${base}[^}]*--app-font-ui:`).test(css)) {
   failures.push(":root has no --app-font-ui stack");
 }
-if (!/:root\s*\{[^}]*--app-font-weight:/.test(css)) {
+if (!new RegExp(`${base}[^}]*--app-font-weight:`).test(css)) {
   failures.push(":root has no --app-font-weight step");
 }
 
@@ -53,7 +55,10 @@ for (const option of options) {
   if (option !== "inter" && !css.includes(`:root[data-font="${option}"]`)) {
     failures.push(`no :root[data-font="${option}"] stack in src/index.css`);
   }
-  if (option === "inter" && !/:root\s*\{[^}]*--app-font-ui:/.test(css)) {
+  if (
+    option === "inter" &&
+    !new RegExp(`${base}[^}]*--app-font-ui:`).test(css)
+  ) {
     failures.push(`no base --app-font-ui stack for "inter"`);
   }
 }

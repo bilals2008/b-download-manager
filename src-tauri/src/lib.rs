@@ -17,11 +17,12 @@ mod lifecycle;
 mod mcp;
 mod migrate;
 mod network;
+mod page_media;
 mod prefs;
 mod progress;
 mod proxy;
 mod queue;
-mod remote;
+
 mod schedule;
 mod settings_store;
 mod share;
@@ -30,6 +31,8 @@ mod staging;
 mod state;
 mod toolbars;
 mod torrent;
+mod torrent_list;
+mod torrent_notify;
 mod tray;
 mod updater;
 mod video;
@@ -57,6 +60,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(grabber::Grabber::default())
@@ -162,12 +166,12 @@ pub fn run() {
             // The proxy script is fetched with the same client policy as
             // everything else, and fetched again now and then.
             proxy::start(app.handle().clone());
-            // The phone remote is marked coming soon in the settings window,
-            // so a saved `remote_enabled` does not start the listener. The
-            // setting is kept for when the feature ships.
-            // shortcut: drop this comment and start when the remote ships
+
             // A copied link is offered while the application is in the tray.
             clipboard::start(app.handle().clone());
+            // A torrent that finishes or breaks says so in the notification
+            // area, because its window is usually closed by then.
+            torrent_notify::start(app.handle().clone());
             // The queue's schedule is read on a clock, so a window that opens
             // while nobody is looking still starts the queue.
             schedule::start(app.handle().clone());
@@ -217,6 +221,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             start_download,
+            clipboard::clipboard_text,
             list_downloads,
             pause_download,
             resume_download,
@@ -235,13 +240,10 @@ pub fn run() {
             get_queue,
             schedule::queue_schedule,
             schedule::set_queue_schedule,
-            remote::remote_set_enabled,
-            remote::remote_status,
-            remote::remote_pairing_code,
-            remote::remote_revoke,
             torrent::torrent_start,
             torrent::torrent_lookup,
             torrent::torrent_jobs,
+            torrent_list::torrent_summaries,
             torrent::torrent_job,
             torrent::torrent_pause,
             torrent::torrent_resume,
@@ -251,6 +253,11 @@ pub fn run() {
             torrent::torrent_remove,
             torrent::torrent_recheck,
             torrent::torrent_set_files,
+            torrent::torrent_export,
+            torrent::torrent_add_trackers,
+            torrent::torrent_remove_trackers,
+            torrent::torrent_announce_now,
+            torrent::torrent_check_trackers,
             torrent::torrent_pause_all,
             torrent::torrent_resume_all,
             torrent::torrent_settings,
@@ -355,6 +362,7 @@ pub fn run() {
             video::capture::media_redownload,
             video::capture::media_reparse,
             video::capture::open_video_window,
+            video::capture::page::page_media_open,
             video::capture::open_media_progress,
             video::capture::video_helper_status,
             video::capture::video_helper_install,

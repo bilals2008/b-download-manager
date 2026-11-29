@@ -15,6 +15,21 @@ export interface Settings {
   closeToTray: boolean;
   /** Whether a finished download gets its own window. */
   showCompleteDialog: boolean;
+  /** Whether a finished download plays a sound. */
+  completionSound: boolean;
+  /**
+   * Which of the built-in sounds it plays. Stored as text: the sound module
+   * owns the list, and a name it does not know plays the default there.
+   */
+  completionSoundName: string;
+  /** How loud that sound is, from 0 to 100. */
+  completionSoundVolume: number;
+  /** Whether a failed download plays a sound. */
+  failureSound: boolean;
+  /** Which of the five failure sounds it plays. */
+  failureSoundName: string;
+  /** How loud that sound is, from 0 to 100. */
+  failureSoundVolume: number;
   /** Whether a new download opens its progress window. */
   showProgressOnStart: boolean;
   /** Whether a video download opens the quality window that follows it. */
@@ -102,6 +117,12 @@ export const DEFAULT_SETTINGS: Settings = {
   minimizeToTray: false,
   closeToTray: true,
   showCompleteDialog: true,
+  completionSound: true,
+  completionSoundName: "chime",
+  completionSoundVolume: 60,
+  failureSound: true,
+  failureSoundName: "thud",
+  failureSoundVolume: 60,
   showProgressOnStart: false,
   showVideoWindowOnStart: false,
   torrentClosedHint: true,
@@ -190,6 +211,31 @@ export function loadSettings(): Settings {
       showCompleteDialog: boolean(
         value.showCompleteDialog,
         DEFAULT_SETTINGS.showCompleteDialog,
+      ),
+      completionSound: boolean(
+        value.completionSound,
+        DEFAULT_SETTINGS.completionSound,
+      ),
+      completionSoundName: text(
+        value.completionSoundName,
+        DEFAULT_SETTINGS.completionSoundName,
+      ),
+      completionSoundVolume: number(
+        value.completionSoundVolume,
+        DEFAULT_SETTINGS.completionSoundVolume,
+        0,
+        100,
+      ),
+      failureSound: boolean(value.failureSound, DEFAULT_SETTINGS.failureSound),
+      failureSoundName: text(
+        value.failureSoundName,
+        DEFAULT_SETTINGS.failureSoundName,
+      ),
+      failureSoundVolume: number(
+        value.failureSoundVolume,
+        DEFAULT_SETTINGS.failureSoundVolume,
+        0,
+        100,
       ),
       showProgressOnStart: boolean(
         value.showProgressOnStart,
@@ -478,7 +524,13 @@ export type ThemePreference =
   | "graphite"
   | "bloom"
   | "bloom-dark"
-  | "hive";
+  | "hive"
+  | "porcelain-ember"
+  | "arctic-breeze"
+  | "sage-linen"
+  | "obsidian-ember"
+  | "midnight-pine"
+  | "midnight-harbor";
 
 /** The saved values, in one place so the loader and the picker agree. */
 const THEME_PREFERENCES: readonly ThemePreference[] = [
@@ -493,6 +545,12 @@ const THEME_PREFERENCES: readonly ThemePreference[] = [
   "bloom",
   "bloom-dark",
   "hive",
+  "porcelain-ember",
+  "arctic-breeze",
+  "sage-linen",
+  "obsidian-ember",
+  "midnight-pine",
+  "midnight-harbor",
 ];
 
 /**

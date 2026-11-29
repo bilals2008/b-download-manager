@@ -3,7 +3,8 @@
   honey only where it carries meaning. It is the light appearance of the
   palette, the way the dark themes cover the night side.
 */
-:root[data-theme="bloom"] {
+:root[data-theme="bloom"],
+[data-theme="bloom"]:not(:root) {
   color-scheme: light;
 
   --background: #fff8f3;
