@@ -8,6 +8,25 @@
   section for its own version, and the release page uses the same words.
 -->
 
+## 2.1.0 — 30 November 2026
+
+### A new build every week
+
+- From now on a new build arrives every week, with the fixes and the small additions people ask for.
+- Help → Check for updates finds it, or turn on the startup check in Settings → About.
+
+### Nine toolbar looks
+
+- Nine looks now ship, each drawn from scratch: Default, 3D Style, Classic, Isometric, Blueprint, Pixel, Sticker, Duotone and Neon.
+- Pixel is built block by block like an arcade screen, Sticker has a white cut-out rim and Blueprint is its own technical plan.
+- The old Outline style is gone, because it was Neon's drawings in a different colour.
+
+### Your own toolbar
+
+- A toolbar you installed can be removed from Settings → Toolbar, and the row asks once before the file goes.
+- An example toolbar file ships with the app, and the documentation has a short prompt you can give an AI to draw one.
+- The Toolbar page of Settings fits the window now, with no sideways bar under the style list.
+
 ## 2.0.1 — 19 November 2026
 
 ### Downloads
