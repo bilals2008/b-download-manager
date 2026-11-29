@@ -143,5 +143,7 @@ already in the folder but broken appears under **Files that could not be used**
 and the rest of the folder still loads. Duplicate ids keep the first file and
 report the second.
 
-Removing a pack deletes its file from the folder. Built-in bars cannot be
-removed. Removing the pack in use switches back to Default.
+Removing a pack deletes its file from the folder. Every pack you installed
+carries a **Remove** button in the **Settings > Toolbar** style list as well as
+in the toolbars window, and the row asks **Keep** or **Remove** first. Built-in
+bars cannot be removed. Removing the pack in use switches back to Default.

@@ -62,7 +62,7 @@ import {
   defaultToolbarLayoutFor,
   type ToolbarPack,
 } from "@/lib/toolbar-packs";
-import { listToolbarPacks, type ToolbarPacksSnapshot } from "@/lib/toolbar-packs-api";
+import { listToolbarPacks, removeToolbarPack, type ToolbarPacksSnapshot } from "@/lib/toolbar-packs-api";
 import {
   DEFAULT_TOOLBAR_ID,
   loadToolbarPreference,
@@ -721,6 +721,11 @@ export default function App() {
           onShowLabels: setToolbarLabels,
           onCustomize: () => setCustomizeToolbarOpen(true),
           onManage: openToolbarManager,
+          onRemovePack: async (id: string) => {
+            await removeToolbarPack(id);
+            forgetToolbarPack(id);
+            await refreshToolbarPacks();
+          },
         }}
         tray={{
           preferences: tray,
