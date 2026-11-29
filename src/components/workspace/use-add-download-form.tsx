@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { FileTypeIcon } from "@/components/icons/desktop-icons";
+import { CategoryFolderIcon } from "@/components/icons/desktop-icons";
 import type { MenuRow } from "@/components/shell/menu-popup";
 import {
   categoryTargetFolder,
@@ -590,11 +590,13 @@ export function useAddDownloadForm({
     command: entry.name,
     label: entry.name,
     radio: true,
+    // The same artwork the tree and the row menus draw: a category is a
+    // folder of files, and one shape for it everywhere.
     icon: (
-      <FileTypeIcon
+      <CategoryFolderIcon
         category={entry.name}
         icon={entry.icon}
-        className="size-3.5"
+        className="size-4"
       />
     ),
   }));

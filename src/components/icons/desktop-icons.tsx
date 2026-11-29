@@ -230,6 +230,7 @@ export function FileTypeIcon({
   icon,
   name,
   mimeType,
+  kind,
   className,
 }: {
   category: CategoryName;
@@ -239,13 +240,16 @@ export function FileTypeIcon({
   name?: string;
   /** Optional MIME type used when the filename has no recognized extension. */
   mimeType?: string | null;
+  /** A known family that wins over the name: a page's video is a video even
+   * when the address's last segment has no extension. */
+  kind?: FileKind;
   className?: string;
 }) {
   if (name !== undefined) {
-    const kind = fileKind(name, mimeType);
+    const family = kind ?? fileKind(name, mimeType);
     return (
       <img
-        src={kind ? fileIconSource(name, kind) : fileIcon}
+        src={family ? fileIconSource(name, family) : fileIcon}
         className={className}
         alt=""
         aria-hidden="true"

@@ -1,5 +1,6 @@
 import { FolderGlyph } from "@/components/icons/action-icons";
 import {
+  CategoryFolderIcon,
   FileTypeIcon,
   WarningMark,
 } from "@/components/icons/desktop-icons";
@@ -131,6 +132,11 @@ export function AddDownloadDialog({
     height: null,
     bandwidth: null,
   }));
+
+  // The page is being read until its job answers: no list yet and no reason
+  // it failed. The row below says so with a wheel instead of a still line.
+  const readingVideo =
+    !qualityError && (video === null || video.state === "parsing");
 
   const qualitySummary = (() => {
     if (qualityError) {
@@ -271,6 +277,9 @@ export function AddDownloadDialog({
               category={category}
               icon={categoryIcon}
               name={name}
+              // The row names a page, not a file: its address has no extension,
+              // so the picture is the one a video has.
+              kind={videoPage ? "video" : undefined}
               className="size-7 shrink-0"
             />
             <div className="min-w-0 flex-1" aria-live="polite">
@@ -321,11 +330,25 @@ export function AddDownloadDialog({
             and only when the page's video could not be read. */}
         {videoPage ? (
           <div className="rounded-chrome bg-chrome-canvas px-3 py-2.5">
-            <Tooltip content={qualitySummary} side="top" className="block min-w-0">
-              <p className="truncate text-chrome-micro text-chrome-menu-text">
-                {qualitySummary}
-              </p>
-            </Tooltip>
+            <div
+              role="status"
+              className="flex min-w-0 items-center gap-1.5"
+            >
+              {readingVideo ? (
+                <SpinnerGlyph className="size-3.5 shrink-0 text-chrome-muted motion-safe:animate-spin motion-reduce:animate-none" />
+              ) : null}
+              <Tooltip
+                content={qualitySummary}
+                side="top"
+                className="block min-w-0 flex-1"
+              >
+                <p
+                  className={`truncate text-chrome-micro ${readingVideo ? "text-chrome-muted" : "text-chrome-menu-text"}`}
+                >
+                  {qualitySummary}
+                </p>
+              </Tooltip>
+            </div>
             {qualityError ? (
               <p
                 role="alert"
@@ -435,10 +458,10 @@ export function AddDownloadDialog({
             disabled={busy}
             className="inline-flex h-9 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
           >
-            <FileTypeIcon
+            <CategoryFolderIcon
               category={category}
               icon={categoryIcon}
-              className="size-3.5 shrink-0"
+              className="size-4 shrink-0"
             />
             <span className="min-w-0 truncate">{category}</span>
             <ChevronDown className="size-3.5 shrink-0 text-chrome-muted" />
