@@ -10,6 +10,9 @@ use tokio::task::JoinHandle;
 
 mod trackers;
 
+#[cfg(test)]
+mod tests;
+
 use crate::engine::{self, Control, Job, JobState, Limits, Source};
 use crate::error::TorrentError;
 use crate::lpd::Lpd;
@@ -596,9 +599,7 @@ impl TorrentClient {
                 .lock()
                 .ok()
                 .and_then(|state| state.metainfo.clone())
-                .ok_or_else(|| {
-                    TorrentError::Failed("the torrent has no file list yet".into())
-                })?,
+                .ok_or_else(|| TorrentError::Failed("the torrent has no file list yet".into()))?,
         };
         // The trackers the reader added belong to the file as much as the
         // ones it came with.

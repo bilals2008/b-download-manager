@@ -69,13 +69,19 @@ pub fn start(app: AppHandle) {
 }
 
 /// Put one line in the notification area.
+///
+/// A toast the operating system refuses is written down instead of dropped:
+/// nothing else in the application reports it, and a reader whose notifications
+/// are switched off should be able to find out why the promised toast never
+/// came.
 fn say(app: &AppHandle, title: &str, body: &str) {
-    let _ = app
-        .notification()
-        .builder()
-        .title(title)
-        .body(body)
-        .show();
+    match app.notification().builder().title(title).body(body).show() {
+        Ok(()) => idm_core::log::write("info", &format!("notification sent: {title} / {body}")),
+        Err(error) => idm_core::log::write(
+            "error",
+            &format!("notification refused: {title} / {body}: {error}"),
+        ),
+    }
 }
 
 #[cfg(test)]
