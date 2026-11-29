@@ -191,7 +191,6 @@ export const PAGE_ENTRIES_APP: readonly SettingsCatalogEntry[] = [
       "sticker",
       "duotone",
       "neon",
-      "outline",
       "theme",
     ],
   },

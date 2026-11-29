@@ -25,7 +25,7 @@ import {
   TOOLBAR_ICONS_ISOMETRIC,
 } from "./toolbar-art-isometric.ts";
 import { TOOLBAR_ICONS_DUOTONE, TOOLBAR_ICONS_STICKER } from "./toolbar-art-flat.ts";
-import { TOOLBAR_ICONS_NEON, TOOLBAR_ICONS_OUTLINE } from "./toolbar-art-line.ts";
+import { TOOLBAR_ICONS_NEON } from "./toolbar-art-line.ts";
 import { TOOLBAR_ICONS_PIXEL } from "./toolbar-art-pixel.ts";
 
 export interface ToolbarPackStyle {
@@ -193,9 +193,9 @@ export function normalizeToolbarPack(
  * the shell was built with; 3D Style and Classic are original vector sets in
  * the classic desktop idiom; the slab styles follow the fun-isometric skill's
  * slab geometry; Duotone and Sticker share one set of solid silhouettes, one
- * flat and one die-cut; Pixel is drawn on a 16x16 block grid; Neon and Outline
- * are stroke drawings, one glowing and one quiet. No style is another style in
- * a different colour, and no artwork from another product is bundled.
+ * flat and one die-cut; Pixel is drawn on a 16x16 block grid; Neon is stroke
+ * drawings lit by a glow. No style is another style in a different colour, and
+ * no artwork from another product is bundled.
  */
 const DEFAULT_PACK: ToolbarPack = Object.freeze({
   id: DEFAULT_TOOLBAR_ID,
@@ -319,19 +319,6 @@ const NEON_PACK: ToolbarPack = Object.freeze({
   builtin: true,
 });
 
-const OUTLINE_PACK: ToolbarPack = Object.freeze({
-  id: "outline",
-  name: "Outline",
-  version: "1.0.0",
-  author: "B Download Manager",
-  description:
-    "Slate stroke drawings with one blue accent, on the theme's own bar.",
-  style: Object.freeze({}),
-  icons: Object.freeze(TOOLBAR_ICONS_OUTLINE),
-  buttons: null,
-  builtin: true,
-});
-
 export const BUILTIN_TOOLBAR_PACKS: readonly ToolbarPack[] = Object.freeze([
   DEFAULT_PACK,
   THREE_D_PACK,
@@ -342,7 +329,6 @@ export const BUILTIN_TOOLBAR_PACKS: readonly ToolbarPack[] = Object.freeze([
   STICKER_PACK,
   DUOTONE_PACK,
   NEON_PACK,
-  OUTLINE_PACK,
 ]);
 
 const BUILTIN_IDS = new Set(BUILTIN_TOOLBAR_PACKS.map((pack) => pack.id));

@@ -160,9 +160,8 @@ is(
     "sticker",
     "duotone",
     "neon",
-    "outline",
   ],
-  "ten bars ship with the app",
+  "nine bars ship with the app",
 );
 is(DEFAULT_TOOLBAR_PACK.id, DEFAULT_TOOLBAR_ID, "the fallback pack is the default one");
 

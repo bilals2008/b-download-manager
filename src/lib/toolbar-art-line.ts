@@ -1,11 +1,11 @@
 /**
- * The Neon and Outline toolbar artwork.
+ * The Neon toolbar artwork.
  *
  * One stroke drawing per button on the same 32-unit grid: no body fills, round
  * caps, a 2.2 stroke, and two colours — the ink that draws the shape and one
  * accent for the part that does something. Neon paints it in cyan and magenta
- * on a dark bar; Outline in slate and blue on whatever bar the theme paints.
- * Both are original drawings for this application.
+ * on a dark bar it brings with it. These are original drawings for this
+ * application, and no other style shares them.
  */
 
 import { toolbarIconDataUrl } from "./toolbar-art.ts";
@@ -24,12 +24,6 @@ const NEON: LinePalette = {
   ink: "#5df2ff",
   accent: "#ff5bd0",
   hot: "#ff7a6b",
-};
-
-const OUTLINE: LinePalette = {
-  ink: "#6f8496",
-  accent: "#2f7fe0",
-  hot: "#d0554f",
 };
 
 function paint(p: LinePalette): Record<ToolbarCommand, string> {
@@ -118,4 +112,3 @@ ${solid("M10.5 12.6v6.8l6-3.4z", p.accent)}
 }
 
 export const TOOLBAR_ICONS_NEON = paint(NEON);
-export const TOOLBAR_ICONS_OUTLINE = paint(OUTLINE);

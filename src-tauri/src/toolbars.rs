@@ -28,7 +28,7 @@ const MAX_AUTHOR: usize = 64;
 const MAX_DESCRIPTION: usize = 240;
 
 /// Ids the application owns; an installed file may not take them.
-const RESERVED_IDS: [&str; 10] = [
+const RESERVED_IDS: [&str; 9] = [
     "default",
     "3d",
     "classic",
@@ -38,7 +38,6 @@ const RESERVED_IDS: [&str; 10] = [
     "sticker",
     "duotone",
     "neon",
-    "outline",
 ];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -571,7 +570,6 @@ mod tests {
             "sticker",
             "duotone",
             "neon",
-            "outline",
         ] {
             let mut value = base();
             value["id"] = json!(id);
