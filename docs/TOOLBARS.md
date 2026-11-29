@@ -12,7 +12,7 @@ live preview:
 | Customize... | Move buttons on and off the bar, reorder them, add separators, reset |
 | Large Buttons / Small Buttons | Icon size; remembered per machine |
 | Look for new toolbars... | Install, replace or remove a pack; open the folder; rescan |
-| Default / 3D Style / Classic / Isometric / Blueprint / installed packs | Switch the bar. Each pack keeps its own layout |
+| Default / 3D Style / Classic / Isometric / Blueprint / Pixel / Sticker / Duotone / Neon / Outline / installed packs | Switch the bar. Each pack keeps its own layout |
 
 **Settings > Toolbar** repeats the style and size choices and adds a **Show
 text labels** switch; with the labels off the buttons narrow to their icons.
@@ -25,7 +25,14 @@ draws glossy folders, globes, gears and an alarm clock with bevels and
 highlights. **Classic** draws the same motifs flat, with dark outlines.
 **Isometric** turns every body into a chunky slab with a thick ink outline,
 painted in riso inks. **Blueprint** is the same isometric geometry in one blue
-hue at six lightnesses. All four sets are original vector drawings for this
+hue at six lightnesses. **Pixel** draws every button block by block on a 16x16
+grid, so the set looks like an 8-bit icon sheet. **Sticker** gives the solid
+silhouettes the `fun-isometric` sticker treatment: a white die-cut rim, a thick
+ink outline and a drop shadow. **Duotone** keeps those silhouettes flat in two
+colours with no outline. **Neon** is cyan and magenta strokes lit by a glow on
+its own near-black bar. **Outline** is the same stroke drawing in slate with one
+blue accent, on whatever bar the theme paints. No style is another style in a
+different colour, and all ten sets are original vector drawings for this
 application: no bitmap from another download manager is bundled.
 
 ## Where packs live
@@ -81,7 +88,7 @@ optional. Unknown fields are ignored.
 | Field | Rules |
 | --- | --- |
 | `format` | Must be `1` (the default when the field is absent) |
-| `id` | Lower-case letters, digits, `.`, `-`, `_`; up to 48 characters. `default`, `3d`, `classic`, `isometric` and `blueprint` are reserved |
+| `id` | Lower-case letters, digits, `.`, `-`, `_`; up to 48 characters. `default`, `3d`, `classic`, `isometric`, `blueprint`, `pixel`, `sticker`, `duotone`, `neon` and `outline` are reserved |
 | `name` | Required, up to 48 characters |
 | `version` | Optional, up to 24 characters |
 | `author` | Optional, up to 64 characters |

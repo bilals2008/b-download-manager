@@ -24,6 +24,9 @@ import {
   TOOLBAR_ICONS_BLUEPRINT,
   TOOLBAR_ICONS_ISOMETRIC,
 } from "./toolbar-art-isometric.ts";
+import { TOOLBAR_ICONS_DUOTONE, TOOLBAR_ICONS_STICKER } from "./toolbar-art-flat.ts";
+import { TOOLBAR_ICONS_NEON, TOOLBAR_ICONS_OUTLINE } from "./toolbar-art-line.ts";
+import { TOOLBAR_ICONS_PIXEL } from "./toolbar-art-pixel.ts";
 
 export interface ToolbarPackStyle {
   /** The bar's surface. Unset follows the theme's toolbar token. */
@@ -188,7 +191,11 @@ export function normalizeToolbarPack(
 /**
  * The bars that ship with the application. Default keeps the button drawings
  * the shell was built with; 3D Style and Classic are original vector sets in
- * the classic desktop idiom. No artwork from another product is bundled.
+ * the classic desktop idiom; the slab styles follow the fun-isometric skill's
+ * slab geometry; Duotone and Sticker share one set of solid silhouettes, one
+ * flat and one die-cut; Pixel is drawn on a 16x16 block grid; Neon and Outline
+ * are stroke drawings, one glowing and one quiet. No style is another style in
+ * a different colour, and no artwork from another product is bundled.
  */
 const DEFAULT_PACK: ToolbarPack = Object.freeze({
   id: DEFAULT_TOOLBAR_ID,
@@ -253,12 +260,89 @@ const BLUEPRINT_PACK: ToolbarPack = Object.freeze({
   builtin: true,
 });
 
+const PIXEL_PACK: ToolbarPack = Object.freeze({
+  id: "pixel",
+  name: "Pixel",
+  version: "1.0.0",
+  author: "B Download Manager",
+  description: "Blocky 16-pixel buttons, drawn square by square like an 8-bit icon set.",
+  style: Object.freeze({}),
+  icons: Object.freeze(TOOLBAR_ICONS_PIXEL),
+  buttons: null,
+  builtin: true,
+});
+
+const STICKER_PACK: ToolbarPack = Object.freeze({
+  id: "sticker",
+  name: "Sticker",
+  version: "1.0.0",
+  author: "B Download Manager",
+  description:
+    "Bright die-cut stickers: every button has a white rim, a thick ink outline and a drop shadow.",
+  style: Object.freeze({}),
+  icons: Object.freeze(TOOLBAR_ICONS_STICKER),
+  buttons: null,
+  builtin: true,
+});
+
+const DUOTONE_PACK: ToolbarPack = Object.freeze({
+  id: "duotone",
+  name: "Duotone",
+  version: "1.0.0",
+  author: "B Download Manager",
+  description:
+    "Solid two-colour silhouettes with no outline, flat as a modern app icon.",
+  style: Object.freeze({}),
+  icons: Object.freeze(TOOLBAR_ICONS_DUOTONE),
+  buttons: null,
+  builtin: true,
+});
+
+const NEON_PACK: ToolbarPack = Object.freeze({
+  id: "neon",
+  name: "Neon",
+  version: "1.0.0",
+  author: "B Download Manager",
+  description:
+    "Cyan strokes with a magenta mark, lit under a glow on a dark bar.",
+  style: Object.freeze({
+    background: "#070b12",
+    text: "#a9f6ff",
+    accent: "#5df2ff",
+    hover: "#101a26",
+    active: "#152434",
+    line: "#1a2a38",
+    glow: true,
+  }),
+  icons: Object.freeze(TOOLBAR_ICONS_NEON),
+  buttons: null,
+  builtin: true,
+});
+
+const OUTLINE_PACK: ToolbarPack = Object.freeze({
+  id: "outline",
+  name: "Outline",
+  version: "1.0.0",
+  author: "B Download Manager",
+  description:
+    "Slate stroke drawings with one blue accent, on the theme's own bar.",
+  style: Object.freeze({}),
+  icons: Object.freeze(TOOLBAR_ICONS_OUTLINE),
+  buttons: null,
+  builtin: true,
+});
+
 export const BUILTIN_TOOLBAR_PACKS: readonly ToolbarPack[] = Object.freeze([
   DEFAULT_PACK,
   THREE_D_PACK,
   CLASSIC_PACK,
   ISOMETRIC_PACK,
   BLUEPRINT_PACK,
+  PIXEL_PACK,
+  STICKER_PACK,
+  DUOTONE_PACK,
+  NEON_PACK,
+  OUTLINE_PACK,
 ]);
 
 const BUILTIN_IDS = new Set(BUILTIN_TOOLBAR_PACKS.map((pack) => pack.id));

@@ -150,13 +150,34 @@ is(
 
 is(
   BUILTIN_TOOLBAR_PACKS.map((pack) => pack.id),
-  ["default", "3d", "classic", "isometric", "blueprint"],
-  "five bars ship with the app",
+  [
+    "default",
+    "3d",
+    "classic",
+    "isometric",
+    "blueprint",
+    "pixel",
+    "sticker",
+    "duotone",
+    "neon",
+    "outline",
+  ],
+  "ten bars ship with the app",
 );
 is(DEFAULT_TOOLBAR_PACK.id, DEFAULT_TOOLBAR_ID, "the fallback pack is the default one");
 
 for (const builtin of BUILTIN_TOOLBAR_PACKS.slice(1)) {
-  is(builtin.style.glow, undefined, `${builtin.name} is a plain bar, not a glow`);
+  // Only Neon lights its artwork; a glow on any other bar is a mistake.
+  is(
+    builtin.style.glow,
+    builtin.id === "neon" ? true : undefined,
+    `${builtin.name} glows only when it is Neon`,
+  );
+  is(
+    builtin.id === "neon",
+    Boolean(builtin.style.background),
+    "a bar that paints its own surface is the glowing one",
+  );
   is(
     defaultToolbarLayoutFor(builtin),
     [...DEFAULT_TOOLBAR_LAYOUT],

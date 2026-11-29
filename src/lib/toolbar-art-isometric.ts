@@ -3,8 +3,8 @@
  *
  * Drawn in the fun-isometric idiom: every body is a chunky slab with a thick
  * ink outline and a flat side, the subject sits in a square, and colour comes
- * from palette slots rather than fixed values. The same geometry is painted
- * twice: once in the kit's RISO inks, once in its blue mono palette.
+ * from palette slots rather than fixed values. The geometry is painted twice:
+ * the kit's RISO inks, and one blue hue at six lightnesses.
  */
 
 import { toolbarIconDataUrl } from "./toolbar-art.ts";
