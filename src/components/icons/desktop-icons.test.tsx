@@ -43,6 +43,16 @@ describe("FileTypeIcon", () => {
     expect(source(video)).not.toBe(source(music));
   });
 
+  it("gives General and Other drawings of their own", () => {
+    const general = render(<CategoryFileIcon category="General" />);
+    const other = render(<CategoryFileIcon category="Other" />);
+    const source = (view: typeof general) =>
+      view.container.querySelector("img")?.getAttribute("src");
+
+    expect(source(general)).not.toBeNull();
+    expect(source(general)).not.toBe(source(other));
+  });
+
   it("draws the category glyph when no file is named", () => {
     const { container } = render(
       <FileTypeIcon category="Video" icon={defaultCategoryIcon("Video")} />,

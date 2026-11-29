@@ -9,9 +9,11 @@ import exeIcon from "@/assets/file-icons/material/exe.svg?url";
 import fileIcon from "@/assets/file-icons/material/file.svg?url";
 import fontIcon from "@/assets/file-icons/material/font.svg?url";
 import gameIcon from "@/assets/file-icons/material/game.svg?url";
+import generalIcon from "@/assets/file-icons/material/general.svg?url";
 import imageIcon from "@/assets/file-icons/material/image.svg?url";
 import javascriptIcon from "@/assets/file-icons/material/javascript.svg?url";
 import jsonIcon from "@/assets/file-icons/material/json.svg?url";
+import otherIcon from "@/assets/file-icons/material/other.svg?url";
 import pdfIcon from "@/assets/file-icons/material/pdf.svg?url";
 import powerpointIcon from "@/assets/file-icons/material/powerpoint.svg?url";
 import pythonIcon from "@/assets/file-icons/material/python.svg?url";
@@ -368,8 +370,8 @@ const MATERIAL_EXTENSION_ICONS: Record<string, string> = {
  * (a star, a box) falls back to the generic page.
  */
 const GLYPH_FILES: Record<CategoryGlyphId, string> = {
-  folder: fileIcon,
-  page: fileIcon,
+  folder: generalIcon,
+  page: generalIcon,
   video: videoIcon,
   music: audioIcon,
   document: documentIcon,
@@ -379,11 +381,11 @@ const GLYPH_FILES: Record<CategoryGlyphId, string> = {
   image: imageIcon,
   code: javascriptIcon,
   book: documentIcon,
-  cloud: fileIcon,
-  globe: fileIcon,
-  star: fileIcon,
-  box: fileIcon,
-  ellipsis: fileIcon,
+  cloud: generalIcon,
+  globe: generalIcon,
+  star: generalIcon,
+  box: generalIcon,
+  ellipsis: otherIcon,
 };
 
 /**
