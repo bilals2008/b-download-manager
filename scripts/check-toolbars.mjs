@@ -3,6 +3,7 @@
 // same modules the window imports. Run it with `ppnpm check:toolbars`.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const store = new Map();
 globalThis.window = {
@@ -19,6 +20,7 @@ const {
   TOOLBAR_CATALOG,
   TOOLBAR_PREFERENCE_KEY,
   defaultToolbarPreference,
+  isToolbarCommand,
   loadToolbarPreference,
   normalizeToolbarLayout,
   resolveToolbarLayout,
@@ -212,6 +214,34 @@ is(
   normalizeToolbarPack({ id: "no-buttons", name: "No Buttons", buttons: [] }).buttons,
   null,
   "a pack without buttons leaves the layout alone",
+);
+
+/* ------------------------------------------------------------ the example */
+
+// The pack a reader copies to start their own. It has to stay a file the app
+// accepts, so the same reader that loads the folder loads it here.
+const exampleRaw = JSON.parse(
+  readFileSync(new URL("../examples/toolbars/example-bar.json", import.meta.url), "utf8"),
+);
+const example = normalizeToolbarPack(exampleRaw);
+assert.ok(example, "examples/toolbars/example-bar.json reads as a pack");
+checks += 1;
+is(example.id, "example-bar", "the example keeps its own id");
+is(example.style.background, "#141a22", "the example paints its own bar");
+is(
+  example.buttons?.[0],
+  "add-download",
+  "the example suggests a button order",
+);
+is(
+  Object.keys(exampleRaw.icons ?? {}).every((command) => isToolbarCommand(command)),
+  true,
+  "every icon in the example is keyed by a real command",
+);
+is(
+  Object.values(exampleRaw.icons ?? {}).every((markup) => markup.startsWith("<svg")),
+  true,
+  "every icon in the example is inline SVG",
 );
 
 console.log(`toolbars: ${checks} checks pass`);

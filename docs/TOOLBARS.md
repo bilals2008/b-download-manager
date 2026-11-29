@@ -54,6 +54,13 @@ an existing id asks first.
 A pack is one JSON object. `id` and `name` are required; everything else is
 optional. Unknown fields are ignored.
 
+To start from a working file instead of a blank page, copy
+`examples/toolbars/example-bar.json` from the repository into the toolbars
+folder, rename it to your id (for example `my-bar.json`), change the `id` and
+`name`, and press **Rescan**. It ships its own bar colours, its own button
+order and three redrawn icons; every other button keeps the built-in drawing,
+so you can replace them one at a time and reload to see each one.
+
 ```json
 {
   "format": 1,
