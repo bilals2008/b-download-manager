@@ -23,6 +23,8 @@ describe("resolveTheme", () => {
   it("returns a fixed preference as it is", () => {
     expect(resolveTheme("light")).toBe("light");
     expect(resolveTheme("dark")).toBe("dark");
+    expect(resolveTheme("arke-orange")).toBe("arke-orange");
+    expect(resolveTheme("arke-orange-dark")).toBe("arke-orange-dark");
     expect(resolveTheme("cyberpunk")).toBe("cyberpunk");
     expect(resolveTheme("volt")).toBe("volt");
     expect(resolveTheme("softblack")).toBe("softblack");
@@ -51,6 +53,7 @@ describe("resolveTheme", () => {
 describe("isLightTheme", () => {
   it("names the appearances drawn on pale surfaces", () => {
     expect(isLightTheme("light")).toBe(true);
+    expect(isLightTheme("arke-orange")).toBe(true);
     expect(isLightTheme("bloom")).toBe(true);
     expect(isLightTheme("porcelain-ember")).toBe(true);
     expect(isLightTheme("arctic-breeze")).toBe(true);
@@ -59,6 +62,7 @@ describe("isLightTheme", () => {
 
   it("keeps the dark appearances off the light tray inks", () => {
     expect(isLightTheme("dark")).toBe(false);
+    expect(isLightTheme("arke-orange-dark")).toBe(false);
     expect(isLightTheme("cyberpunk")).toBe(false);
     expect(isLightTheme("volt")).toBe(false);
     expect(isLightTheme("softblack")).toBe(false);

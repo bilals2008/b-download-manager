@@ -29,6 +29,7 @@ export function resolveTheme(preference: ThemePreference): ResolvedTheme {
 export function isLightTheme(theme: ResolvedTheme): boolean {
   return (
     theme === "light" ||
+    theme === "arke-orange" ||
     theme === "bloom" ||
     theme === "porcelain-ember" ||
     theme === "arctic-breeze" ||

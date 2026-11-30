@@ -18,6 +18,7 @@ interface ThemeChoice {
 */
 const LIGHT_THEMES: readonly ThemeChoice[] = [
   { value: "light", label: "Light" },
+  { value: "arke-orange", label: "Arke Orange" },
   { value: "bloom", label: "Bloom" },
   { value: "porcelain-ember", label: "Porcelain Ember" },
   { value: "arctic-breeze", label: "Arctic Breeze" },
@@ -26,6 +27,7 @@ const LIGHT_THEMES: readonly ThemeChoice[] = [
 
 const DARK_THEMES: readonly ThemeChoice[] = [
   { value: "dark", label: "Dark" },
+  { value: "arke-orange-dark", label: "Arke Orange Dark" },
   { value: "ayu", label: "Ayu Dark" },
   { value: "bloom-dark", label: "Bloom Dark" },
   { value: "obsidian-ember", label: "Obsidian Ember" },
