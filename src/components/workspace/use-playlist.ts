@@ -22,6 +22,17 @@ interface PlaylistOptions {
   onStarted: () => void;
 }
 
+/** Where the chosen videos of a list go: a folder named from the list itself. */
+export function playlistTarget(
+  folder: string,
+  title: string,
+  intoOwnFolder: boolean,
+): string {
+  const base = folder.trim();
+  const name = safeFileName(title.trim() || "Playlist");
+  return intoOwnFolder && name ? joinPath(base, name) : base;
+}
+
 /** Is this address a video list rather than a single video? */
 export function isPlaylistUrl(url: string): boolean {
   try {
@@ -133,10 +144,7 @@ export function usePlaylist({
     setError(null);
     try {
       const settings = loadSettings();
-      const base = folder.trim();
-      const group = safeFileName(list.title || "Playlist");
-      const target =
-        settings.multiItemFolder && group ? joinPath(base, group) : base;
+      const target = playlistTarget(folder, list.title, settings.multiItemFolder);
       const answer = await playlistQueue(chosen, target, maxHeight);
       if (answer.queued === 0) {
         setError("No video was chosen.");

@@ -235,6 +235,10 @@ pub fn playlist_queue(
     } else {
         PathBuf::from(folder.trim())
     };
+    // The list's own folder does not exist yet. The video start below refuses
+    // a folder it cannot see, so make it before anything is queued.
+    std::fs::create_dir_all(&base)
+        .map_err(|error| format!("the folder could not be made: {error}"))?;
     let queued = urls.len();
     // Answer at once: a long list must not leave the dialog waiting while each
     // video is read. Each one becomes a row in the list as it is ready.

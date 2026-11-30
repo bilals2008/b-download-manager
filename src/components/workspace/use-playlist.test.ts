@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPlaylistUrl, playlistClock } from "./use-playlist";
+import { isPlaylistUrl, playlistClock, playlistTarget } from "./use-playlist";
 
 describe("isPlaylistUrl", () => {
   it("knows a list from one video", () => {
@@ -15,6 +15,20 @@ describe("isPlaylistUrl", () => {
       false,
     );
     expect(isPlaylistUrl("not an address")).toBe(false);
+  });
+});
+
+describe("playlistTarget", () => {
+  it("names the folder from the list the helper fetched", () => {
+    expect(
+      playlistTarget("C:\\Downloads", "Global Politics & History", true),
+    ).toBe("C:\\Downloads\\Global Politics & History");
+    expect(
+      playlistTarget("C:\\Downloads", "Global Politics & History", false),
+    ).toBe("C:\\Downloads");
+    expect(playlistTarget("C:\\Downloads", "", true)).toBe(
+      "C:\\Downloads\\Playlist",
+    );
   });
 });
 
