@@ -15,9 +15,9 @@ The app asks the website what the file really is before it starts, which is why 
 
 ## From your browser
 
-Install the [browser extension](/installation/#browser-extension) — Firefox from Mozilla Add-ons, Chrome, Edge, Brave and Safari from this repository — keep the app running, and right-click any link, picture, video or sound file to choose **Download with B Download Manager**. On supported videos a small button shows the qualities the page offers, and the toolbar popup shows the connection and the downloads already in the app.
+Install the [browser extension](/installation/#browser-extension) — Firefox from Mozilla Add-ons, the other browsers from this repository — keep the app running, and right-click any link, picture, video or sound file to choose **Download with B Download Manager**. On supported videos a small button shows the qualities the page offers, and the toolbar popup shows the connection and the downloads already in the app.
 
-There is no code to copy and nothing to pair: the extension finds the app on your own computer.
+There is no code to copy and nothing to pair: the extension finds the app on your own computer. [Browser integration](/browser-integration/) covers what the extension sends and how the app's Browser settings control it.
 
 ## Pause, resume, stop
 
@@ -57,7 +57,7 @@ If the app is taking too much of your connection:
 
 ## Schedule the queue
 
-**Settings → Downloads** can run the queue only on chosen days and hours. It starts and stops by itself, and can turn the computer off once the queue is empty — never in the middle of a download.
+**Settings → Downloads** can run the queue only on chosen days and hours. It starts and stops by itself, and can turn the computer off once the queue is empty — never in the middle of a download. See [Queues and scheduling](/queues/) for the full set of choices.
 
 ## Find a download
 
@@ -79,11 +79,11 @@ The icon itself is yours to choose: **View → B Download Manager tray icon** ta
 
 ## Making it yours
 
-**Settings → Appearance** holds the theme — **Auto** follows the system — with ten looks to choose from, and the font with its weight. The language switch is under **View → Language** (English, Français, Deutsch, العربية; Arabic mirrors the whole window). Changes appear immediately in every open window.
+**Settings → Appearance** holds the theme — sixteen looks, or **Auto** to follow the system — and the font with its weight. The language switch is under **View → Language** (English, Français, Deutsch, العربية; Arabic mirrors the whole window). Changes appear immediately in every open window.
 
 ## The toolbar
 
-The bar under the menu can switch between five styles and your own button order. **View → Toolbar** changes the style, size and buttons; **Settings → Toolbar** also switches text labels and opens the same Customize and Manage windows.
+The bar under the menu can switch between nine built-in styles and your own button order. **View → Toolbar** changes the style, size and buttons; **Settings → Toolbar** also switches text labels and opens the same Customize and Manage windows.
 
 [Toolbar packs](/toolbars/) explains how to install a custom toolbar from a JSON file, or make one yourself.
 

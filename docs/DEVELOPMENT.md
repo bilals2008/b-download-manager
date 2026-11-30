@@ -89,8 +89,8 @@ src-tauri/src/
     window.rs      the quality panel window (`video`)
   grabber/       the Site Grabber
     mod.rs         the one run, its commands, and the hand-over to the engine
-    crawl.rs       the walk: scope, limits, robots, redirects, cancellation
-    policy.rs      addresses, private ranges, exclusions, file types, names
+    crawl/         the walk: scope, limits, robots, redirects, cancellation
+    policy/        addresses, private ranges, exclusions, file types, names
     robots.rs      robots.txt groups, rules and crawl delay
     extract.rs     the tolerant link scanner
     window.rs      the grabber window
@@ -214,32 +214,37 @@ Windows 10, where the API is a no-op, all four corners are square together.
 
 Single source of truth: `src/index.css` for the base tokens, the `@theme inline`
 mapping and the fonts, plus one file per appearance under `src/styles/themes/`,
-read by `scripts/check-palette.mjs`. Nine appearances: the deep green-black Dark
-base, the neutral Light, the warm Bloom, and six fixed looks - Cyberpunk
-(near-black with a cyan accent), Volt (ink-black with a teal cast and lime
-accent), Soft Black (one warm neutral black, off-white text and a monochrome
-action), Ayu Dark (blue-black with Ayu's warm gold accent), Graphite
-(monochrome chalk on slate, squared corners, no elevation) and Hive (honey on
-charcoal with soft corners). Green only for finished work and red only for
-destruction in every appearance, except that Graphite and Hive use their own
-ink for finished work. Changing a colour means changing it in its theme file
-and re-running `pnpm check:palette`, which merges the base block with each
-`:root[data-theme="…"]` block and checks the WCAG pairs in all nine.
+read by `scripts/check-palette.mjs`. Eighteen appearances: the deep green-black
+Dark base in `src/index.css`, the neutral Light, Arke Orange and Arke Orange
+Dark (Arke's gray-and-orange palettes), the warm Bloom, Bloom Dark,
+Cyberpunk (near-black with a cyan accent), Volt (ink-black with a teal cast and
+lime accent), Soft Black (one warm neutral black, off-white text and a
+monochrome action), Ayu Dark (blue-black with Ayu's warm gold accent), Graphite
+(monochrome chalk on slate, squared corners, no elevation), Hive (honey on
+charcoal with soft corners), Porcelain Ember, Arctic Breeze, Sage & Linen,
+Obsidian Ember, Midnight Pine and Midnight Harbor. Green only for finished work
+and red only for destruction in every appearance, except that Graphite and Hive
+use their own ink for finished work. Changing a colour means changing it in its
+theme file and re-running `pnpm check:palette`, which merges the base block with
+each `:root[data-theme="…"]` block and checks the WCAG pairs in all eighteen.
 
-Adding an appearance takes five places, or it will silently fall back to the
+Adding an appearance takes six places, or it will silently fall back to the
 system light/dark look:
 
 - `src/styles/themes/`: a new file with a `:root[data-theme="…"]` block holding
   the full token set, imported from `src/styles/themes.css`.
 - `src/lib/settings.ts`: the `ThemePreference` union and the `THEME_PREFERENCES`
   list the loader validates against.
+- `src/components/settings/theme-picker.tsx`: the `LIGHT_THEMES` or
+  `DARK_THEMES` card list, with a swatch colour taken from the theme's tokens.
 - `src/lib/theme.ts`: `isLightTheme` when the new canvas is pale, so the tray
   icon picks the right inks.
 - `index.html`: the pre-paint `fixed` list, which mirrors the saved ids.
 - `scripts/check-palette.mjs`: the `APPEARANCES` list, so the gate fails when a
   block or one of its pairs is missing.
 
-The Appearance page lists the appearances in `appearance-settings.tsx`.
+The Appearance page renders that picker from `appearance-settings.tsx`; keep the
+card list there in step with the CSS block.
 
 Surfaces are borderless: panes, bars and rows separate by surface colour and
 spacing, not by divider lines. Radii are `rounded-lg` (12px) for panes and
@@ -358,7 +363,7 @@ handed. Keep these invariants when changing it:
 
 - Every page and every redirect goes through `policy::check_public`, which
   checks the spelling **and** resolves the host. Do not add a path that
-  requests a URL without it. The loopback allowance in `crawl.rs` is
+  requests a URL without it. The loopback allowance in `crawl/` is
   `#[cfg(test)]` only and covers loopback exclusively.
 - The crawl only offers candidates. It never fetches a file; the hand-over in
   `grabber/mod.rs` calls `actions::start` with `Choice::Rename`, so a grabber
@@ -366,7 +371,7 @@ handed. Keep these invariants when changing it:
 - Scope is the start host plus its `www.` twin. Subdomains and other hosts are
   not crawled. `robots.txt` is fetched per origin, obeyed, and a failure to
   read it blocks the origin rather than allowing it.
-- The limits are constants in `policy.rs` (depth, pages, page size, file count,
+- The limits are constants in `policy/` (depth, pages, page size, file count,
   interval, redirects, robots size). Do not let the window raise them past
   those.
 - No cookies, credentials, sign-in, paywall or DRM logic belongs here. A page
@@ -374,7 +379,7 @@ handed. Keep these invariants when changing it:
 - The window must not tick files by default. Reading a site and downloading a
   site are separate actions on purpose.
 - The client is built with `redirect(Policy::none())`; redirects are followed
-  by `crawl.rs` so each hop can be checked. Turning on automatic redirects
+  by `crawl/` so each hop can be checked. Turning on automatic redirects
   would skip the SSRF checks.
 
 `docs/SITE-GRABBER.md` is the user-facing contract; update it with any rule or
@@ -555,6 +560,5 @@ live swarm; it does not prove anything about CI, and it is deliberately not
 part of `pnpm verify`. Read the output honestly: exit 0 with zero bytes means
 the swarm was empty or unreachable from this network (a valid result, not a
 pass), and exit 1 means the code or the job itself failed. The probe builds
-only the `magnet_probe` example (never shipped in the app), runs it with
-`CARGO_INCREMENTAL=0`, and removes the job and its temp folder on every exit
-path.
+only the `magnet_probe` example (never shipped in the app) and removes the job
+and its temp folder on every exit path.

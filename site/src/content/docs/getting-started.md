@@ -36,4 +36,8 @@ You can close the window and it keeps downloading. When a file finishes, a small
 
 - [Using the app](/usage/): every button, in plain words.
 - [Getting the app](/installation/): the file for each system, and the browser extension.
+- [Torrents](/torrents/): magnet links, file choice, pieces and seeding.
+- [Debrid hosts](/debrid/): unlock supported host links with an account.
+- [Browser integration](/browser-integration/): what the extension sends.
+- [Queues and scheduling](/queues/): run the queue at chosen times.
 - [Troubleshooting](/troubleshooting/): when something does not move.

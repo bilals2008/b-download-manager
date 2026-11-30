@@ -37,7 +37,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Feature-specific `check:*` scripts exist for the parts they cover (progress,
-add dialog, categories, settings, updater, extension bridge). Run the ones
+add dialog, categories, settings, updates, extension and bridge). Run the ones
 touching what you changed, and the full set in CI.
 
 ## Style

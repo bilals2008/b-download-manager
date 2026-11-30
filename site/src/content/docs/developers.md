@@ -95,7 +95,7 @@ check rather than the reader's browser.
 - **Firefox** (`extensions/firefox/`): Manifest V3 with an event page. Load it
   temporarily from `about:debugging#/runtime/this-firefox`; the signed release is
   on Mozilla Add-ons.
-- **Chrome, Edge, Brave, Opera and Vivaldi** (`extensions/chromium/`): Manifest
+- **Chrome, Edge, Brave, Opera, Vivaldi and Arc** (`extensions/chromium/`): Manifest
   V3 with a service worker, whose entry imports the shared background. Load it
   with **Load unpacked** on `chrome://extensions` or `edge://extensions`, and
   press **Reload** on its card after each rebuild.

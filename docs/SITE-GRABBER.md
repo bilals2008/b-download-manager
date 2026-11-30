@@ -123,10 +123,10 @@ already in the list, invalid, or refused with the app's own sentence.
 
 | Layer | Files |
 | --- | --- |
-| Policy, names, rules | [`src-tauri/src/grabber/policy.rs`](../src-tauri/src/grabber/policy.rs) |
+| Policy, names, rules | [`src-tauri/src/grabber/policy/mod.rs`](../src-tauri/src/grabber/policy/mod.rs) |
 | robots.txt | [`src-tauri/src/grabber/robots.rs`](../src-tauri/src/grabber/robots.rs) |
 | HTML links | [`src-tauri/src/grabber/extract.rs`](../src-tauri/src/grabber/extract.rs) |
-| The walk | [`src-tauri/src/grabber/crawl.rs`](../src-tauri/src/grabber/crawl.rs) |
+| The walk | [`src-tauri/src/grabber/crawl/mod.rs`](../src-tauri/src/grabber/crawl/mod.rs) |
 | Session, commands, hand-over | [`src-tauri/src/grabber/mod.rs`](../src-tauri/src/grabber/mod.rs) |
 | Window | [`src/components/windows/grabber-window.tsx`](../src/components/windows/grabber-window.tsx) |
 | Form, results, hook | [`src/components/windows/grabber/`](../src/components/windows/grabber/) |

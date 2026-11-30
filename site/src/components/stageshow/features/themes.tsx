@@ -2,9 +2,9 @@ import { RotateCcw } from 'lucide-react'
 import { Button } from '../kit'
 import { Fs, Label, Meter, Row } from './parts'
 
-// 1.1.0 — ten appearances with a swatch each; picking one repaints every
-// window at once. The pane is drawn in Bloom, the light side of the palette,
-// with the app's own token values.
+// Sixteen appearances with a swatch each, plus Auto following the system;
+// picking one repaints every window at once. The pane is drawn in Bloom, the
+// light side of the palette, with the app's own token values.
 const BLOOM = {
   '--ss-canvas': '#fff8f3',
   '--ss-surface': '#fbf2eb',
@@ -29,12 +29,21 @@ const BLOOM = {
 const THEMES = [
   { name: 'Auto', swatch: 'linear-gradient(135deg, #f3f4f6 50%, #0b1416 50%)' },
   { name: 'Light', swatch: '#022c1e' },
+  { name: 'Arke Orange', swatch: '#c2410c' },
   { name: 'Bloom', swatch: '#8a5100', on: true },
+  { name: 'Porcelain Ember', swatch: '#a03d1f' },
+  { name: 'Arctic Breeze', swatch: '#1f6f9e' },
+  { name: 'Sage & Linen', swatch: '#4a6b4f' },
   { name: 'Dark', swatch: '#c8ff00' },
+  { name: 'Arke Orange Dark', swatch: '#fb923c' },
+  { name: 'Ayu Dark', swatch: '#e6b450' },
+  { name: 'Bloom Dark', swatch: '#ffb95f' },
+  { name: 'Obsidian Ember', swatch: '#e8834a' },
+  { name: 'Midnight Pine', swatch: '#6fd39b' },
+  { name: 'Midnight Harbor', swatch: '#5fb6e8' },
   { name: 'Cyberpunk', swatch: '#00f0ff' },
   { name: 'Volt', swatch: '#c8ff00' },
   { name: 'Soft Black', swatch: '#e9e9e6' },
-  { name: 'Ayu Dark', swatch: '#e6b450' },
   { name: 'Graphite', swatch: '#e8eaed' },
   { name: 'Hive', swatch: '#ffb95f' },
 ]
