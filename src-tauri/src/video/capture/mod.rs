@@ -222,7 +222,7 @@ pub async fn download(app: &AppHandle, id: u64, body: &[u8]) -> (u16, Value) {
         .or_else(|| dest::sanitize(&job.title))
         .unwrap_or_else(|| "video".to_string());
 
-    match super::download::start(app, &job, &request, folder, name) {
+    match super::download::start(app, &job, &request, folder, name, true) {
         Ok(started) => (
             200,
             ok(json!({
@@ -283,7 +283,7 @@ pub fn media_download(
         .filter(|name| !name.contains("open the failure details"))
         .or_else(|| dest::sanitize(&media.title))
         .unwrap_or_else(|| "video".to_string());
-    super::download::start(&app, &media, &request, folder, name)?;
+    super::download::start(&app, &media, &request, folder, name, true)?;
     state
         .media_job(job)
         .map(|job| job.view())
@@ -476,7 +476,7 @@ pub fn media_redownload(app: AppHandle, job: u64) -> Result<MediaJobView, String
     // choice is routed by category again, like a fresh start.
     let folder = picked_folder(&request.dest);
     let name = dest::sanitize(&media.title).unwrap_or_else(|| "video".to_string());
-    crate::video::download::start(&app, &media, &request, folder, name)?;
+    crate::video::download::start(&app, &media, &request, folder, name, true)?;
     state
         .media_job(job)
         .map(|job| job.view())

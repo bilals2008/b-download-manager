@@ -368,6 +368,8 @@ pub fn run() {
             video::capture::video_helper_install,
             video::capture::video_helper_import,
             video::capture::video_helper_forget,
+            video::playlist::playlist_list,
+            video::playlist::playlist_queue,
         ])
         .build(tauri::generate_context!())
         .expect("error while building B Download Manager")

@@ -14,6 +14,7 @@ pub(crate) mod lease;
 pub(crate) mod mp4;
 pub(crate) mod mux;
 pub(crate) mod persist;
+pub(crate) mod playlist;
 pub(crate) mod policy;
 pub(crate) mod probe;
 pub(crate) mod tools;
