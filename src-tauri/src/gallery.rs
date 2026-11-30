@@ -33,6 +33,9 @@ pub struct GalleryInspect {
     pub count: usize,
     /// Whether more were found than the cap, so the dialog says so.
     pub truncated: bool,
+    /// The pictures the page carries, in the order it shows them. The dialog
+    /// draws them as a list so the reader chooses what to download.
+    pub images: Vec<gallery::GalleryImage>,
     /// The video and the sound the page names. The Add URL dialog offers them
     /// beside the gallery: this is the one fetch of the page, so a page is
     /// never read twice for two questions.
@@ -70,6 +73,7 @@ pub async fn gallery_inspect(
             folder: String::new(),
             count: 0,
             truncated: false,
+            images: Vec::new(),
             media,
         });
     }
@@ -79,12 +83,13 @@ pub async fn gallery_inspect(
         folder,
         count: found.images.len(),
         truncated: found.truncated,
+        images: found.images,
         media,
     })
 }
 
-/// Download every image of the gallery, one ordinary download each, into a
-/// folder named after the page.
+/// Download the chosen images of a gallery, one ordinary download each, into
+/// a folder named after the page.
 #[tauri::command]
 pub async fn gallery_download(
     app: AppHandle,
@@ -92,11 +97,32 @@ pub async fn gallery_download(
     url: String,
     referer: Option<String>,
     folder: Option<String>,
+    selected: Option<Vec<String>>,
 ) -> Result<GalleryReport, String> {
     let page = fetch(&url, referer.as_deref()).await?;
     let found = gallery::extract(&page.text, &url);
     if !gallery::looks_like_gallery(&url, &page.text) || found.images.len() < 2 {
         return Err("this page does not read as a gallery of images".to_string());
+    }
+    // Only the pictures the page still carries are taken: the reader's list is
+    // a filter over this fetch, never a list of addresses of its own.
+    let chosen: Vec<&gallery::GalleryImage> = match selected.as_deref() {
+        None => found.images.iter().collect(),
+        Some(urls) if urls.is_empty() => {
+            return Err("no image was chosen".to_string());
+        }
+        Some(urls) => {
+            let wanted: std::collections::HashSet<&str> =
+                urls.iter().map(String::as_str).collect();
+            found
+                .images
+                .iter()
+                .filter(|image| wanted.contains(image.url.as_str()))
+                .collect()
+        }
+    };
+    if chosen.is_empty() {
+        return Err("the chosen images are not on this page any more".to_string());
     }
     let name = gallery::folder_name(&found);
     let base = folder
@@ -122,7 +148,7 @@ pub async fn gallery_download(
         .map(String::from);
     let mut started = 0usize;
     let mut refused = 0usize;
-    for image in &found.images {
+    for image in chosen {
         let file = gallery::file_name(image, &title);
         let target = dest::unique(&base, file.as_str());
         match crate::actions::start(
