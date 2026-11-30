@@ -415,7 +415,13 @@ export function SettingsDialog({
         return <TorrentSettings />;
 
       case "advanced":
-        return <AdvancedSettings onReset={resetAll} />;
+        return (
+          <AdvancedSettings
+            settings={settings}
+            onChange={update}
+            onReset={resetAll}
+          />
+        );
       case "about":
         return (
           <AboutSettings

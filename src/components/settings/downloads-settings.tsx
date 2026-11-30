@@ -91,6 +91,19 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
         </SettingRow>
       </Section>
 
+      <Section title="Several files at once">
+        <SettingRow
+          settingId="setting-multi-item-folder"
+          label="Put a playlist or a gallery in its own folder"
+        >
+          <Switch
+            label="Put a playlist or a gallery in its own folder"
+            checked={settings.multiItemFolder}
+            onChange={(checked) => onChange("multiItemFolder", checked)}
+          />
+        </SettingRow>
+      </Section>
+
       <Section title="When a download finishes">
         <SettingRow
           settingId="setting-complete-dialog"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { ListBox } from "@/components/ui/listbox";
 import { SettingsButton } from "@/components/settings/settings-button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -11,8 +12,11 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { describeError, isDesktop } from "@/lib/errors";
 import { appPaths, openPath, type AppPaths } from "@/lib/ipc";
 import { mcpEnabled, setMcpEnabled } from "@/lib/ipc-mcp";
+import { DIALOG_SIZES, type DialogSize, type Settings } from "@/lib/settings";
 
 interface AdvancedSettingsProps {
+  settings: Settings;
+  onChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   /** Restore every preference, after the second click. */
   onReset: () => void;
 }
@@ -21,7 +25,11 @@ interface AdvancedSettingsProps {
  * Advanced: where the application keeps its data, the door an AI assistant
  * comes through, and a guarded reset.
  */
-export function AdvancedSettings({ onReset }: AdvancedSettingsProps) {
+export function AdvancedSettings({
+  settings,
+  onChange,
+  onReset,
+}: AdvancedSettingsProps) {
   const [paths, setPaths] = useState<AppPaths | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
@@ -162,6 +170,19 @@ export function AdvancedSettings({ onReset }: AdvancedSettingsProps) {
             {problem}
           </p>
         ) : null}
+      </Section>
+
+      <Section title="Add URL dialog">
+        <SettingRow settingId="setting-dialog-size" label="Dialog size">
+          <div className="w-52">
+            <ListBox
+              label="Dialog size"
+              value={settings.dialogSize}
+              onChange={(value) => onChange("dialogSize", value as DialogSize)}
+              options={DIALOG_SIZES}
+            />
+          </div>
+        </SettingRow>
       </Section>
 
       <Section title="AI assistants">
