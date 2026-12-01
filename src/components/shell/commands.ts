@@ -28,6 +28,7 @@ export type ShellCommand =
   | "delete-completed"
   | "find"
   | "find-next"
+  | "queue"
   | "scheduler"
   | "start-queue"
   | "stop-queue"

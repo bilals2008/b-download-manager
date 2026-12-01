@@ -64,7 +64,9 @@ export function PlaylistPicker({
           {title || "Playlist"}
         </p>
         {working ? (
-          <SpinnerGlyph className="size-4 shrink-0 text-chrome-muted motion-safe:animate-spin motion-reduce:animate-none" />
+          entries.length > 0 ? (
+            <SpinnerGlyph className="size-4 shrink-0 text-chrome-muted motion-safe:animate-spin motion-reduce:animate-none" />
+          ) : null
         ) : (
           <span className="shrink-0 text-chrome-micro tabular-nums text-chrome-muted">
             {playable} videos
@@ -82,20 +84,30 @@ export function PlaylistPicker({
         </p>
       ) : null}
 
-      <fieldset
-        disabled={busy || working}
-        className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overflow-x-hidden"
-      >
-        <legend className="sr-only">Videos</legend>
-        {entries.map((entry) => (
-          <PlaylistRow
-            key={entry.url}
-            entry={entry}
-            checked={chosen.includes(entry.url)}
-            onToggle={() => onToggle(entry.url)}
-          />
-        ))}
-      </fieldset>
+      {working && entries.length === 0 ? (
+        <div
+          role="status"
+          className="flex min-h-0 flex-1 items-center justify-center"
+        >
+          <SpinnerGlyph className="size-7 text-chrome-muted motion-safe:animate-spin motion-reduce:animate-none" />
+          <span className="sr-only">Reading the playlist…</span>
+        </div>
+      ) : (
+        <fieldset
+          disabled={busy || working}
+          className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overflow-x-hidden"
+        >
+          <legend className="sr-only">Videos</legend>
+          {entries.map((entry) => (
+            <PlaylistRow
+              key={entry.url}
+              entry={entry}
+              checked={chosen.includes(entry.url)}
+              onToggle={() => onToggle(entry.url)}
+            />
+          ))}
+        </fieldset>
+      )}
 
       <div className="flex min-w-0 shrink-0 items-center gap-2.5">
         <span className="shrink-0 text-chrome-micro text-chrome-muted">

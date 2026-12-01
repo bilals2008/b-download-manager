@@ -83,6 +83,8 @@ export function AddDownloadDialog({
   const {
     url,
     setUrl,
+    downloadLater,
+    setDownloadLater,
     folder,
     setCategoryOverride,
     categoryAt,
@@ -239,7 +241,11 @@ export function AddDownloadDialog({
                 )
               }
             >
-              {busy ? "Starting…" : "Download"}
+              {busy
+                ? "Starting…"
+                : downloadLater
+                  ? "Add to queue"
+                  : "Download"}
             </DialogAction>
           )}
         </>
@@ -632,6 +638,24 @@ export function AddDownloadDialog({
             </p>
           ) : null}
         </div>
+
+        {valid && !playlistUrl && !torrent ? (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-chrome-micro text-chrome-menu-text">
+                Download later
+              </p>
+              <p className="text-chrome-micro text-chrome-muted">
+                Add it to the queue instead of starting it now.
+              </p>
+            </div>
+            <Switch
+              label="Download later"
+              checked={downloadLater}
+              onChange={setDownloadLater}
+            />
+          </div>
+        ) : null}
 
         {error ? (
           <p

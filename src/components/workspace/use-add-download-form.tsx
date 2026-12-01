@@ -87,6 +87,9 @@ export function useAddDownloadForm({
     downloads: allDownloads,
   } = useDownloads();
   const [url, setUrl] = useState("");
+  // Add the link to the queue instead of starting it now. The queue panel and
+  // the Start Queue command pick it up from there.
+  const [downloadLater, setDownloadLater] = useState(false);
   const [handedOver, setHandedOver] = useState<HandedOver | null>(null);
   const [folder, setFolder] = useState("");
   // Null follows the file name; a pick holds the category the user chose.
@@ -437,6 +440,7 @@ export function useAddDownloadForm({
 
   function reset() {
     setUrl("");
+    setDownloadLater(false);
     setHandedOver(null);
     setFolder("");
     setCategoryOverride(null);
@@ -528,6 +532,7 @@ export function useAddDownloadForm({
         category,
         savePath: chosenFolder,
         referer: referer || undefined,
+        queue: downloadLater,
         driveExport: driveDocument ? driveExport : undefined,
       });
       // A dismissed destination question leaves the dialog as it was, with
@@ -538,6 +543,7 @@ export function useAddDownloadForm({
       if (outcome === "started") {
         saveLastFolder(chosenFolder);
       }
+      setDownloadLater(false);
       onClose();
     } catch (failure) {
       setError(describeError(failure));
@@ -701,6 +707,8 @@ export function useAddDownloadForm({
   return {
     url,
     setUrl,
+    downloadLater,
+    setDownloadLater,
     handedOver,
     setHandedOver,
     folder,

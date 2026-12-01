@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ScheduleDialog } from "@/components/queue/schedule-dialog";
 import { arrangeKey } from "@/components/shell/arrange";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import type { SettingsPageId } from "@/components/settings/settings-nav";
@@ -41,13 +42,7 @@ import {
   setTrayHidden,
   setUrlProtocols,
 } from "@/lib/ipc";
-import {
-  loadSettings,
-  loadToolbarSize,
-  saveSettings,
-  saveToolbarSize,
-  type ToolbarSize,
-} from "@/lib/settings";
+import { loadSettings, saveSettings } from "@/lib/settings";
 import { tellFriend } from "@/lib/invitation";
 import { nextTipIndex, saveTipCursor } from "@/lib/tips";
 import {
@@ -56,24 +51,8 @@ import {
   type TrayPreferences,
   trayPreferencesFrom,
 } from "@/lib/tray";
-import {
-  BUILTIN_TOOLBAR_PACKS,
-  DEFAULT_TOOLBAR_PACK,
-  defaultToolbarLayoutFor,
-  type ToolbarPack,
-} from "@/lib/toolbar-packs";
-import { listToolbarPacks, removeToolbarPack, type ToolbarPacksSnapshot } from "@/lib/toolbar-packs-api";
-import {
-  DEFAULT_TOOLBAR_ID,
-  loadToolbarPreference,
-  resolveToolbarLayout,
-  saveToolbarPreference,
-  withActiveToolbar,
-  withToolbarLabels,
-  withToolbarLayout,
-  type ToolbarPreference,
-  type ToolbarToken,
-} from "@/lib/toolbars";
+import { defaultToolbarLayoutFor } from "@/lib/toolbar-packs";
+import { useToolbars } from "@/state/use-toolbars";
 import { useBatchHandoff } from "@/components/workspace/batch-handoff";
 import { useTorrentHandoff } from "@/components/workspace/torrent-handoff";
 import { runCheck, type UpdateFound } from "@/lib/updates";
@@ -89,6 +68,9 @@ export default function App() {
     [downloads.downloads, downloads.selected],
   );
   const [categoriesVisible, setCategoriesVisible] = useState(true);
+  // The queue panel is a workspace pane of its own; closed until the reader
+  // asks for it, because the download list is the page they came for.
+  const [queueVisible, setQueueVisible] = useState(false);
   const [addDownloadOpen, setAddDownloadOpen] = useState(false);
   // Torrents are a job of their own, so they have a dialog of their own.
   const torrent = useTorrentHandoff();
@@ -99,6 +81,9 @@ export default function App() {
   // schedule, so the queue's rule is one click from Downloads.
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>("general");
   const [settingsAnchor, setSettingsAnchor] = useState<string | null>(null);
+  // The scheduler is a window of its own, the way a download manager's is:
+  // the rule is edited there, not hunted for inside the options pages.
+  const [schedulerOpen, setSchedulerOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -112,18 +97,9 @@ export default function App() {
   // The count of downloads the backend would interrupt if this window exited.
   // Null when the close button has not asked anything.
   const [closeRequest, setCloseRequest] = useState<number | null>(null);
-  const [toolbarSize, setToolbarSize] = useState<ToolbarSize>(loadToolbarSize);
-  // The bar is a pack plus a layout. The pack paints it and may suggest a
-  // button order; the layout is what this reader chose on this machine.
-  const [toolbarPreference, setToolbarPreference] =
-    useState<ToolbarPreference>(loadToolbarPreference);
-  const [toolbarPacks, setToolbarPacks] = useState<ToolbarPacksSnapshot>({
-    folder: "",
-    packs: [],
-    problems: [],
-  });
-  const [customizeToolbarOpen, setCustomizeToolbarOpen] = useState(false);
-  const [toolbarsOpen, setToolbarsOpen] = useState(false);
+  // The bar is a pack plus a layout; the hook owns both and the dialogs that
+  // edit them, so this file only routes the menu to it.
+  const toolbars = useToolbars();
   // The tray choices belong to the backend, which owns the icon and reads them
   // before this window has drawn anything. The menu shows what it saved.
   const [tray, setTray] = useState<TrayPreferences>(DEFAULT_TRAY_PREFERENCES);
@@ -141,46 +117,29 @@ export default function App() {
       addDownloadOpen ||
       torrent.open ||
       settingsOpen ||
+      schedulerOpen ||
       aboutOpen ||
       tipsOpen ||
       updateOpen ||
       closeRequest !== null ||
-      customizeToolbarOpen ||
-      toolbarsOpen ||
+      toolbars.customizeOpen ||
+      toolbars.managerOpen ||
       urlListOpen ||
       downloads.conflict !== null ||
       downloads.pendingDelete !== null ||
       Boolean(downloads.browserRequest),
   });
 
-  const allToolbars = useMemo<ToolbarPack[]>(
-    () => [...BUILTIN_TOOLBAR_PACKS, ...toolbarPacks.packs],
-    [toolbarPacks.packs],
-  );
-  // A remembered pack can disappear between runs; the default bar is always
-  // there to fall back to.
-  const activeToolbar =
-    allToolbars.find((pack) => pack.id === toolbarPreference.active) ??
-    DEFAULT_TOOLBAR_PACK;
-  const toolbarLayout = resolveToolbarLayout(
-    toolbarPreference,
-    activeToolbar.id,
-    activeToolbar.buttons,
-  );
-  const toolbarMenu = useMemo(
-    () => allToolbars.map((pack) => ({ id: pack.id, label: pack.name })),
-    [allToolbars],
-  );
-  const showToolbarLabels = toolbarPreference.labels;
   const toolbarChecks = useMemo<Partial<Record<ShellCommand, boolean>>>(
     () => ({
-      "toolbar-large": toolbarSize === "large",
-      "toolbar-small": toolbarSize === "small",
-      [`toolbar-pack:${activeToolbar.id}`]: true,
+      "toolbar-large": toolbars.size === "large",
+      "toolbar-small": toolbars.size === "small",
+      [`toolbar-pack:${toolbars.active.id}`]: true,
       "tray-hidden": tray.hidden,
       "tray-dark-mode": tray.darkMode,
+      queue: queueVisible,
     }),
-    [toolbarSize, activeToolbar.id, tray],
+    [toolbars.size, toolbars.active.id, tray, queueVisible],
   );
   // The clipboard listener is subscribed once; the ref carries the current
   // dialog state so a link that arrives mid-edit cannot overwrite the field.
@@ -223,33 +182,6 @@ export default function App() {
       .then((folder) => openPath(folder))
       .catch((failure: unknown) => downloads.reportError(describeError(failure)));
   }
-
-  // Toolbar packs live in a folder beside the application's data. They are
-  // read once at start; opening the View menu's "Look for new toolbars" reads
-  // the folder again, so a file dropped there by hand shows up at once.
-  useEffect(() => {
-    if (!isDesktop()) {
-      return;
-    }
-    let cancelled = false;
-    void listToolbarPacks()
-      .then((snapshot) => {
-        if (!cancelled) {
-          setToolbarPacks(snapshot);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (!cancelled) {
-          setToolbarPacks((current) => ({
-            ...current,
-            problems: [{ file: "toolbars", message: describeError(failure) }],
-          }));
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // The tray choices are kept with the close button's, in the backend's own
   // file: the icon has to be right from the first second, before this page has
@@ -384,31 +316,6 @@ export default function App() {
     };
   }, []);
 
-  function setToolbar(size: ToolbarSize) {
-    setToolbarSize(size);
-    saveToolbarSize(size);
-  }
-
-  // Switching the pack repaints the bar. The reader's button order for that
-  // pack is kept, so going back and forth does not undo customization.
-  function switchToolbarPack(id: string) {
-    const next = withActiveToolbar(toolbarPreference, id);
-    setToolbarPreference(next);
-    saveToolbarPreference(next);
-  }
-
-  function saveToolbarLayout(layout: ToolbarToken[]) {
-    const next = withToolbarLayout(toolbarPreference, activeToolbar.id, layout);
-    setToolbarPreference(next);
-    saveToolbarPreference(next);
-  }
-
-  function setToolbarLabels(show: boolean) {
-    const next = withToolbarLabels(toolbarPreference, show);
-    setToolbarPreference(next);
-    saveToolbarPreference(next);
-  }
-
   /**
    * Move one tray choice. The backend owns the icon, so the request goes
    * there; the menu shows the choice the row was given.
@@ -441,36 +348,6 @@ export default function App() {
       { ...tray, urlProtocols: normalizeUrlProtocols(protocols) },
       () => setUrlProtocols(protocols),
     );
-  }
-
-  // Both the View menu and the Toolbar page of the options window open the
-  // same two dialogs, and both pick up a pack dropped into the folder since
-  // the window opened.
-  function openToolbarManager() {
-    setToolbarsOpen(true);
-    void refreshToolbarPacks().catch((failure: unknown) => {
-      setToolbarPacks((current) => ({
-        ...current,
-        problems: [{ file: "toolbars", message: describeError(failure) }],
-      }));
-    });
-  }
-
-  // Removing the pack in use must not leave the View menu pointing at a bar
-  // that is gone. The default bar takes over, along with its own layout.
-  function forgetToolbarPack(id: string) {
-    if (toolbarPreference.active !== id) {
-      return;
-    }
-    const next = withActiveToolbar(toolbarPreference, DEFAULT_TOOLBAR_ID);
-    setToolbarPreference(next);
-    saveToolbarPreference(next);
-  }
-
-  async function refreshToolbarPacks(): Promise<ToolbarPacksSnapshot> {
-    const snapshot = await listToolbarPacks();
-    setToolbarPacks(snapshot);
-    return snapshot;
   }
 
   // A copied link seeds one add dialog; closing it must not seed the next one.
@@ -533,7 +410,7 @@ export default function App() {
     }
 
     if (command.startsWith("toolbar-pack:")) {
-      switchToolbarPack(command.slice("toolbar-pack:".length));
+      toolbars.selectPack(command.slice("toolbar-pack:".length));
       return;
     }
 
@@ -550,6 +427,9 @@ export default function App() {
         break;
       case "categories":
         setCategoriesVisible((visible) => !visible);
+        break;
+      case "queue":
+        setQueueVisible((visible) => !visible);
         break;
       case "add-download":
         setAddDownloadOpen(true);
@@ -572,6 +452,8 @@ export default function App() {
         setSettingsOpen(true);
         break;
       case "scheduler":
+        setSchedulerOpen(true);
+        break;
       case "help-scheduler-queues":
         // The rule lives on the Downloads page, beside the connections and the
         // completion choices it acts with.
@@ -647,16 +529,16 @@ export default function App() {
         downloads.stopQueue();
         break;
       case "toolbar-large":
-        setToolbar("large");
+        toolbars.setSize("large");
         break;
       case "toolbar-small":
-        setToolbar("small");
+        toolbars.setSize("small");
         break;
       case "toolbar-customize":
-        setCustomizeToolbarOpen(true);
+        toolbars.openCustomize();
         break;
       case "toolbar-new":
-        openToolbarManager();
+        toolbars.openManager();
         break;
       case "tray-hidden":
         chooseTrayHidden(!tray.hidden);
@@ -681,16 +563,18 @@ export default function App() {
           categories: categoriesVisible ? "Hide categories" : "Show categories",
         }}
         menuChecks={toolbarChecks}
-        toolbarSize={toolbarSize}
-        toolbarLayout={toolbarLayout}
-        toolbarPack={activeToolbar}
-        toolbarShowLabels={showToolbarLabels}
-        toolbars={toolbarMenu}
+        toolbarSize={toolbars.size}
+        toolbarLayout={toolbars.layout}
+        toolbarPack={toolbars.active}
+        toolbarShowLabels={toolbars.showLabels}
+        toolbars={toolbars.menu}
         toolbarDisabled={toolbarDisabled}
       />
       <Workspace
         categoriesVisible={categoriesVisible}
+        queueVisible={queueVisible}
         onAddDownload={() => setAddDownloadOpen(true)}
+        onOpenSchedule={() => setSchedulerOpen(true)}
       />
       <AddDownloadDialog
         open={addDownloadOpen}
@@ -711,21 +595,17 @@ export default function App() {
         anchor={settingsAnchor}
         onWhatsNew={whatsNew.openManually}
         toolbar={{
-          pack: activeToolbar,
-          packs: allToolbars,
-          layout: toolbarLayout,
-          size: toolbarSize,
-          showLabels: showToolbarLabels,
-          onSelectPack: switchToolbarPack,
-          onSize: setToolbar,
-          onShowLabels: setToolbarLabels,
-          onCustomize: () => setCustomizeToolbarOpen(true),
-          onManage: openToolbarManager,
-          onRemovePack: async (id: string) => {
-            await removeToolbarPack(id);
-            forgetToolbarPack(id);
-            await refreshToolbarPacks();
-          },
+          pack: toolbars.active,
+          packs: toolbars.all,
+          layout: toolbars.layout,
+          size: toolbars.size,
+          showLabels: toolbars.showLabels,
+          onSelectPack: toolbars.selectPack,
+          onSize: toolbars.setSize,
+          onShowLabels: toolbars.setLabels,
+          onCustomize: toolbars.openCustomize,
+          onManage: toolbars.openManager,
+          onRemovePack: toolbars.remove,
         }}
         tray={{
           preferences: tray,
@@ -734,6 +614,9 @@ export default function App() {
           onCustomizeUrlList: () => setUrlListOpen(true),
         }}
       />
+      {schedulerOpen ? (
+        <ScheduleDialog onClose={() => setSchedulerOpen(false)} />
+      ) : null}
       <AboutDialog
         open={aboutOpen}
         onClose={() => setAboutOpen(false)}
@@ -769,22 +652,22 @@ export default function App() {
           onCancel={() => setCloseRequest(null)}
         />
       ) : null}
-      {customizeToolbarOpen ? (
+      {toolbars.customizeOpen ? (
         <CustomizeToolbarDialog
-          pack={activeToolbar}
-          layout={toolbarLayout}
-          defaultLayout={defaultToolbarLayoutFor(activeToolbar)}
-          onSave={saveToolbarLayout}
-          onClose={() => setCustomizeToolbarOpen(false)}
+          pack={toolbars.active}
+          layout={toolbars.layout}
+          defaultLayout={defaultToolbarLayoutFor(toolbars.active)}
+          onSave={toolbars.saveLayout}
+          onClose={toolbars.closeCustomize}
         />
       ) : null}
-      {toolbarsOpen ? (
+      {toolbars.managerOpen ? (
         <ToolbarsDialog
-          snapshot={toolbarPacks}
-          activeId={activeToolbar.id}
-          onRefresh={refreshToolbarPacks}
-          onPackRemoved={forgetToolbarPack}
-          onClose={() => setToolbarsOpen(false)}
+          snapshot={toolbars.packs}
+          activeId={toolbars.active.id}
+          onRefresh={toolbars.refresh}
+          onPackRemoved={toolbars.forgetPack}
+          onClose={toolbars.closeManager}
         />
       ) : null}
       {urlListOpen ? (
