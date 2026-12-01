@@ -388,7 +388,13 @@ these invariants when changing it:
   (from `src/lib/appearance.ts`, so every window keeps the icon in step). The
   backend ignores the report unless `trayDarkMode` is on; the default drawing is
   the dark one, which is what the icon has always used.
-- The clipboard watch matches a copied address against `urlProtocols`. The
+- The clipboard watch matches a copied address against `urlProtocols`, and
+  reports one with `clipboard://url`; the window draws it as the corner notice
+  (`src/components/workspace/clipboard-notice.tsx`), never as a window of its
+  own. A link the list already holds is dropped in `App.tsx` by
+  `alreadyInList`, so the same file is not offered twice, and the notice's
+  "Stop watching the clipboard" writes the same `set_clipboard_capture` the
+  General page does. The
   cleaning rules are written twice on purpose — `clean_url_protocols` in
   `prefs.rs` and `normalizeUrlProtocols` in `src/lib/tray.ts` — and
   `scripts/check-tray.mjs` (`pnpm run check:tray`) fails when the two drift

@@ -159,7 +159,7 @@ export const TIPS: readonly Tip[] = [
     id: "clipboard-links",
     category: "Browser",
     title: "Catch copied links automatically",
-    body: "Turn on clipboard watching on the General page, and a copied download link opens Add URL with the address already filled in.",
+    body: "Turn on clipboard watching on the General page, and a copied download link is offered in the corner; Add download opens Add URL with the address already filled in.",
   },
   {
     id: "toolbar-size",

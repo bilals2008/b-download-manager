@@ -17,6 +17,7 @@ import { AboutDialog } from "@/components/workspace/about-dialog";
 import { AddBatchDialog } from "@/components/workspace/add-batch-dialog";
 import { AddDownloadDialog } from "@/components/workspace/add-download-dialog";
 import { AddTorrentDialog } from "@/components/workspace/add-torrent-dialog";
+import { ClipboardNotice } from "@/components/workspace/clipboard-notice";
 import { CloseConfirmDialog } from "@/components/workspace/close-confirm-dialog";
 import { UpdateDialog } from "@/components/workspace/update-dialog";
 import { UpdateNotice } from "@/components/updates/update-notice";
@@ -25,6 +26,7 @@ import { WhatsNewDialog } from "@/components/whats-new/whats-new-dialog";
 import { useWhatsNew } from "@/components/whats-new/use-whats-new";
 import { setLanguage } from "@/i18n";
 import { APP_HOME_PAGE } from "@/lib/brand";
+import { alreadyInList, isWatchableLink } from "@/lib/clipboard-link";
 import { describeError, isDesktop } from "@/lib/errors";
 import { applyFont } from "@/lib/fonts";
 import { openGrabberWindow } from "@/lib/grabber";
@@ -38,6 +40,7 @@ import {
   openPath,
   openUrl,
   quitApp,
+  setClipboardCapture,
   setTrayDarkMode,
   setTrayHidden,
   setUrlProtocols,
@@ -76,6 +79,9 @@ export default function App() {
   const torrent = useTorrentHandoff();
   const batch = useBatchHandoff();
   const [clipboardLink, setClipboardLink] = useState<string | null>(null);
+  // A copied link the watch offered, before the reader answered. It is the
+  // small notice in the corner, not a window that takes the keyboard.
+  const [clipboardOffer, setClipboardOffer] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The page the options window shows. The menu opens it straight on the
   // schedule, so the queue's rule is one click from Downloads.
@@ -110,24 +116,27 @@ export default function App() {
   const activeDownloads = useMemo(
     () => downloads.downloads.filter((item) => item.status === "downloading").length,
     [downloads.downloads],
-  );  const whatsNew = useWhatsNew({
+  );  // A window that is already asking something keeps the corner quiet: the
+  // notes go under it, not over it.
+  const dialogOpen =
+    addDownloadOpen ||
+    torrent.open ||
+    settingsOpen ||
+    schedulerOpen ||
+    aboutOpen ||
+    tipsOpen ||
+    updateOpen ||
+    closeRequest !== null ||
+    toolbars.customizeOpen ||
+    toolbars.managerOpen ||
+    urlListOpen ||
+    downloads.conflict !== null ||
+    downloads.pendingDelete !== null ||
+    Boolean(downloads.browserRequest);
+  const whatsNew = useWhatsNew({
     loading: downloads.loading,
     activeDownloads,
-    blocked:
-      addDownloadOpen ||
-      torrent.open ||
-      settingsOpen ||
-      schedulerOpen ||
-      aboutOpen ||
-      tipsOpen ||
-      updateOpen ||
-      closeRequest !== null ||
-      toolbars.customizeOpen ||
-      toolbars.managerOpen ||
-      urlListOpen ||
-      downloads.conflict !== null ||
-      downloads.pendingDelete !== null ||
-      Boolean(downloads.browserRequest),
+    blocked: dialogOpen,
   });
 
   const toolbarChecks = useMemo<Partial<Record<ShellCommand, boolean>>>(
@@ -145,6 +154,10 @@ export default function App() {
   // dialog state so a link that arrives mid-edit cannot overwrite the field.
   const addOpenRef = useRef(addDownloadOpen);
   addOpenRef.current = addDownloadOpen;
+  // The list a copied link is checked against is the one showing when it
+  // arrives, not the one there when the listener was made.
+  const listRef = useRef(downloads.downloads);
+  listRef.current = downloads.downloads;
 
   // The keys come from the shortcut registry, so a rebind in Settings takes
   // effect on the next press. They work anywhere in the shell, but not while
@@ -287,9 +300,10 @@ export default function App() {
     void quitApp();
   }
 
-  // A copied link opens the add dialog with its address in it. Nothing starts
-  // until the reader confirms, and a link that arrives while the dialog is
-  // being filled in does not overwrite the field.
+  // A copied link is offered in the corner, and Add download is what opens the
+  // add dialog with its address in it: nothing starts on its own, a link that
+  // arrives while the dialog is being filled in does not overwrite the field,
+  // and one the list already holds is never offered a second time.
   useEffect(() => {
     if (!isDesktop()) {
       return;
@@ -300,9 +314,10 @@ export default function App() {
       if (addOpenRef.current) {
         return;
       }
-      setClipboardLink(url);
-      setAddDownloadOpen(true);
-      setTipsOpen(false);
+      if (!isWatchableLink(url) || alreadyInList(listRef.current, url)) {
+        return;
+      }
+      setClipboardOffer(url);
     }).then((unlisten) => {
       if (closed) {
         unlisten();
@@ -354,6 +369,31 @@ export default function App() {
   function closeAddDownload() {
     setAddDownloadOpen(false);
     setClipboardLink(null);
+  }
+
+  /** Take the offered link into the add dialog, the way Add URL opens. */
+  function offerDownload(link: string) {
+    setClipboardOffer(null);
+    setClipboardLink(link);
+    setAddDownloadOpen(true);
+  }
+
+  /** Put the offer away; the same address is offered again only when copied. */
+  function dismissOffer() {
+    setClipboardOffer(null);
+  }
+
+  /**
+   * Turn the watch off where the link was offered. The saved choice is what the
+   * next start reads, so the notice does not come back for it either.
+   */
+  function stopWatchingClipboard() {
+    setClipboardOffer(null);
+    saveSettings({ ...loadSettings(), clipboardCapture: false });
+    void setClipboardCapture(false).catch(() => {
+      // The backend flag is written again from the saved choice on the next
+      // start, which is the same fall-back the other desk-side settings use.
+    });
   }
 
   // The face lands at once; the root variable is what every component reads.
@@ -643,6 +683,12 @@ export default function App() {
         offered={offeredUpdate}
         onLater={offerLater}
         onAccepted={() => setOfferedUpdate(null)}
+      />
+      <ClipboardNotice
+        link={dialogOpen ? null : clipboardOffer}
+        onAdd={offerDownload}
+        onDismiss={dismissOffer}
+        onTurnOff={stopWatchingClipboard}
       />
       {closeRequest !== null ? (
         <CloseConfirmDialog
