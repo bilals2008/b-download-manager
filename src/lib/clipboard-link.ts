@@ -5,7 +5,7 @@
  * the clipboard, keeps one address per copy on the reader's protocol list, and
  * drops anything with a second word in it. What is left is the window's own two
  * questions — is this address one the notice may offer, and does the list
- * already hold it — and the two lines that name it on the card.
+ * already hold it — and the line that names it on the card.
  */
 
 import { sameAddress } from "./downloads";

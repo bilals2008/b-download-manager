@@ -62,7 +62,7 @@ export function ClipboardNotice({
     <div
       role="region"
       aria-label="Copied download link"
-      className="fixed top-16 right-4 z-50 w-[21rem] rounded-lg bg-chrome-popup p-3 text-chrome-menu-text shadow-float motion-safe:animate-details-in motion-reduce:animate-none"
+      className="fixed right-4 bottom-9 z-50 w-[21rem] rounded-lg bg-chrome-popup p-3 text-chrome-menu-text shadow-float motion-safe:animate-details-in motion-reduce:animate-none"
     >
       <div className="flex items-start gap-2.5">
         <DownloadGlyph className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -71,16 +71,11 @@ export function ClipboardNotice({
             Download link copied
           </p>
           <p
-            className="mt-0.5 truncate text-chrome-micro text-chrome-menu-text"
+            className="mt-0.5 truncate text-chrome-micro text-chrome-muted"
             title={link}
           >
-            {name}
+            {host || name}
           </p>
-          {host ? (
-            <p className="truncate text-chrome-micro text-chrome-muted">
-              {host}
-            </p>
-          ) : null}
           <div className="mt-2.5 flex flex-wrap gap-2">
             <DialogAction tone="primary" onClick={() => onAdd(link)}>
               Add download
