@@ -55,8 +55,7 @@ const bodies = new Set();
 
 // Features that are drawn but not built. A tip that mentions one of these is
 // teaching a control that cannot act.
-const UNBUILT =
-  /batch|export|import|scheduler|drop target|coming soon|tell a friend/i;
+const UNBUILT = /batch|export|import|drop target|coming soon|tell a friend/i;
 
 for (const tip of TIPS) {
   assert.equal(typeof tip.id, "string", `${tip.id} has a name`);

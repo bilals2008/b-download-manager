@@ -324,6 +324,45 @@ the app.
   destroyed. The application's own tray icon in `lib.rs` stays a separate
   thing; do not rebuild it for progress windows.
 
+## Download queue
+
+The queue is the engine's, not the window's. Keep these invariants when
+changing it:
+
+- `src-tauri/src/queue.rs` owns the waiting order, the running set, the
+  simultaneous limit and the active flag. `src-tauri/src/schedule.rs` is the
+  clock that starts and stops it; `idm_core::schedule` is the rule itself.
+- A queued download is a row with status `Queued` **and** an id in the order.
+  A start with `queue: true` must call `queue().enqueue` and `save_queue`;
+  `actions::queue` does the same for a row already in the list. Without the
+  order entry Start Queue can never find it.
+- `queue://update` announces every change to the order, the running set or the
+  limit. `src/components/queue/use-queue.ts` reads the snapshot and sends the
+  commands; the panel keeps no order of its own, so it cannot disagree with
+  what will start.
+- A queue-managed run that ends while the queue is active leaves the order —
+  finished, failed or stopped. That is what keeps a failure a row with a
+  message instead of a retry loop. `Stop Queue` holds its rows with
+  `actions::hold` and keeps them in the order; a pause by hand uses
+  `actions::pause`, which removes them.
+- The order and the limit are `desktop.json`'s `queue_order` and
+  `queue_max_simultaneous`. `set_preferences_path` must stay **before**
+  `restore_queue` in `lib.rs`, or the restore reads the defaults.
+- `useScheduleStatus` (`src/components/workspace/use-schedule.ts`) is the one
+  read of the schedule for the window; the status bar and the queue panel must
+  both use it rather than reading `queue_schedule` on their own.
+- Downloads > Scheduler... opens `ScheduleDialog`
+  (`src/components/queue/schedule-dialog.tsx`), a window of its own, the way a
+  download manager's scheduler is: the Main download queue and Download limits
+  tabs along the top, the Schedule and Files in the queue tabs under them, and
+  Start now / Stop along the bottom. It and Settings > Downloads
+  draw the same `ScheduleFields`
+  (`src/components/settings/schedule-settings.tsx`), which is the only reader
+  and writer of `queue_schedule`; a change is sent as it is made, so there is
+  no Apply to press. Do not add a second copy of the fields, and keep the
+  literal `settingId="setting-queue-*"` anchors inside a `*-settings.tsx` file:
+  `settings-search-data.test.ts` only looks for them there.
+
 ## Tray icon
 
 The application's own icon, its menu and the choices that go with them. Keep
