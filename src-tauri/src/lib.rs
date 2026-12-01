@@ -132,8 +132,20 @@ pub fn run() {
             // download looks names up through the resolver the reader chose,
             // like a new one.
             state.set_settings_path(dir.join(settings_store::FILE_NAME), dir.clone());
+            // The desk preferences are read before the downloads come back:
+            // the queue's saved order and simultaneous limit live in that
+            // file, and a restore that ran first would find the defaults.
+            state.set_preferences_path(dir.join(prefs::FILE_NAME));
             state.restore_downloads();
             state.restore_queue();
+            // A reader who has the queue start itself does not press Start on
+            // every launch: the rows that were waiting begin now, at the
+            // limit they were left at.
+            if state.engine_settings().start_queue_on_startup
+                && !state.queue().snapshot().order.is_empty()
+            {
+                state.queue().start_queue(app.handle(), &state);
+            }
             // The video downloads of an earlier run come back the same way:
             // their history is a file of its own, read before the bridge
             // binds so the list is whole when the window opens.
@@ -145,10 +157,9 @@ pub fn run() {
                 state.set_staging(tree);
                 state.sweep_media_folders();
             }
-            // The tray and the close button follow a file of their own: they
-            // are consulted before a page has loaded, and a webview that has
-            // not painted yet must not decide whether closing exits.
-            state.set_preferences_path(dir.join(prefs::FILE_NAME));
+            // The tray and the close button follow that same file: they are
+            // consulted before a page has loaded, and a webview that has not
+            // painted yet must not decide whether closing exits.
             // The icon goes up unless the reader took it away in an earlier
             // run. Without it the close and minimize choices fall back to
             // closing and minimizing, which is what `tray_available` says.

@@ -253,8 +253,13 @@ pub(crate) fn remove_download(
         // files nothing in the list explains.
         download.forget_progress();
     }
+    // A row that leaves the list leaves the queue with it, or the order would
+    // name a download Start Queue can no longer find.
+    state.queue().dequeue(id);
+    state.save_queue();
     state.remove(id);
     state.save_index();
+    state.queue().announce(&app);
     // The progress window of a row that is gone has nothing to show.
     progress::close(&app, id);
     complete::close(&app, id);

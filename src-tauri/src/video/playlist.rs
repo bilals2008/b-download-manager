@@ -8,12 +8,14 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use idm_core::media::Format;
 use idm_core::media::MediaKind;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
+use tokio::sync::Semaphore;
 
 use super::capture::DownloadRequest;
 use super::{MediaJobView, MediaState};
@@ -217,7 +219,9 @@ fn consider(
     }
 }
 
-/// Start the chosen videos, each as an ordinary media download.
+/// Start the chosen videos. Every one becomes a row in the list before any
+/// manifest is read, so a long list fills at once instead of arriving one
+/// video at a time. Resolving and starting is then bounded to three at a time.
 #[tauri::command]
 pub fn playlist_queue(
     app: AppHandle,
@@ -240,43 +244,60 @@ pub fn playlist_queue(
     std::fs::create_dir_all(&base)
         .map_err(|error| format!("the folder could not be made: {error}"))?;
     let queued = urls.len();
-    // Answer at once: a long list must not leave the dialog waiting while each
-    // video is read. Each one becomes a row in the list as it is ready.
     tauri::async_runtime::spawn(async move {
-        let state = app.state::<AppState>();
-        // The media path has no engine queue of its own, so keep the same
-        // three at a time the ordinary queue uses instead of flooding it.
-        let mut active: Vec<u64> = Vec::new();
+        // `page_media_open` inserts its job at once and resolves it in the
+        // background. Calling it for each address first is what makes the
+        // whole list appear together; the wait below is deliberately later.
+        let mut ids = Vec::with_capacity(urls.len());
         for url in urls {
-            while active.len() >= 3 {
-                active.retain(|id| {
-                    state
-                        .media_job(*id)
-                        .is_some_and(|job| job.downloading)
-                });
-                if active.len() < 3 {
-                    break;
+            if let Ok(id) = super::capture::page::page_media_open(
+                app.clone(),
+                url,
+                None,
+                None,
+                Some(true),
+            )
+            .await
+            {
+                ids.push(id);
+            }
+        }
+
+        let limit = Arc::new(Semaphore::new(3));
+        for id in ids {
+            let app = app.clone();
+            let limit = limit.clone();
+            let folder = base.clone();
+            tauri::async_runtime::spawn(async move {
+                let Ok(permit) = limit.acquire().await else {
+                    return;
+                };
+                let state = app.state::<AppState>();
+                if start_one(&app, &state, id, &folder, max_height)
+                    .await
+                    .is_ok()
+                {
+                    // Keep the slot until this file is on its way, so three
+                    // downloads at a time is still the ceiling.
+                    while state.media_job(id).is_some_and(|job| job.downloading) {
+                        tokio::time::sleep(Duration::from_millis(500)).await;
+                    }
                 }
-                tokio::time::sleep(Duration::from_millis(500)).await;
-            }
-            if let Ok(id) = queue_one(&app, &state, &url, &base, max_height).await {
-                active.push(id);
-            }
+                drop(permit);
+            });
         }
     });
     Ok(PlaylistReport { queued })
 }
 
-async fn queue_one(
+/// Wait for one job's manifest, then start it into the list's folder.
+async fn start_one(
     app: &AppHandle,
     state: &AppState,
-    url: &str,
+    id: u64,
     folder: &PathBuf,
     max_height: Option<u32>,
-) -> Result<u64, String> {
-    // The same inline job a single video opens, resolved to a ready manifest
-    // before anything is written.
-    let id = super::capture::page::page_media_open(app.clone(), url.to_string(), None, None, Some(true)).await?;
+) -> Result<(), String> {
     let deadline = tokio::time::Instant::now() + TIMEOUT;
     loop {
         let job = state.media_job(id).ok_or_else(|| "the video job is gone".to_string())?;
@@ -313,7 +334,7 @@ async fn queue_one(
         name,
         false,
     )?;
-    Ok(id)
+    Ok(())
 }
 
 #[cfg(test)]

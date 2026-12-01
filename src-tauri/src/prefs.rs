@@ -58,6 +58,15 @@ pub struct DesktopPreferences {
     /// restart does not lose the order the reader chose.
     #[serde(default)]
     pub queue_order: Vec<u64>,
+    /// How many downloads the queue may start at once. Three by default, the
+    /// same limit the scheduler starts with.
+    #[serde(default = "default_queue_max_simultaneous")]
+    pub queue_max_simultaneous: u32,
+}
+
+/// The queue's starting limit, for a file written before the choice existed.
+fn default_queue_max_simultaneous() -> u32 {
+    3
 }
 
 impl Default for DesktopPreferences {
@@ -74,6 +83,7 @@ impl Default for DesktopPreferences {
             video_quality: HashMap::new(),
             cookie_consent: false,
             queue_order: Vec::new(),
+            queue_max_simultaneous: default_queue_max_simultaneous(),
         }
     }
 }
@@ -225,6 +235,7 @@ mod tests {
             video_quality: HashMap::from([("example.org".to_string(), "1080p".to_string())]),
             cookie_consent: true,
             queue_order: vec![7, 3, 1],
+            queue_max_simultaneous: 2,
         };
 
         save(&path, &prefs).expect("a saved file");

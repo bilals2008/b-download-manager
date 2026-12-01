@@ -113,6 +113,12 @@ pub struct EngineSettings {
     /// Whether the computer may be powered off when the queue's window
     /// closes. Off by default: powering off is a separate, explicit choice.
     pub power_off_after_queue: bool,
+    /// Whether the queue starts itself when the application opens.
+    pub start_queue_on_startup: bool,
+    /// How many times one segment may fail before a download gives up.
+    pub retries: u32,
+    /// A file to open when the queue has finished, empty for none.
+    pub open_when_done: String,
     /// Whether every host link a signed-in debrid service can take is
     /// unlocked before the download starts, without being asked.
     pub debrid_auto_unlock: bool,
@@ -180,6 +186,9 @@ impl Default for EngineSettings {
             network_adapter: String::new(),
             schedule: idm_core::schedule::Schedule::default(),
             power_off_after_queue: false,
+            start_queue_on_startup: false,
+            retries: 8,
+            open_when_done: String::new(),
             debrid_auto_unlock: false,
             mcp_enabled: false,
 
@@ -270,6 +279,8 @@ pub fn sanitize(mut settings: EngineSettings) -> EngineSettings {
     settings.proxy_script = settings.proxy_script.trim().to_string();
     clean_dns(&mut settings.dns);
     settings.schedule = settings.schedule.clone().sanitized();
+    settings.retries = settings.retries.clamp(1, 50);
+    settings.open_when_done = settings.open_when_done.trim().to_string();
     settings.torrent_upload_kbps = settings.torrent_upload_kbps.min(MAX_TORRENT_UPLOAD_KBPS);
     // A ratio that is not a number would make the comparison that stops a
     // job false forever, which is the trap a hand-edited file sets: it reads

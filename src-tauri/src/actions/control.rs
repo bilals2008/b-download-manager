@@ -47,7 +47,22 @@ pub(super) fn delete_file_of(state: &AppState, id: u64) -> Result<(), String> {
 }
 
 /// Hold a running download back. The bytes stay where they are.
+///
+/// A row the reader holds by hand also leaves the queue: a queued download
+/// that stayed in the order would start again on its own. Stop Queue holds
+/// its rows with [`hold`], so they wait for the next Start Queue instead.
 pub fn pause(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
+    hold(app, state, id)?;
+    state.queue().dequeue(id);
+    state.save_queue();
+    state.queue().announce(app);
+    // The slot this row freed is a slot the next waiting download can use.
+    crate::queue::Queue::try_start_next(app, state);
+    Ok(())
+}
+
+/// Hold a download without touching the queue's order.
+pub(crate) fn hold(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
     let download = state.get(id).ok_or("unknown download")?;
     // A row that is finished or stopped has no task to hold back; saying so
     // is better than leaving a row that claims to be paused.

@@ -18,6 +18,10 @@ pub fn queue(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
     if let Some(download) = state.get(id) {
         announce(app, &download);
     }
+    // A queue that is already running takes the new row when it has a free
+    // slot, instead of leaving it waiting for a click.
+    crate::queue::Queue::try_start_next(app, state);
+    state.queue().announce(app);
     crate::tray::refresh(app);
     Ok(())
 }
@@ -53,14 +57,20 @@ pub fn dequeue(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String>
     if let Some(download) = state.get(id) {
         announce(app, &download);
     }
+    // The free slot lets the next waiting download start now.
+    crate::queue::Queue::try_start_next(app, state);
+    state.queue().announce(app);
     crate::tray::refresh(app);
     Ok(())
 }
 
 pub(super) fn dequeue_row(state: &AppState, id: u64) -> Result<(), String> {
     let download = state.get(id).ok_or("unknown download")?;
-    if download.status() != Status::Queued {
-        return Err("this download is not in the queue".to_string());
+    // A row the queue held when it was stopped is waiting as paused; it is
+    // just as much in the queue as one that never started.
+    match download.status() {
+        Status::Queued | Status::Paused => {}
+        _ => return Err("this download is not in the queue".to_string()),
     }
     download.set_status(Status::Paused);
     state.save_index();
@@ -73,6 +83,7 @@ pub fn start_queue(app: &AppHandle, state: &AppState) -> Result<(), String> {
     state.queue().start_queue(app, state);
     state.save_queue();
     state.save_index();
+    state.queue().announce(app);
     Ok(())
 }
 
@@ -82,6 +93,7 @@ pub fn stop_queue(app: &AppHandle, state: &AppState) -> Result<(), String> {
     state.queue().stop_queue(app, state);
     state.save_queue();
     state.save_index();
+    state.queue().announce(app);
     Ok(())
 }
 
@@ -92,14 +104,16 @@ pub fn set_queue_position(state: &AppState, id: u64, position: u32) -> Result<()
         .reorder(id, position as usize)
         .map_err(|error| error.to_string())?;
     state.save_queue();
-    state.save_index();
     Ok(())
 }
 
 /// Set the maximum number of simultaneous downloads the queue may start.
+///
+/// The command that calls this starts the next rows when the limit grew; the
+/// scheduler itself is only told the number, so the value can be tested
+/// without a window.
 pub fn set_max_simultaneous(state: &AppState, max: u32) -> u32 {
     state.queue().set_max_simultaneous(max);
     state.save_queue();
-    state.save_index();
     state.queue().max_simultaneous()
 }
