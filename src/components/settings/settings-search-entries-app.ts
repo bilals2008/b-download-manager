@@ -326,6 +326,23 @@ export const PAGE_ENTRIES_APP: readonly SettingsCatalogEntry[] = [
     keywords: ["progress", "window", "popup", "start", "download"],
   },
   {
+    id: "setting-mini-panel",
+    page: "downloads",
+    section: "Floating panel",
+    title: "Show a floating panel for active downloads",
+    description:
+      "A small always-on-top window with progress, speed and pause or resume.",
+    keywords: [
+      "floating",
+      "mini",
+      "panel",
+      "always on top",
+      "compact",
+      "active downloads",
+      "window",
+    ],
+  },
+  {
     id: "setting-video-window",
     page: "downloads",
     section: "While a download runs",

@@ -135,6 +135,11 @@ export function buildMenus(
     rows: [
       { command: "categories", label: "Hide categories" },
       { command: "queue", label: "Download queue", checkbox: true },
+      {
+        command: "mini-panel",
+        label: "Floating downloads panel",
+        checkbox: true,
+      },
       "separator",
       {
         command: "arrange-order",

@@ -34,6 +34,8 @@ export interface Settings {
   showProgressOnStart: boolean;
   /** Whether a video download opens the quality window that follows it. */
   showVideoWindowOnStart: boolean;
+  /** Whether the floating always-on-top downloads panel is open. */
+  miniPanel: boolean;
   /** Whether the hint after the torrent window closes is shown. */
   torrentClosedHint: boolean;
   /** Whether a finished archive is unpacked beside itself. */
@@ -139,6 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   failureSoundVolume: 60,
   showProgressOnStart: false,
   showVideoWindowOnStart: false,
+  miniPanel: false,
   torrentClosedHint: true,
   extractAfterDone: false,
   deleteArchiveAfterExtract: false,
@@ -261,6 +264,7 @@ export function loadSettings(): Settings {
         value.showVideoWindowOnStart,
         DEFAULT_SETTINGS.showVideoWindowOnStart,
       ),
+      miniPanel: boolean(value.miniPanel, DEFAULT_SETTINGS.miniPanel),
       torrentClosedHint: boolean(
         value.torrentClosedHint,
         DEFAULT_SETTINGS.torrentClosedHint,

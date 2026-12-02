@@ -59,6 +59,11 @@ import {
   onBrowserPolicy,
 } from "@/lib/ipc";
 import {
+  hideMiniPanel,
+  onMiniPanelVisibility,
+  showMiniPanel,
+} from "@/lib/ipc-mini";
+import {
   cleanCaptureType,
   cleanSite,
   clearLastFolder,
@@ -146,6 +151,33 @@ export function SettingsDialog({
   // first instead of overwriting it with the render it started from.
   const latest = useRef(settings);
   latest.current = settings;
+
+  // The floating panel can be closed from its own title bar while this window
+  // is open. Its switch follows the backend, and the saved cache follows the
+  // switch, without disturbing any other setting being edited here.
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void onMiniPanelVisibility((open) => {
+      if (!active || latest.current.miniPanel === open) return;
+      const next = { ...latest.current, miniPanel: open };
+      latest.current = next;
+      setSettings(next);
+      saveSettings(next);
+    })
+      .then((stop) => {
+        if (active) {
+          unlisten = stop;
+        } else {
+          stop();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -296,6 +328,11 @@ export function SettingsDialog({
         hover: next.videoButtonHover,
       }).catch((failure: unknown) =>
         setError(describeError(failure)),
+      );
+    }
+    if (key === "miniPanel") {
+      void (next.miniPanel ? showMiniPanel() : hideMiniPanel()).catch(
+        (failure: unknown) => setError(describeError(failure)),
       );
     }
     if (!ENGINE_KEYS.includes(key)) {

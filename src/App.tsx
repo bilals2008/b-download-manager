@@ -45,6 +45,12 @@ import {
   setTrayHidden,
   setUrlProtocols,
 } from "@/lib/ipc";
+import {
+  hideMiniPanel,
+  miniPanelVisible,
+  onMiniPanelVisibility,
+  showMiniPanel,
+} from "@/lib/ipc-mini";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { tellFriend } from "@/lib/invitation";
 import { nextTipIndex, saveTipCursor } from "@/lib/tips";
@@ -109,6 +115,10 @@ export default function App() {
   // The tray choices belong to the backend, which owns the icon and reads them
   // before this window has drawn anything. The menu shows what it saved.
   const [tray, setTray] = useState<TrayPreferences>(DEFAULT_TRAY_PREFERENCES);
+  // The floating panel is a window of its own, so the menu follows the
+  // backend rather than a local switch: closing it from its own title bar has
+  // to uncheck this row too.
+  const [miniPanelOpen, setMiniPanelOpen] = useState(false);
   const [urlListOpen, setUrlListOpen] = useState(false);
 
   // A version's notes are offered once, after the list has loaded and every
@@ -147,8 +157,9 @@ export default function App() {
       "tray-hidden": tray.hidden,
       "tray-dark-mode": tray.darkMode,
       queue: queueVisible,
+      "mini-panel": miniPanelOpen,
     }),
-    [toolbars.size, toolbars.active.id, tray, queueVisible],
+    [toolbars.size, toolbars.active.id, tray, queueVisible, miniPanelOpen],
   );
   // The clipboard listener is subscribed once; the ref carries the current
   // dialog state so a link that arrives mid-edit cannot overwrite the field.
@@ -209,6 +220,41 @@ export default function App() {
         // The defaults are what the icon was built with, so showing them while
         // the backend is not answering is not a lie.
       });
+  }, []);
+
+  // The panel can be opened from the menu, from Settings, or by the backend
+  // restoring it at startup. The backend's event is the one account of what is
+  // actually open; the saved setting and the menu both follow it.
+  useEffect(() => {
+    if (!isDesktop()) {
+      return;
+    }
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void miniPanelVisible()
+      .then((open) => {
+        if (active) setMiniPanelOpen(open);
+      })
+      .catch(() => {});
+    void onMiniPanelVisibility((open) => {
+      setMiniPanelOpen(open);
+      const current = loadSettings();
+      if (current.miniPanel !== open) {
+        saveSettings({ ...current, miniPanel: open });
+      }
+    })
+      .then((stop) => {
+        if (active) {
+          unlisten = stop;
+        } else {
+          stop();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      unlisten?.();
+    };
   }, []);
 
   // The one question the reader agreed to on the About page. It runs once the
@@ -470,6 +516,11 @@ export default function App() {
         break;
       case "queue":
         setQueueVisible((visible) => !visible);
+        break;
+      case "mini-panel":
+        void (miniPanelOpen ? hideMiniPanel() : showMiniPanel()).catch(
+          (failure: unknown) => downloads.reportError(describeError(failure)),
+        );
         break;
       case "add-download":
         setAddDownloadOpen(true);

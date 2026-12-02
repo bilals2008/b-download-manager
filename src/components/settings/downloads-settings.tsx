@@ -91,6 +91,24 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
         </SettingRow>
       </Section>
 
+      <Section title="Floating panel">
+        <SettingRow
+          settingId="setting-mini-panel"
+          label="Show a floating panel for active downloads"
+        >
+          <Switch
+            label="Show a floating panel for active downloads"
+            checked={settings.miniPanel}
+            onChange={(checked) => onChange("miniPanel", checked)}
+          />
+        </SettingRow>
+        <p className="pb-2 text-xs leading-relaxed text-chrome-muted">
+          A compact window that stays on top, with progress, speed and pause or
+          resume. Drag it anywhere and resize it from its edges; it opens where
+          you left it.
+        </p>
+      </Section>
+
       <Section title="Several files at once">
         <SettingRow
           settingId="setting-multi-item-folder"

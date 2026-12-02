@@ -29,6 +29,7 @@ export type ShellCommand =
   | "find"
   | "find-next"
   | "queue"
+  | "mini-panel"
   | "scheduler"
   | "start-queue"
   | "stop-queue"
