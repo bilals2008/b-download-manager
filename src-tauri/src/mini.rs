@@ -14,7 +14,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    Window,
+};
 
 use crate::prefs::DesktopPreferences;
 use crate::state::AppState;
@@ -27,7 +30,10 @@ pub const VISIBILITY_EVENT: &str = "mini://visibility";
 const DEFAULT_WIDTH: f64 = 360.0;
 const DEFAULT_HEIGHT: f64 = 320.0;
 const MIN_WIDTH: f64 = 300.0;
-const MIN_HEIGHT: f64 = 200.0;
+/// One row under the title: the page can ask for no less than this.
+const MIN_HEIGHT: f64 = 96.0;
+/// Three tall rows and the title bar; past this the list scrolls instead.
+const MAX_HEIGHT: f64 = 560.0;
 /// The gap the first position leaves from the screen's corner, which puts the
 /// panel above the taskbar rather than under it.
 const EDGE_GAP: f64 = 24.0;
@@ -63,7 +69,7 @@ fn open(app: &AppHandle, quiet: bool) -> Result<(), String> {
     let height = prefs
         .mini_panel_height
         .unwrap_or(DEFAULT_HEIGHT)
-        .clamp(MIN_HEIGHT, 1400.0);
+        .clamp(MIN_HEIGHT, MAX_HEIGHT);
 
     let script = if quiet {
         "window.__BDM_MINI__ = true; window.__BDM_MINI_QUIET__ = true;"
@@ -101,6 +107,31 @@ fn close(app: &AppHandle) -> Result<(), String> {
         window.close().map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Take the height the page measured, keeping the width the reader chose.
+///
+/// The page is the only place that knows how many rows there are, and the
+/// window is the only place that can change size, so the height comes from the
+/// page and is kept within what the panel is allowed to be here as well. A
+/// height it already has is left alone, so a drag that lands close enough does
+/// not cause another resize.
+fn fit_height(window: &WebviewWindow, height: f64) -> Result<(), String> {
+    if !height.is_finite() {
+        return Ok(());
+    }
+    let scale = window.scale_factor().map_err(|error| error.to_string())?;
+    let size = window
+        .inner_size()
+        .map_err(|error| error.to_string())?
+        .to_logical::<f64>(scale);
+    let height = height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+    if (size.height - height).abs() < 1.0 {
+        return Ok(());
+    }
+    window
+        .set_size(LogicalSize::new(size.width, height))
+        .map_err(|error| error.to_string())
 }
 
 /// Where the saved position is, or a sensible corner close to the tray area.
@@ -251,14 +282,32 @@ pub(crate) fn mini_panel_visible(app: AppHandle) -> bool {
 }
 
 /// The panel's page has painted: show it and take the keyboard.
+///
+/// The height comes with it, so the first thing the reader sees is already the
+/// size of what it holds, not the size it was saved at.
 #[tauri::command]
-pub(crate) fn mini_panel_ready(window: WebviewWindow) -> Result<(), String> {
+pub(crate) fn mini_panel_ready(window: WebviewWindow, height: Option<f64>) -> Result<(), String> {
+    if let Some(height) = height {
+        fit_height(&window, height)?;
+    }
     window.show().map_err(|error| error.to_string())?;
     window.set_focus().map_err(|error| error.to_string())
 }
 
 /// The page restored the panel at startup: show it without stealing focus.
 #[tauri::command]
-pub(crate) fn mini_panel_ready_quiet(window: WebviewWindow) -> Result<(), String> {
+pub(crate) fn mini_panel_ready_quiet(
+    window: WebviewWindow,
+    height: Option<f64>,
+) -> Result<(), String> {
+    if let Some(height) = height {
+        fit_height(&window, height)?;
+    }
     window.show().map_err(|error| error.to_string())
+}
+
+/// The list changed: take the height the page measured for it.
+#[tauri::command]
+pub(crate) fn fit_mini_panel(window: WebviewWindow, height: f64) -> Result<(), String> {
+    fit_height(&window, height)
 }

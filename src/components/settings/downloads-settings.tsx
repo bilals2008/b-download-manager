@@ -103,9 +103,7 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
           />
         </SettingRow>
         <p className="pb-2 text-xs leading-relaxed text-chrome-muted">
-          A compact window that stays on top, with progress, speed and pause or
-          resume. Drag it anywhere and resize it from its edges; it opens where
-          you left it.
+          An always-on-top panel with progress, speed and pause/resume.
         </p>
       </Section>
 

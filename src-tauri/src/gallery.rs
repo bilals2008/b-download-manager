@@ -108,12 +108,11 @@ pub async fn gallery_download(
     // a filter over this fetch, never a list of addresses of its own.
     let chosen: Vec<&gallery::GalleryImage> = match selected.as_deref() {
         None => found.images.iter().collect(),
-        Some(urls) if urls.is_empty() => {
+        Some([]) => {
             return Err("no image was chosen".to_string());
         }
         Some(urls) => {
-            let wanted: std::collections::HashSet<&str> =
-                urls.iter().map(String::as_str).collect();
+            let wanted: std::collections::HashSet<&str> = urls.iter().map(String::as_str).collect();
             found
                 .images
                 .iter()

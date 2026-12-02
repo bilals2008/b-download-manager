@@ -304,6 +304,7 @@ pub fn run() {
             mini::mini_panel_visible,
             mini::mini_panel_ready,
             mini::mini_panel_ready_quiet,
+            mini::fit_mini_panel,
             set_site_connections,
             reset_learned_host,
             site_connections,

@@ -72,7 +72,9 @@ pub struct DesktopPreferences {
     pub mini_panel_x: Option<f64>,
     #[serde(default)]
     pub mini_panel_y: Option<f64>,
-    /// The panel's last inner size, in logical pixels.
+    /// The panel's last inner size, in logical pixels. The width is the
+    /// reader's; the height is only the size the last list asked for, so the
+    /// panel opens at the right place even before the page has measured it.
     #[serde(default)]
     pub mini_panel_width: Option<f64>,
     #[serde(default)]

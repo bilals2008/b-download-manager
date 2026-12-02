@@ -53,11 +53,7 @@ pub(crate) fn set_queue_position(
 /// A higher limit is a free slot, so the next waiting downloads start now
 /// rather than at the next download that happens to finish.
 #[tauri::command]
-pub(crate) fn set_max_simultaneous(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    max: u32,
-) -> u32 {
+pub(crate) fn set_max_simultaneous(app: AppHandle, state: State<'_, AppState>, max: u32) -> u32 {
     let limit = actions::set_max_simultaneous(&state, max);
     crate::queue::Queue::try_start_next(&app, &state);
     state.queue().announce(&app);

@@ -199,11 +199,7 @@ impl Queue {
     /// file: the order decides, the running set takes the slots, and a row in
     /// a terminal state is skipped. `Cancelled` and `Failed` are started
     /// again on purpose, because Start Queue is the reader's second chance.
-    pub(crate) fn next_to_start(
-        &self,
-        statuses: &[(u64, Status)],
-        max: u32,
-    ) -> Vec<u64> {
+    pub(crate) fn next_to_start(&self, statuses: &[(u64, Status)], max: u32) -> Vec<u64> {
         let order = self
             .order
             .lock()
@@ -260,10 +256,7 @@ impl Queue {
             // Claim the slot before spawning, so a concurrent stop cannot
             // start two downloads for one slot or go past the limit.
             {
-                let mut running = queue
-                    .running
-                    .lock()
-                    .expect("queue running lock poisoned");
+                let mut running = queue.running.lock().expect("queue running lock poisoned");
                 if running.len() as u32 >= queue.max_simultaneous() || !running.insert(id) {
                     continue;
                 }
@@ -383,7 +376,11 @@ mod tests {
         q.enqueue(1);
         q.enqueue(2);
         q.enqueue(3);
-        let statuses = [(1, Status::Queued), (2, Status::Queued), (3, Status::Queued)];
+        let statuses = [
+            (1, Status::Queued),
+            (2, Status::Queued),
+            (3, Status::Queued),
+        ];
         assert_eq!(q.next_to_start(&statuses, 3), vec![1, 2, 3]);
         assert_eq!(q.next_to_start(&statuses, 2), vec![1, 2]);
     }

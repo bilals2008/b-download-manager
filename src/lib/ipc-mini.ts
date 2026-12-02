@@ -40,9 +40,11 @@ export function onMiniPanelVisibility(
 /**
  * Show this panel once it has painted, so it never opens on an empty frame.
  * The quiet path is the one a restart takes: the panel returns where it was
- * without taking the keyboard from whatever the reader opened first.
+ * without taking the keyboard from whatever the reader opened first. The
+ * height is measured from the list, so the window takes its real size before
+ * it is ever visible.
  */
-export function showMiniPanelWhenPainted(quiet: boolean): void {
+export function showMiniPanelWhenPainted(quiet: boolean, height?: number): void {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
     return;
   }
@@ -50,10 +52,16 @@ export function showMiniPanelWhenPainted(quiet: boolean): void {
     requestAnimationFrame(() => {
       void invoke<void>(
         quiet ? "mini_panel_ready_quiet" : "mini_panel_ready",
+        { height },
       ).catch(() => {
         // The window stays hidden until the backend can show it, rather than
         // flashing an unpainted surface.
       });
     });
   });
+}
+
+/** The list changed: give the panel the height its content needs. */
+export function fitMiniPanel(height: number): Promise<void> {
+  return invoke<void>("fit_mini_panel", { height });
 }

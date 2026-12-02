@@ -246,13 +246,11 @@ impl Schedule {
             };
             if self.spans_midnight() {
                 let opened_today = today == date && now.minute >= self.start_minute;
-                let opened_yesterday = today.pred_opt() == Some(date)
-                    && now.minute < self.stop_minute;
+                let opened_yesterday =
+                    today.pred_opt() == Some(date) && now.minute < self.stop_minute;
                 opened_today || opened_yesterday
             } else {
-                today == date
-                    && now.minute >= self.start_minute
-                    && now.minute < self.stop_minute
+                today == date && now.minute >= self.start_minute && now.minute < self.stop_minute
             }
         } else if self.spans_midnight() {
             let opened_today = self.days.contains(&now.weekday) && now.minute >= self.start_minute;
@@ -574,7 +572,10 @@ mod tests {
     fn a_date_that_cannot_be_read_is_dropped() {
         let schedule = once_on("2026-02-30").sanitized();
         assert!(schedule.once_date.is_none());
-        assert!(!schedule.enabled, "no days and no date is a schedule that is off");
+        assert!(
+            !schedule.enabled,
+            "no days and no date is a schedule that is off"
+        );
     }
 
     #[test]

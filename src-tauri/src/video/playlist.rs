@@ -7,7 +7,7 @@
 //! ordinary single-video path uses.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -111,8 +111,9 @@ pub async fn playlist_list(app: AppHandle, url: String) -> Result<PlaylistList, 
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("the address must start with http:// or https://".to_string());
     }
-    let helper = super::tools::ytdlp(&app)
-        .ok_or_else(|| "the video helper is not installed, so the list cannot be read".to_string())?;
+    let helper = super::tools::ytdlp(&app).ok_or_else(|| {
+        "the video helper is not installed, so the list cannot be read".to_string()
+    })?;
     let mut command = tokio::process::Command::new(helper);
     command
         .arg("--flat-playlist")
@@ -250,14 +251,9 @@ pub fn playlist_queue(
         // whole list appear together; the wait below is deliberately later.
         let mut ids = Vec::with_capacity(urls.len());
         for url in urls {
-            if let Ok(id) = super::capture::page::page_media_open(
-                app.clone(),
-                url,
-                None,
-                None,
-                Some(true),
-            )
-            .await
+            if let Ok(id) =
+                super::capture::page::page_media_open(app.clone(), url, None, None, Some(true))
+                    .await
             {
                 ids.push(id);
             }
@@ -295,28 +291,36 @@ async fn start_one(
     app: &AppHandle,
     state: &AppState,
     id: u64,
-    folder: &PathBuf,
+    folder: &Path,
     max_height: Option<u32>,
 ) -> Result<(), String> {
     let deadline = tokio::time::Instant::now() + TIMEOUT;
     loop {
-        let job = state.media_job(id).ok_or_else(|| "the video job is gone".to_string())?;
+        let job = state
+            .media_job(id)
+            .ok_or_else(|| "the video job is gone".to_string())?;
         if job.state == MediaState::Ready {
             break;
         }
         if job.state == MediaState::Failed {
-            return Err(job.error.clone().unwrap_or_else(|| "the video could not be read".to_string()));
+            return Err(job
+                .error
+                .clone()
+                .unwrap_or_else(|| "the video could not be read".to_string()));
         }
         if tokio::time::Instant::now() >= deadline {
             return Err("the video took too long to read".to_string());
         }
         tokio::time::sleep(Duration::from_millis(350)).await;
     }
-    let job = state.media_job(id).ok_or_else(|| "the video job is gone".to_string())?;
+    let job = state
+        .media_job(id)
+        .ok_or_else(|| "the video job is gone".to_string())?;
     let view = job.view();
     let (video, audio) = pick(&view, max_height)
         .ok_or_else(|| "this video offers no downloadable quality".to_string())?;
-    let name = dest::sanitize(&view.title).filter(|name| !name.is_empty())
+    let name = dest::sanitize(&view.title)
+        .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "video".to_string());
     super::download::start(
         app,
@@ -330,7 +334,7 @@ async fn start_one(
             subtitle_file: None,
             audio_format: None,
         },
-        Some(folder.clone()),
+        Some(folder.to_path_buf()),
         name,
         false,
     )?;

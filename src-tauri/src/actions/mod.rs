@@ -13,8 +13,8 @@ mod control;
 mod destination;
 mod queue;
 
-pub use control::{cancel, delete_file, pause, resume};
 pub(crate) use control::hold;
+pub use control::{cancel, delete_file, pause, resume};
 pub use destination::{relocate, set_destination};
 pub use queue::{
     dequeue, queue, set_max_simultaneous, set_queue_position, start_queue, stop_queue,
