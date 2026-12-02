@@ -751,3 +751,17 @@ export function setQueuePosition(id: number, position: number): Promise<void> {
 export function setMaxSimultaneous(max: number): Promise<number> {
   return invoke<number>("set_max_simultaneous", { max });
 }
+
+/**
+ * The queue's state, every time the scheduler changes it.
+ *
+ * The panel also reads the queue when it opens and when a row changes state,
+ * so a missed event leaves it late by one refresh, never wrong.
+ */
+export function onQueueUpdate(
+  handler: (state: QueueState) => void,
+): Promise<UnlistenFn> {
+  return listen<QueueState>("queue://update", (event) =>
+    handler(event.payload),
+  );
+}

@@ -393,6 +393,24 @@ fn a_queue_position_for_unknown_download_is_refused() {
 }
 
 #[test]
+fn a_paused_row_the_queue_held_can_be_removed_from_it() {
+    let dir = temp_dir("queue-paused");
+    let state = AppState::default();
+    let download = row(1, &dir.join("film.mp4"));
+    // What Stop Queue leaves behind: waiting, but paused.
+    download.set_status(Status::Paused);
+    state.insert(download);
+    state.queue().enqueue(1);
+
+    dequeue_row(&state, 1).expect("a held row is still in the queue");
+    assert_eq!(state.get(1).expect("the row").status(), Status::Paused);
+    state.queue().dequeue(1);
+    assert!(state.queue().snapshot().order.is_empty());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_max_simultaneous_can_be_changed() {
     let state = AppState::default();
     assert_eq!(state.queue().max_simultaneous(), 3);

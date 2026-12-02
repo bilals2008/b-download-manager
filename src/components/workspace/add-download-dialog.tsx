@@ -16,9 +16,12 @@ import { DialogAction } from "@/components/ui/dialog-action";
 import { Switch } from "@/components/ui/switch";
 import { FIELD } from "@/components/ui/field";
 import { FormatCheckList, FormatList } from "@/components/ui/quality-list";
+import { SelectBar } from "@/components/ui/select-bar";
+import { PlaylistPicker } from "@/components/workspace/playlist-picker";
 import { Tooltip } from "@/components/ui/tooltip";
 import { driveExports } from "@/lib/drive";
 import { formatDuration, type QualityRow } from "@/lib/media";
+import type { DialogSize } from "@/lib/settings";
 import { useAddDownloadForm } from "@/components/workspace/use-add-download-form";
 
 interface AddDownloadDialogProps {
@@ -41,6 +44,14 @@ const MEDIA_KIND: Record<string, string> = {
 
 const FOLDER_ROW =
   "group flex h-9 w-full min-w-0 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line";
+
+/** The dialog's four widths, from the setting on the appearance page. */
+const DIALOG_WIDTH: Record<DialogSize, string> = {
+  sm: "w-[min(30rem,calc(100vw-2rem))]",
+  medium: "w-[min(38rem,calc(100vw-2rem))]",
+  lg: "w-[min(48rem,calc(100vw-2rem))]",
+  xlg: "w-[min(60rem,calc(100vw-2rem))]",
+};
 
 /**
  * "Add URL" - the compact way to take a link without a browser.
@@ -72,6 +83,8 @@ export function AddDownloadDialog({
   const {
     url,
     setUrl,
+    downloadLater,
+    setDownloadLater,
     folder,
     setCategoryOverride,
     categoryAt,
@@ -105,6 +118,12 @@ export function AddDownloadDialog({
     pickFolder,
     submit,
     downloadGallery,
+    galleryChoice,
+    toggleGalleryImage,
+    selectAllGallery,
+    selectNoneGallery,
+    playlistUrl,
+    playlist,
     media,
     mediaChoice,
     toggleMedia,
@@ -115,6 +134,7 @@ export function AddDownloadDialog({
     chooseQuality,
     qualityError,
     downloadMediaFiles,
+    dialogSize,
     toggleCategoryMenu,
     categoryRows,
     showProblem,
@@ -132,6 +152,31 @@ export function AddDownloadDialog({
     height: null,
     bandwidth: null,
   }));
+
+  // The page's pictures, in the same list: the thumbnail is the preview.
+  const galleryRows: QualityRow[] = (gallery?.images ?? []).map((image) => ({
+    id: image.url,
+    label: image.name,
+    note: null,
+    size: null,
+    audio: null,
+    kind: "image",
+    height: null,
+    bandwidth: null,
+    preview: image.url,
+  }));
+
+  // A page that offers a list is a window of its own: the dialog keeps its
+  // height, and only the rows inside the list scroll. Short forms keep their
+  // natural height and scroll as one document when they grow tall.
+  const listMode = Boolean(
+    playlistUrl ||
+      (valid &&
+        !playlistUrl &&
+        (gallery?.isGallery ||
+          (!gallery?.isGallery && media && fileRows.length > 0 &&
+            (!videoPage || qualityError)))),
+  );
 
   // The page is being read until its job answers: no list yet and no reason
   // it failed. The row below says so with a wheel instead of a still line.
@@ -161,13 +206,20 @@ export function AddDownloadDialog({
       title="Add URL"
       onClose={close}
       dismissible={!busy}
-      className="w-[min(30rem,calc(100vw-2rem))]"
+      className={`${DIALOG_WIDTH[dialogSize]} ${
+        listMode
+          ? "h-[min(44rem,calc(100vh-1.5rem))]"
+          : "max-h-[calc(100vh-1.5rem)]"
+      }`}
+      bodyClassName={
+        listMode ? "overflow-hidden" : "overflow-y-auto overflow-x-hidden"
+      }
       footer={
         <>
           <DialogAction onClick={close} disabled={busy}>
             Cancel
           </DialogAction>
-          {torrent ? (
+          {playlistUrl ? null : torrent ? (
             <DialogAction
               tone="primary"
               disabled={busy}
@@ -189,7 +241,11 @@ export function AddDownloadDialog({
                 )
               }
             >
-              {busy ? "Starting…" : "Download"}
+              {busy
+                ? "Starting…"
+                : downloadLater
+                  ? "Add to queue"
+                  : "Download"}
             </DialogAction>
           )}
         </>
@@ -208,7 +264,9 @@ export function AddDownloadDialog({
           void submit();
         }}
         aria-busy={busy}
-        className="flex flex-col gap-3.5"
+        className={`flex min-w-0 flex-col gap-3.5 ${
+          listMode ? "h-full min-h-0 overflow-hidden" : ""
+        }`}
         noValidate
       >
         {/* The one first-run sentence: where the files land while no save
@@ -297,7 +355,7 @@ export function AddDownloadDialog({
           </div>
         ) : null}
 
-        {valid && probe.kind === "failed" && !videoPage ? (
+        {valid && !playlistUrl && probe.kind === "failed" && !videoPage ? (
           <p
             role="status"
             className="flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text"
@@ -307,20 +365,56 @@ export function AddDownloadDialog({
           </p>
         ) : null}
 
-        {valid && gallery?.isGallery ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-chrome bg-chrome-canvas px-3 py-2.5">
-            <p className="min-w-0 text-chrome-micro text-chrome-menu-text">
-              This page looks like a gallery of{" "}
-              <span className="tabular-nums">{gallery.count}</span> images.
-              {gallery.truncated ? " Only the first images are offered." : null}
+        {playlistUrl ? (
+          <PlaylistPicker
+            title={playlist.list?.title || name}
+            entries={playlist.entries}
+            chosen={playlist.chosen}
+            working={playlist.working}
+            failure={playlist.failure}
+            truncated={playlist.list?.truncated ?? false}
+            busy={busy}
+            onToggle={playlist.toggle}
+            onAll={playlist.selectAll}
+            onNone={playlist.selectNone}
+            onDownload={(height) => void playlist.download(folder, height)}
+          />
+        ) : null}
+
+        {valid && !playlistUrl && gallery?.isGallery ? (
+          <div className="flex min-h-0 flex-1 flex-col rounded-chrome bg-chrome-canvas px-3 py-2.5">
+            <p className="text-chrome-micro text-chrome-menu-text">
+              {gallery.count === 1
+                ? "This page offers one image."
+                : `This page offers ${gallery.count} images.`}
+              {gallery.truncated ? " Only the first images are shown." : null}
             </p>
-            <DialogAction
-              tone="quiet"
-              disabled={busy}
-              onClick={() => void downloadGallery()}
-            >
-              Download gallery
-            </DialogAction>
+            <div className="mt-1.5 flex min-h-0 flex-1 flex-col">
+              <FormatCheckList
+                label="Images"
+                rows={galleryRows}
+                values={galleryChoice}
+                onToggle={toggleGalleryImage}
+                disabled={busy}
+              />
+            </div>
+            <div className="mt-2 flex shrink-0 items-center gap-2">
+              <SelectBar
+                chosen={galleryChoice.length}
+                total={galleryRows.length}
+                onAll={selectAllGallery}
+                onNone={selectNoneGallery}
+                disabled={busy}
+              />
+              <DialogAction
+                tone="secondary"
+                className="ml-auto shrink-0"
+                disabled={busy || galleryChoice.length === 0}
+                onClick={() => void downloadGallery()}
+              >
+                Download selected
+              </DialogAction>
+            </div>
           </div>
         ) : null}
 
@@ -371,15 +465,15 @@ export function AddDownloadDialog({
           </div>
         ) : null}
 
-        {valid && media && fileRows.length > 0 && (!videoPage || qualityError) ? (
-          <div className="rounded-chrome bg-chrome-canvas px-3 py-2.5">
+        {valid && !playlistUrl && !gallery?.isGallery && media && fileRows.length > 0 && (!videoPage || qualityError) ? (
+          <div className="flex min-h-0 flex-1 flex-col rounded-chrome bg-chrome-canvas px-3 py-2.5">
             <p className="text-chrome-micro text-chrome-menu-text">
               {fileRows.length === 1
                 ? "This page offers one media file."
                 : `This page offers ${fileRows.length} media files.`}
               {media.truncated ? " Only the first ones are shown." : null}
             </p>
-            <div className="mt-1.5 flex max-h-56 flex-col">
+            <div className="mt-1.5 flex min-h-0 flex-1 flex-col">
               <FormatCheckList
                 label="Media files"
                 rows={fileRows}
@@ -388,7 +482,7 @@ export function AddDownloadDialog({
                 disabled={busy}
               />
             </div>
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2 flex shrink-0 justify-end">
               <DialogAction
                 tone="quiet"
                 disabled={busy || mediaChoice.length === 0}
@@ -544,6 +638,24 @@ export function AddDownloadDialog({
             </p>
           ) : null}
         </div>
+
+        {valid && !playlistUrl && !torrent ? (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-chrome-micro text-chrome-menu-text">
+                Download later
+              </p>
+              <p className="text-chrome-micro text-chrome-muted">
+                Add it to the queue instead of starting it now.
+              </p>
+            </div>
+            <Switch
+              label="Download later"
+              checked={downloadLater}
+              onChange={setDownloadLater}
+            />
+          </div>
+        ) : null}
 
         {error ? (
           <p

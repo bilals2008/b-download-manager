@@ -13,6 +13,7 @@ mod control;
 mod destination;
 mod queue;
 
+pub(crate) use control::hold;
 pub use control::{cancel, delete_file, pause, resume};
 pub use destination::{relocate, set_destination};
 pub use queue::{
@@ -321,9 +322,15 @@ pub fn start(
 
     // A download that was added to the queue waits for Start Queue. The row
     // is there at once, in the state the queue expects, and no task is
-    // spawned: the queue starts it the same way a paused one is started.
+    // spawned: the queue starts it the same way a paused one is started. The
+    // row joins the waiting order here, because Start Queue only knows the
+    // downloads the order names.
     if options.queue {
+        state.queue().enqueue(id);
+        state.save_queue();
         announce(app, &download);
+        state.queue().announce(app);
+        crate::queue::Queue::try_start_next(app, state);
         crate::tray::refresh(app);
         return Ok(Started {
             id: Some(id),

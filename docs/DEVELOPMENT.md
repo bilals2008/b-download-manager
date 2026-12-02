@@ -89,8 +89,8 @@ src-tauri/src/
     window.rs      the quality panel window (`video`)
   grabber/       the Site Grabber
     mod.rs         the one run, its commands, and the hand-over to the engine
-    crawl.rs       the walk: scope, limits, robots, redirects, cancellation
-    policy.rs      addresses, private ranges, exclusions, file types, names
+    crawl/         the walk: scope, limits, robots, redirects, cancellation
+    policy/        addresses, private ranges, exclusions, file types, names
     robots.rs      robots.txt groups, rules and crawl delay
     extract.rs     the tolerant link scanner
     window.rs      the grabber window
@@ -214,32 +214,37 @@ Windows 10, where the API is a no-op, all four corners are square together.
 
 Single source of truth: `src/index.css` for the base tokens, the `@theme inline`
 mapping and the fonts, plus one file per appearance under `src/styles/themes/`,
-read by `scripts/check-palette.mjs`. Nine appearances: the deep green-black Dark
-base, the neutral Light, the warm Bloom, and six fixed looks - Cyberpunk
-(near-black with a cyan accent), Volt (ink-black with a teal cast and lime
-accent), Soft Black (one warm neutral black, off-white text and a monochrome
-action), Ayu Dark (blue-black with Ayu's warm gold accent), Graphite
-(monochrome chalk on slate, squared corners, no elevation) and Hive (honey on
-charcoal with soft corners). Green only for finished work and red only for
-destruction in every appearance, except that Graphite and Hive use their own
-ink for finished work. Changing a colour means changing it in its theme file
-and re-running `pnpm check:palette`, which merges the base block with each
-`:root[data-theme="…"]` block and checks the WCAG pairs in all nine.
+read by `scripts/check-palette.mjs`. Eighteen appearances: the deep green-black
+Dark base in `src/index.css`, the neutral Light, Arke Orange and Arke Orange
+Dark (Arke's gray-and-orange palettes), the warm Bloom, Bloom Dark,
+Cyberpunk (near-black with a cyan accent), Volt (ink-black with a teal cast and
+lime accent), Soft Black (one warm neutral black, off-white text and a
+monochrome action), Ayu Dark (blue-black with Ayu's warm gold accent), Graphite
+(monochrome chalk on slate, squared corners, no elevation), Hive (honey on
+charcoal with soft corners), Porcelain Ember, Arctic Breeze, Sage & Linen,
+Obsidian Ember, Midnight Pine and Midnight Harbor. Green only for finished work
+and red only for destruction in every appearance, except that Graphite and Hive
+use their own ink for finished work. Changing a colour means changing it in its
+theme file and re-running `pnpm check:palette`, which merges the base block with
+each `:root[data-theme="…"]` block and checks the WCAG pairs in all eighteen.
 
-Adding an appearance takes five places, or it will silently fall back to the
+Adding an appearance takes six places, or it will silently fall back to the
 system light/dark look:
 
 - `src/styles/themes/`: a new file with a `:root[data-theme="…"]` block holding
   the full token set, imported from `src/styles/themes.css`.
 - `src/lib/settings.ts`: the `ThemePreference` union and the `THEME_PREFERENCES`
   list the loader validates against.
+- `src/components/settings/theme-picker.tsx`: the `LIGHT_THEMES` or
+  `DARK_THEMES` card list, with a swatch colour taken from the theme's tokens.
 - `src/lib/theme.ts`: `isLightTheme` when the new canvas is pale, so the tray
   icon picks the right inks.
 - `index.html`: the pre-paint `fixed` list, which mirrors the saved ids.
 - `scripts/check-palette.mjs`: the `APPEARANCES` list, so the gate fails when a
   block or one of its pairs is missing.
 
-The Appearance page lists the appearances in `appearance-settings.tsx`.
+The Appearance page renders that picker from `appearance-settings.tsx`; keep the
+card list there in step with the CSS block.
 
 Surfaces are borderless: panes, bars and rows separate by surface colour and
 spacing, not by divider lines. Radii are `rounded-lg` (12px) for panes and
@@ -319,6 +324,45 @@ the app.
   destroyed. The application's own tray icon in `lib.rs` stays a separate
   thing; do not rebuild it for progress windows.
 
+## Download queue
+
+The queue is the engine's, not the window's. Keep these invariants when
+changing it:
+
+- `src-tauri/src/queue.rs` owns the waiting order, the running set, the
+  simultaneous limit and the active flag. `src-tauri/src/schedule.rs` is the
+  clock that starts and stops it; `idm_core::schedule` is the rule itself.
+- A queued download is a row with status `Queued` **and** an id in the order.
+  A start with `queue: true` must call `queue().enqueue` and `save_queue`;
+  `actions::queue` does the same for a row already in the list. Without the
+  order entry Start Queue can never find it.
+- `queue://update` announces every change to the order, the running set or the
+  limit. `src/components/queue/use-queue.ts` reads the snapshot and sends the
+  commands; the panel keeps no order of its own, so it cannot disagree with
+  what will start.
+- A queue-managed run that ends while the queue is active leaves the order —
+  finished, failed or stopped. That is what keeps a failure a row with a
+  message instead of a retry loop. `Stop Queue` holds its rows with
+  `actions::hold` and keeps them in the order; a pause by hand uses
+  `actions::pause`, which removes them.
+- The order and the limit are `desktop.json`'s `queue_order` and
+  `queue_max_simultaneous`. `set_preferences_path` must stay **before**
+  `restore_queue` in `lib.rs`, or the restore reads the defaults.
+- `useScheduleStatus` (`src/components/workspace/use-schedule.ts`) is the one
+  read of the schedule for the window; the status bar and the queue panel must
+  both use it rather than reading `queue_schedule` on their own.
+- Downloads > Scheduler... opens `ScheduleDialog`
+  (`src/components/queue/schedule-dialog.tsx`), a window of its own, the way a
+  download manager's scheduler is: the Main download queue and Download limits
+  tabs along the top, the Schedule and Files in the queue tabs under them, and
+  Start now / Stop along the bottom. It and Settings > Downloads
+  draw the same `ScheduleFields`
+  (`src/components/settings/schedule-settings.tsx`), which is the only reader
+  and writer of `queue_schedule`; a change is sent as it is made, so there is
+  no Apply to press. Do not add a second copy of the fields, and keep the
+  literal `settingId="setting-queue-*"` anchors inside a `*-settings.tsx` file:
+  `settings-search-data.test.ts` only looks for them there.
+
 ## Tray icon
 
 The application's own icon, its menu and the choices that go with them. Keep
@@ -344,7 +388,13 @@ these invariants when changing it:
   (from `src/lib/appearance.ts`, so every window keeps the icon in step). The
   backend ignores the report unless `trayDarkMode` is on; the default drawing is
   the dark one, which is what the icon has always used.
-- The clipboard watch matches a copied address against `urlProtocols`. The
+- The clipboard watch matches a copied address against `urlProtocols`, and
+  reports one with `clipboard://url`; the window draws it as the corner notice
+  (`src/components/workspace/clipboard-notice.tsx`), never as a window of its
+  own. A link the list already holds is dropped in `App.tsx` by
+  `alreadyInList`, so the same file is not offered twice, and the notice's
+  "Stop watching the clipboard" writes the same `set_clipboard_capture` the
+  General page does. The
   cleaning rules are written twice on purpose — `clean_url_protocols` in
   `prefs.rs` and `normalizeUrlProtocols` in `src/lib/tray.ts` — and
   `scripts/check-tray.mjs` (`pnpm run check:tray`) fails when the two drift
@@ -358,7 +408,7 @@ handed. Keep these invariants when changing it:
 
 - Every page and every redirect goes through `policy::check_public`, which
   checks the spelling **and** resolves the host. Do not add a path that
-  requests a URL without it. The loopback allowance in `crawl.rs` is
+  requests a URL without it. The loopback allowance in `crawl/` is
   `#[cfg(test)]` only and covers loopback exclusively.
 - The crawl only offers candidates. It never fetches a file; the hand-over in
   `grabber/mod.rs` calls `actions::start` with `Choice::Rename`, so a grabber
@@ -366,7 +416,7 @@ handed. Keep these invariants when changing it:
 - Scope is the start host plus its `www.` twin. Subdomains and other hosts are
   not crawled. `robots.txt` is fetched per origin, obeyed, and a failure to
   read it blocks the origin rather than allowing it.
-- The limits are constants in `policy.rs` (depth, pages, page size, file count,
+- The limits are constants in `policy/` (depth, pages, page size, file count,
   interval, redirects, robots size). Do not let the window raise them past
   those.
 - No cookies, credentials, sign-in, paywall or DRM logic belongs here. A page
@@ -374,7 +424,7 @@ handed. Keep these invariants when changing it:
 - The window must not tick files by default. Reading a site and downloading a
   site are separate actions on purpose.
 - The client is built with `redirect(Policy::none())`; redirects are followed
-  by `crawl.rs` so each hop can be checked. Turning on automatic redirects
+  by `crawl/` so each hop can be checked. Turning on automatic redirects
   would skip the SSRF checks.
 
 `docs/SITE-GRABBER.md` is the user-facing contract; update it with any rule or
@@ -555,6 +605,5 @@ live swarm; it does not prove anything about CI, and it is deliberately not
 part of `pnpm verify`. Read the output honestly: exit 0 with zero bytes means
 the swarm was empty or unreachable from this network (a valid result, not a
 pass), and exit 1 means the code or the job itself failed. The probe builds
-only the `magnet_probe` example (never shipped in the app), runs it with
-`CARGO_INCREMENTAL=0`, and removes the job and its temp folder on every exit
-path.
+only the `magnet_probe` example (never shipped in the app) and removes the job
+and its temp folder on every exit path.

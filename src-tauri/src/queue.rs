@@ -15,12 +15,16 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 use idm_core::downloader::Status;
 
 use crate::actions;
 use crate::state::AppState;
+
+/// The event the queue sends when its order, its running set or its limit
+/// changes, so a queue panel follows the scheduler without polling.
+pub const UPDATE_EVENT: &str = "queue://update";
 
 /// A snapshot of the queue for the UI.
 #[derive(Clone, serde::Serialize)]
@@ -97,7 +101,9 @@ impl Queue {
 
     /// Set the maximum number of simultaneous downloads the queue may start.
     pub fn set_max_simultaneous(&self, n: u32) {
-        self.max_simultaneous.store(n.max(1), Ordering::SeqCst);
+        // A queue that may start nothing would never move; eight at a time is
+        // as many as one reader can usefully watch.
+        self.max_simultaneous.store(n.clamp(1, 8), Ordering::SeqCst);
     }
 
     pub fn max_simultaneous(&self) -> u32 {
@@ -119,6 +125,10 @@ impl Queue {
     }
 
     /// Whether a download is currently running because the queue started it.
+    ///
+    /// Only the tests ask this: the scheduler reads the running set under the
+    /// same lock it plans with, and a second lock there would deadlock.
+    #[cfg(test)]
     pub fn is_running_via_queue(&self, id: u64) -> bool {
         self.running
             .lock()
@@ -163,19 +173,61 @@ impl Queue {
     }
 
     /// Deactivate the queue and pause every download it has running.
+    ///
+    /// The rows stay in the waiting order, so Start Queue picks them up
+    /// again; only the running set is emptied here, because no task of the
+    /// queue is left running.
     pub fn stop_queue(&self, app: &AppHandle, state: &AppState) {
         self.set_active(false);
         let running: Vec<u64> = self
             .running
             .lock()
             .expect("queue running lock poisoned")
-            .iter()
-            .copied()
+            .drain()
             .collect();
-        drop(self.running.lock().expect("queue running lock poisoned"));
+        // `hold`, not `pause`: a pause by hand takes the row out of the order,
+        // and these rows have to be waiting for the next Start Queue.
         for id in running {
-            let _ = actions::pause(app, state, id);
+            let _ = actions::hold(app, state, id);
         }
+    }
+
+    /// The rows the queue would start next, in order, given what each waiting
+    /// row is doing now.
+    ///
+    /// Pure, so the decisions are tested without a window, an engine or a
+    /// file: the order decides, the running set takes the slots, and a row in
+    /// a terminal state is skipped. `Cancelled` and `Failed` are started
+    /// again on purpose, because Start Queue is the reader's second chance.
+    pub(crate) fn next_to_start(&self, statuses: &[(u64, Status)], max: u32) -> Vec<u64> {
+        let order = self
+            .order
+            .lock()
+            .expect("queue order lock poisoned")
+            .clone();
+        let running = self.running.lock().expect("queue running lock poisoned");
+        let mut count = running.len() as u32;
+        let mut chosen = Vec::new();
+        for id in order {
+            if count >= max {
+                break;
+            }
+            if running.contains(&id) {
+                continue;
+            }
+            let Some((_, status)) = statuses.iter().find(|(row, _)| *row == id) else {
+                continue;
+            };
+            if !matches!(
+                status,
+                Status::Queued | Status::Paused | Status::Cancelled | Status::Failed
+            ) {
+                continue;
+            }
+            chosen.push(id);
+            count += 1;
+        }
+        chosen
     }
 
     /// Start the next queued downloads, up to the simultaneous limit.
@@ -188,65 +240,46 @@ impl Queue {
             return;
         }
 
-        let running_count = queue
-            .running
-            .lock()
-            .expect("queue running lock poisoned")
-            .len() as u32;
-        let max = queue.max_simultaneous();
-        if running_count >= max {
-            return;
-        }
-
         let order = queue
             .order
             .lock()
             .expect("queue order lock poisoned")
             .clone();
-        drop(queue.order.lock().expect("queue order lock poisoned"));
+        let statuses: Vec<(u64, Status)> = order
+            .iter()
+            .filter_map(|id| state.get(*id).map(|download| (*id, download.status())))
+            .collect();
+        let chosen = queue.next_to_start(&statuses, queue.max_simultaneous());
 
         let mut started = 0u32;
-        for id in order {
-            if running_count + started >= max {
-                break;
-            }
-            if queue.is_running_via_queue(id) {
-                continue;
-            }
-            let download = match state.get(id) {
-                Some(d) => d,
-                None => continue,
-            };
-            let status = download.status();
-            let resumable = matches!(
-                status,
-                Status::Queued | Status::Paused | Status::Cancelled | Status::Failed
-            );
-            if !resumable {
-                continue;
-            }
+        for id in chosen {
             // Claim the slot before spawning, so a concurrent stop cannot
-            // start two downloads for one slot.
-            queue
-                .running
-                .lock()
-                .expect("queue running lock poisoned")
-                .insert(id);
+            // start two downloads for one slot or go past the limit.
+            {
+                let mut running = queue.running.lock().expect("queue running lock poisoned");
+                if running.len() as u32 >= queue.max_simultaneous() || !running.insert(id) {
+                    continue;
+                }
+            }
             started += 1;
-            let app = app.clone();
-            match actions::resume(&app, state, id, true) {
-                Ok(()) => {
-                    let _ = app;
-                }
-                Err(_) => {
-                    queue
-                        .running
-                        .lock()
-                        .expect("queue running lock poisoned")
-                        .remove(&id);
-                }
+            if actions::resume(app, state, id, true).is_err() {
+                queue
+                    .running
+                    .lock()
+                    .expect("queue running lock poisoned")
+                    .remove(&id);
+                started -= 1;
             }
         }
+        if started > 0 {
+            state.save_queue();
+            queue.announce(app);
+        }
+    }
+
+    /// Tell every window what the queue looks like now.
+    pub fn announce(&self, app: &AppHandle) {
+        let _ = app.emit(UPDATE_EVENT, self.snapshot());
     }
 }
 
@@ -333,6 +366,68 @@ mod tests {
         assert_eq!(q.max_simultaneous(), 8);
         q.set_max_simultaneous(0);
         assert_eq!(q.max_simultaneous(), 1, "never below one");
+        q.set_max_simultaneous(99);
+        assert_eq!(q.max_simultaneous(), 8, "never more than eight");
+    }
+
+    #[test]
+    fn the_plan_follows_the_order_and_stops_at_the_limit() {
+        let q = make_queue();
+        q.enqueue(1);
+        q.enqueue(2);
+        q.enqueue(3);
+        let statuses = [
+            (1, Status::Queued),
+            (2, Status::Queued),
+            (3, Status::Queued),
+        ];
+        assert_eq!(q.next_to_start(&statuses, 3), vec![1, 2, 3]);
+        assert_eq!(q.next_to_start(&statuses, 2), vec![1, 2]);
+    }
+
+    #[test]
+    fn the_plan_skips_rows_that_are_running_or_finished() {
+        let q = make_queue();
+        q.enqueue(1);
+        q.enqueue(2);
+        q.enqueue(3);
+        q.running.lock().unwrap().insert(1);
+        let statuses = [
+            (1, Status::Running),
+            (2, Status::Completed),
+            (3, Status::Paused),
+        ];
+        assert_eq!(q.next_to_start(&statuses, 3), vec![3]);
+    }
+
+    #[test]
+    fn a_failed_or_stopped_row_is_offered_again() {
+        let q = make_queue();
+        q.enqueue(1);
+        q.enqueue(2);
+        let statuses = [(1, Status::Cancelled), (2, Status::Failed)];
+        assert_eq!(q.next_to_start(&statuses, 3), vec![1, 2]);
+    }
+
+    #[test]
+    fn a_download_that_is_not_in_the_queue_is_never_planned() {
+        let q = make_queue();
+        q.enqueue(1);
+        let statuses = [(1, Status::Queued), (99, Status::Queued)];
+        assert_eq!(q.next_to_start(&statuses, 8), vec![1]);
+    }
+
+    #[test]
+    fn stopping_the_queue_empties_the_running_set_and_keeps_the_order() {
+        let q = make_queue();
+        q.enqueue(1);
+        q.enqueue(2);
+        q.running.lock().unwrap().insert(1);
+        q.set_active(false);
+        let running: Vec<u64> = q.running.lock().unwrap().drain().collect();
+        assert_eq!(running, vec![1]);
+        assert!(q.snapshot().running.is_empty());
+        assert_eq!(q.snapshot().order, vec![1, 2], "the rows wait again");
     }
 
     #[test]

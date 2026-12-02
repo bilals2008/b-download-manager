@@ -91,6 +91,35 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
         </SettingRow>
       </Section>
 
+      <Section title="Floating panel">
+        <SettingRow
+          settingId="setting-mini-panel"
+          label="Show a floating panel for active downloads"
+        >
+          <Switch
+            label="Show a floating panel for active downloads"
+            checked={settings.miniPanel}
+            onChange={(checked) => onChange("miniPanel", checked)}
+          />
+        </SettingRow>
+        <p className="pb-2 text-xs leading-relaxed text-chrome-muted">
+          An always-on-top panel with progress, speed and pause/resume.
+        </p>
+      </Section>
+
+      <Section title="Several files at once">
+        <SettingRow
+          settingId="setting-multi-item-folder"
+          label="Put a playlist or a gallery in its own folder"
+        >
+          <Switch
+            label="Put a playlist or a gallery in its own folder"
+            checked={settings.multiItemFolder}
+            onChange={(checked) => onChange("multiItemFolder", checked)}
+          />
+        </SettingRow>
+      </Section>
+
       <Section title="When a download finishes">
         <SettingRow
           settingId="setting-complete-dialog"

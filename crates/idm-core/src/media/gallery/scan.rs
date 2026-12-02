@@ -119,8 +119,14 @@ pub(super) fn read_page(html: &str, base: Option<&Url>) -> Page {
 fn image_source(attrs: &[(String, String)]) -> Option<String> {
     for key in [
         "data-original",
+        "data-original-src",
+        "data-hi-res-src",
+        "data-full",
+        "data-image",
+        "data-lazy",
         "data-src",
         "data-lazy-src",
+        "data-zoom-image",
         "data-srcset",
         "srcset",
         "src",

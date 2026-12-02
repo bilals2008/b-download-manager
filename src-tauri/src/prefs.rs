@@ -27,7 +27,7 @@ pub const MAX_URL_PROTOCOLS: usize = 32;
 
 /// Whether the minimize button hides the window into the tray, and what
 /// closing it means.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DesktopPreferences {
     /// Hide the window instead of minimizing it when the minimize button is
@@ -58,6 +58,32 @@ pub struct DesktopPreferences {
     /// restart does not lose the order the reader chose.
     #[serde(default)]
     pub queue_order: Vec<u64>,
+    /// How many downloads the queue may start at once. Three by default, the
+    /// same limit the scheduler starts with.
+    #[serde(default = "default_queue_max_simultaneous")]
+    pub queue_max_simultaneous: u32,
+    /// Whether the floating mini downloads panel should be open. It is closed
+    /// until the reader asks for it from the View menu or Settings.
+    #[serde(default)]
+    pub mini_panel_open: bool,
+    /// Where the panel last sat, in logical pixels. `None` means it has not
+    /// been placed yet, so the first open picks a corner.
+    #[serde(default)]
+    pub mini_panel_x: Option<f64>,
+    #[serde(default)]
+    pub mini_panel_y: Option<f64>,
+    /// The panel's last inner size, in logical pixels. The width is the
+    /// reader's; the height is only the size the last list asked for, so the
+    /// panel opens at the right place even before the page has measured it.
+    #[serde(default)]
+    pub mini_panel_width: Option<f64>,
+    #[serde(default)]
+    pub mini_panel_height: Option<f64>,
+}
+
+/// The queue's starting limit, for a file written before the choice existed.
+fn default_queue_max_simultaneous() -> u32 {
+    3
 }
 
 impl Default for DesktopPreferences {
@@ -74,6 +100,12 @@ impl Default for DesktopPreferences {
             video_quality: HashMap::new(),
             cookie_consent: false,
             queue_order: Vec::new(),
+            queue_max_simultaneous: default_queue_max_simultaneous(),
+            mini_panel_open: false,
+            mini_panel_x: None,
+            mini_panel_y: None,
+            mini_panel_width: None,
+            mini_panel_height: None,
         }
     }
 }
@@ -225,6 +257,12 @@ mod tests {
             video_quality: HashMap::from([("example.org".to_string(), "1080p".to_string())]),
             cookie_consent: true,
             queue_order: vec![7, 3, 1],
+            queue_max_simultaneous: 2,
+            mini_panel_open: true,
+            mini_panel_x: Some(1180.0),
+            mini_panel_y: Some(420.5),
+            mini_panel_width: Some(360.0),
+            mini_panel_height: Some(320.0),
         };
 
         save(&path, &prefs).expect("a saved file");

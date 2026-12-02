@@ -99,7 +99,7 @@ impl Download {
             driver: AsyncMutex::new(()),
             head: Mutex::new(Vec::new()),
             degraded: AtomicBool::new(false),
-            max_attempts: AtomicU32::new(MAX_ATTEMPTS),
+            max_attempts: AtomicU32::new(default_attempts()),
             epoch: AtomicU64::new(0),
             cancelled_epoch: AtomicU64::new(0),
             stopped_epoch: AtomicU64::new(0),
@@ -478,6 +478,10 @@ impl Download {
         download.set_status(match known.status {
             Status::Completed => Status::Completed,
             Status::Failed => Status::Failed,
+            // A row parked in the queue comes back waiting, so the saved
+            // order has something to restore. Nothing starts by itself: the
+            // queue only moves when the reader or the schedule starts it.
+            Status::Queued => Status::Queued,
             _ => Status::Paused,
         });
         *download.error.lock().expect("error lock poisoned") = known.error.clone();

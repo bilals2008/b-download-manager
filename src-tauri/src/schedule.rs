@@ -18,12 +18,36 @@ use crate::state::AppState;
 /// so a quarter of a minute is finer than the rule needs.
 const TICK: Duration = Duration::from_secs(15);
 
+/// The choices the Scheduler window sets beside the rule itself.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct QueueOptions {
+    /// Whether the queue starts itself when the application opens.
+    pub start_on_startup: bool,
+    /// How many times a failed part is tried again.
+    pub retries: u32,
+    /// The file to open when the queue has finished, empty for none.
+    pub open_when_done: String,
+}
+
+impl Default for QueueOptions {
+    fn default() -> Self {
+        Self {
+            start_on_startup: false,
+            retries: 8,
+            open_when_done: String::new(),
+        }
+    }
+}
+
 /// What the window shows about the schedule.
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduleStatus {
     /// The rule itself, as the window edits it.
     pub schedule: Schedule,
+    /// The choices that are not part of the rule.
+    pub options: QueueOptions,
     /// Whether a schedule is in force at all.
     pub enabled: bool,
     /// Whether now is inside a window.
@@ -141,6 +165,10 @@ fn close_window(
         EndAction::PauseQueue => {
             state.queue().stop_queue(app, state);
         }
+        EndAction::Exit => {
+            save_everything(app, state);
+            app.exit(0);
+        }
         EndAction::ShutDown => {
             state.queue().stop_queue(app, state);
             if !power_off_allowed {
@@ -198,6 +226,7 @@ pub fn status(state: &AppState) -> ScheduleStatus {
         .filter(|_| !open);
     ScheduleStatus {
         schedule: schedule.clone(),
+        options: options_of(&settings),
         enabled: !schedule.is_empty(),
         open,
         summary: schedule.summary(),
@@ -207,15 +236,69 @@ pub fn status(state: &AppState) -> ScheduleStatus {
     }
 }
 
+/// The choices beside the rule, as the file holds them.
+fn options_of(settings: &crate::settings_store::EngineSettings) -> QueueOptions {
+    QueueOptions {
+        start_on_startup: settings.start_queue_on_startup,
+        retries: settings.retries,
+        open_when_done: settings.open_when_done.clone(),
+    }
+}
+
 /// Store the schedule the reader chose.
-pub fn store(state: &AppState, schedule: Schedule, power_off: bool) -> ScheduleStatus {
+pub fn store(
+    state: &AppState,
+    schedule: Schedule,
+    power_off: bool,
+    options: QueueOptions,
+) -> ScheduleStatus {
     let schedule = schedule.sanitized();
     state.modify_settings(|settings| {
         settings.schedule = schedule.clone();
         settings.power_off_after_queue = power_off;
+        settings.start_queue_on_startup = options.start_on_startup;
+        settings.retries = options.retries;
+        settings.open_when_done = options.open_when_done;
     });
     state.save_engine_settings();
     status(state)
+}
+
+/// What happens when the queue has finished on its own.
+///
+/// The reader asked for something once the downloads are done, so this is
+/// where the file is opened and where the application leaves or the machine
+/// goes down. A schedule that is off changes nothing: a queue started by hand
+/// belongs to the reader, not to a rule that is not in force.
+pub fn queue_finished(app: &tauri::AppHandle, state: &AppState) {
+    let settings = state.engine_settings();
+    let schedule = settings.schedule.clone();
+    if schedule.is_empty() {
+        return;
+    }
+    if !settings.open_when_done.trim().is_empty() {
+        let path = std::path::PathBuf::from(settings.open_when_done.trim());
+        if let Err(error) = crate::commands::system::open_in_os(&path) {
+            idm_core::log::write(
+                "warn",
+                &format!("the file to open when the queue finished could not be opened: {error}"),
+            );
+        }
+    }
+    match schedule.end_action {
+        EndAction::Exit => {
+            save_everything(app, state);
+            app.exit(0);
+        }
+        EndAction::ShutDown => {
+            if !settings.power_off_after_queue {
+                return;
+            }
+            save_everything(app, state);
+            power_off();
+        }
+        EndAction::KeepRunning | EndAction::PauseQueue => {}
+    }
 }
 
 /// The schedule as the window shows it.
@@ -230,8 +313,9 @@ pub fn set_queue_schedule(
     state: tauri::State<'_, AppState>,
     schedule: Schedule,
     power_off: bool,
+    options: QueueOptions,
 ) -> ScheduleStatus {
-    store(&state, schedule, power_off)
+    store(&state, schedule, power_off, options)
 }
 
 #[cfg(test)]

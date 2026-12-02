@@ -77,7 +77,7 @@ export interface MediaJobView {
   resumeAudio: string | null;
 }
 
-export type QualityKind = "video" | "audio";
+export type QualityKind = "video" | "audio" | "image";
 
 /** One row of the quality list. */
 export interface QualityRow {
@@ -93,6 +93,8 @@ export interface QualityRow {
   kind: QualityKind;
   height: number | null;
   bandwidth: number | null;
+  /** A small picture drawn before the label, when the row is a picture. */
+  preview?: string | null;
 }
 
 /**

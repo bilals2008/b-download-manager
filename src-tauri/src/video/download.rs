@@ -92,6 +92,7 @@ pub fn start(
     request: &DownloadRequest,
     folder: Option<PathBuf>,
     name: String,
+    show_window: bool,
 ) -> Result<Started, String> {
     if job.state != MediaState::Ready {
         return Err("the manifest has not been read yet".to_string());
@@ -232,7 +233,11 @@ pub fn start(
     });
     app_state.save_media_index();
 
-    show_progress(app, job.id);
+    // A list of videos shows up as rows in the list; opening a window for each
+    // one would bury it under a dozen progress windows.
+    if show_window {
+        show_progress(app, job.id);
+    }
 
     let job = job.clone();
     let job_id = job.id;

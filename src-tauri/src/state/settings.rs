@@ -258,6 +258,7 @@ impl AppState {
         };
         self.limits.global_speed.set_rate(rate);
         self.limits.budget.resize(settings.max_connections);
+        idm_core::downloader::set_default_attempts(settings.retries);
         self.limits.set_proxy(if settings.proxy_url.is_empty() {
             None
         } else {

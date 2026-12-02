@@ -37,6 +37,7 @@ import {
   preferredFolder,
   saveLastFolder,
   saveSettings,
+  type DialogSize,
 } from "@/lib/settings";
 import {
   driveExports,
@@ -47,6 +48,10 @@ import {
 import { useDownloads } from "@/state/download-store";
 import { useLinkInspection } from "@/components/workspace/use-link-inspection";
 import { usePageVideo } from "@/components/workspace/use-page-video";
+import {
+  isPlaylistUrl,
+  usePlaylist,
+} from "@/components/workspace/use-playlist";
 
 interface AddDownloadFormProps {
   open: boolean;
@@ -62,6 +67,13 @@ interface HandedOver {
   referer: string;
 }
 
+/** The member list with one address taken out, or added when it was absent. */
+function without(list: string[], url: string): string[] {
+  return list.includes(url)
+    ? list.filter((entry) => entry !== url)
+    : [...list, url];
+}
+
 export function useAddDownloadForm({
   open,
   onClose,
@@ -75,6 +87,9 @@ export function useAddDownloadForm({
     downloads: allDownloads,
   } = useDownloads();
   const [url, setUrl] = useState("");
+  // Add the link to the queue instead of starting it now. The queue panel and
+  // the Start Queue command pick it up from there.
+  const [downloadLater, setDownloadLater] = useState(false);
   const [handedOver, setHandedOver] = useState<HandedOver | null>(null);
   const [folder, setFolder] = useState("");
   // Null follows the file name; a pick holds the category the user chose.
@@ -87,6 +102,9 @@ export function useAddDownloadForm({
   // The files of the page's media list the reader unticked. Everything the
   // page names starts chosen, so only the edits are kept.
   const [mediaRemoved, setMediaRemoved] = useState<string[]>([]);
+  // A page's pictures start untouched: choosing which ones to keep is the
+  // reader's decision, not a list of ticks already in place.
+  const [galleryChosen, setGalleryChosen] = useState<string[]>([]);
   const [debridAvailable, setDebridAvailable] = useState(false);
   const [debridUnlock, setDebridUnlock] = useState(false);
   const [destination, setDestination] = useState<DestinationInfo | null>(null);
@@ -117,12 +135,16 @@ export function useAddDownloadForm({
   // save folder has been chosen yet; it is shown from the settings value
   // read at this moment and retired as soon as it has been seen.
   const [firstRunNotice, setFirstRunNotice] = useState<string | null>(null);
+  const [dialogSize, setDialogSize] = useState<DialogSize>(
+    () => loadSettings().dialogSize,
+  );
 
   useEffect(() => {
     if (!open) {
       return;
     }
     const settings = loadSettings();
+    setDialogSize(settings.dialogSize);
     if (!settings.firstRunDone && !preferredFolder()) {
       setFirstRunNotice(
         settings.defaultFolder.trim()
@@ -151,6 +173,7 @@ export function useAddDownloadForm({
     setCategoryOverride(null);
     setCategoryAt(null);
     setMediaRemoved([]);
+    setGalleryChosen([]);
     setDestination(null);
     setError(null);
     setTouched(false);
@@ -305,6 +328,19 @@ export function useAddDownloadForm({
   const mediaChoice = (gallery?.media.files ?? [])
     .map((file) => file.url)
     .filter((url) => !mediaRemoved.includes(url));
+  const galleryChoice = galleryChosen;
+  // A video list is its own kind of address: its entries become separate
+  // downloads. It is never sent to the single-video resolver.
+  const playlistUrl = valid && isPlaylistUrl(address);
+  const playlist = usePlaylist({
+    open,
+    address,
+    isList: playlistUrl,
+    running,
+    setBusy,
+    setError,
+    onStarted: onClose,
+  });
 
   // The name and the category follow what was detected until the user picks a
   // category. Nothing here is typed.
@@ -326,13 +362,15 @@ export function useAddDownloadForm({
 
   // A page that plays a video is read here, not in a window of its own: the
   // dialog draws the qualities, in the same list the panel shows.
-  const videoPage =
-    valid && (isYoutubePage(address) || Boolean(gallery?.media.video));
+  const readsAsVideo =
+    valid &&
+    !playlistUrl &&
+    (isYoutubePage(address) || Boolean(gallery?.media.video));
   const pageVideo = usePageVideo({
     open,
     address,
     referer,
-    videoPage,
+    videoPage: readsAsVideo,
     folder,
     name,
     running,
@@ -343,6 +381,16 @@ export function useAddDownloadForm({
       onClose();
     },
   });
+  // A gallery whose video could not be read offered no video: a stray player
+  // in the markup must not hide its pictures behind a video error. The page
+  // falls back to its images and its ordinary download.
+  const videoPage =
+    readsAsVideo &&
+    !(
+      Boolean(gallery?.isGallery) &&
+      pageVideo.error !== null &&
+      pageVideo.rows.length === 0
+    );
 
   // A category starts the dialog in its own folder: the one set on it, or the
   // folder of that name under the default save folder. General and Other, and a
@@ -392,6 +440,7 @@ export function useAddDownloadForm({
 
   function reset() {
     setUrl("");
+    setDownloadLater(false);
     setHandedOver(null);
     setFolder("");
     setCategoryOverride(null);
@@ -483,6 +532,7 @@ export function useAddDownloadForm({
         category,
         savePath: chosenFolder,
         referer: referer || undefined,
+        queue: downloadLater,
         driveExport: driveDocument ? driveExport : undefined,
       });
       // A dismissed destination question leaves the dialog as it was, with
@@ -493,6 +543,7 @@ export function useAddDownloadForm({
       if (outcome === "started") {
         saveLastFolder(chosenFolder);
       }
+      setDownloadLater(false);
       onClose();
     } catch (failure) {
       setError(describeError(failure));
@@ -511,11 +562,29 @@ export function useAddDownloadForm({
     if (!gallery?.isGallery || running.current) {
       return;
     }
+    if (galleryChoice.length === 0) {
+      setError("Choose at least one image.");
+      return;
+    }
     running.current = true;
     setBusy(true);
     setError(null);
     try {
-      await galleryDownload(url.trim(), undefined, referer || undefined);
+      const settings = loadSettings();
+      const base = folder.trim();
+      const group = gallery.folder.trim();
+      const target =
+        settings.multiItemFolder && group
+          ? base
+            ? joinPath(base, group)
+            : undefined
+          : base || undefined;
+      await galleryDownload(
+        url.trim(),
+        target,
+        referer || undefined,
+        galleryChoice,
+      );
       onClose();
     } catch (failure) {
       setError(describeError(failure));
@@ -545,13 +614,17 @@ export function useAddDownloadForm({
     setBusy(true);
     setError(null);
     try {
+      const settings = loadSettings();
+      const group = gallery?.folder.trim() || safeFileName(name);
+      const saveTo =
+        settings.multiItemFolder && group ? joinPath(target, group) : target;
       const results = await grabberDownload({
         items: chosen.map((file) => ({
           url: file.url,
           name: file.name,
           category,
         })),
-        folder: target,
+        folder: saveTo,
         referer: referer || undefined,
       });
       const started = results.filter(
@@ -561,7 +634,7 @@ export function useAddDownloadForm({
         setError(results[0]?.message || "No file could be started.");
         return;
       }
-      saveLastFolder(target);
+      saveLastFolder(folder.trim());
       onClose();
     } catch (failure) {
       setError(describeError(failure));
@@ -572,11 +645,19 @@ export function useAddDownloadForm({
   }
 
   function toggleMedia(url: string) {
-    setMediaRemoved((current) =>
-      current.includes(url)
-        ? current.filter((entry) => entry !== url)
-        : [...current, url],
-    );
+    setMediaRemoved((current) => without(current, url));
+  }
+
+  function toggleGalleryImage(url: string) {
+    setGalleryChosen((current) => without(current, url));
+  }
+
+  function selectAllGallery() {
+    setGalleryChosen((gallery?.images ?? []).map((image) => image.url));
+  }
+
+  function selectNoneGallery() {
+    setGalleryChosen([]);
   }
 
   function toggleCategoryMenu() {
@@ -626,6 +707,8 @@ export function useAddDownloadForm({
   return {
     url,
     setUrl,
+    downloadLater,
+    setDownloadLater,
     handedOver,
     setHandedOver,
     folder,
@@ -684,6 +767,12 @@ export function useAddDownloadForm({
     pickFolder,
     submit,
     downloadGallery,
+    galleryChoice,
+    toggleGalleryImage,
+    selectAllGallery,
+    selectNoneGallery,
+    playlistUrl,
+    playlist,
     media: gallery?.media ?? null,
     mediaChoice,
     toggleMedia,
@@ -694,6 +783,7 @@ export function useAddDownloadForm({
     chooseQuality: pageVideo.choose,
     qualityError: pageVideo.error,
     downloadMediaFiles,
+    dialogSize,
     toggleCategoryMenu,
     categoryRows,
     showProblem,

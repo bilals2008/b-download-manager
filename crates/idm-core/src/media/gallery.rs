@@ -86,7 +86,7 @@ pub fn extract(html: &str, base_url: &str) -> Gallery {
         let Some(parsed) = Url::parse(url).ok() else {
             continue;
         };
-        let Some(segment) = last_segment(&parsed) else {
+        let Some(segment) = usable_segment(&parsed) else {
             continue;
         };
         let name = picture_name(&segment);
@@ -128,10 +128,13 @@ pub fn extract(html: &str, base_url: &str) -> Gallery {
 /// Whether a page looks like a gallery rather than one ordinary download.
 ///
 /// Two rules, and neither is a guess from a single word: the page holds
-/// several addresses that look like full-size pictures, or its own address
-/// carries the shape of a gallery (`/gallery/`, `/galleries/`, `/post/`,
-/// `/album/`). A page with one picture is an ordinary download whatever its
-/// address says, so the count has to reach two before the shape counts.
+/// several picture addresses, or its own address carries the shape of a
+/// gallery (`/gallery/`, `/galleries/`, `/post/`, `/album/`). A page with one
+/// picture is an ordinary download whatever its address says, so the count has
+/// to reach two before the shape counts.
+///
+/// An address without an extension counts too: modern image hosts hide the
+/// file behind a path like `/img/8f3c2/` and never name a format.
 pub fn looks_like_gallery(url: &str, html: &str) -> bool {
     let base = Url::parse(url.trim()).ok();
     let page = read_page(html, base.as_ref());
@@ -139,9 +142,6 @@ pub fn looks_like_gallery(url: &str, html: &str) -> bool {
     let mut seen: HashSet<&str> = HashSet::new();
     let mut count = 0usize;
     for candidate in &page.candidates {
-        if !has_media_extension(candidate) {
-            continue;
-        }
         if seen.insert(candidate.as_str()) {
             count += 1;
         }
@@ -192,6 +192,17 @@ pub fn file_name(image: &GalleryImage, title: &str) -> String {
 fn last_segment(url: &Url) -> Option<String> {
     url.path_segments()?
         .next_back()
+        .map(|segment| segment.to_string())
+}
+
+/// The last segment that names something.
+///
+/// An image host hides the file behind a path like `/img/8f3c2/`; the trailing
+/// slash is not a name, so the segment before it is.
+fn usable_segment(url: &Url) -> Option<String> {
+    url.path_segments()?
+        .rev()
+        .find(|segment| !segment.is_empty())
         .map(|segment| segment.to_string())
 }
 
@@ -361,6 +372,18 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_without_an_extension_counts() {
+        let html = r#"
+            <img src="/img/8f3c2/">
+            <img src="/img/91ab4/">
+            <img src="/img/c7d10/">
+            <img src="/img/e42f8/">
+            <img src="/img/6a9b1/">
+        "#;
+        assert!(looks_like_gallery("https://example.com/photo.html", html));
+    }
+
+    #[test]
     fn a_folder_name_carries_no_forbidden_character() {
         let gallery = Gallery {
             title: "A: \"B\" <C> / D \\ E? F*G | H\u{1}I".to_string(),
@@ -442,6 +465,20 @@ mod tests {
             .map(|image| image.name.as_str())
             .collect();
         assert_eq!(names, vec!["my photo.jpg", "no-extension.jpg"]);
+    }
+
+    #[test]
+    fn a_picture_hidden_behind_a_folder_is_still_found() {
+        let gallery = extract(
+            r#"<img src="/img/8f3c2/"><img src="/img/91ab4/"><img src="/img/">"#,
+            "https://example.com/g/",
+        );
+        let names: Vec<&str> = gallery
+            .images
+            .iter()
+            .map(|image| image.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["8f3c2.jpg", "91ab4.jpg", "img.jpg"]);
     }
 
     #[test]
