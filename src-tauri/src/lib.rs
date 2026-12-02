@@ -16,6 +16,7 @@ mod grabber;
 mod lifecycle;
 mod mcp;
 mod migrate;
+mod mini;
 mod network;
 mod page_media;
 mod prefs;
@@ -168,6 +169,9 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 window_style::round_corners(&window);
             }
+            // The floating panel is opened again where the reader left it,
+            // quietly, so a restored panel does not take the keyboard.
+            mini::restore(app.handle());
             // The browser extension talks to the application through this.
             bridge::start(app.handle().clone());
             // The adapters are watched, so a chosen adapter that goes away
@@ -201,7 +205,16 @@ pub fn run() {
             }
             // The taskbar and an OS shortcut can minimize a window without
             // the title-bar button; hide it here too when that is configured.
+            WindowEvent::Moved(_) => {
+                if window.label() == mini::WINDOW {
+                    mini::schedule_bounds_save(window);
+                }
+            }
             WindowEvent::Resized(_) => {
+                if window.label() == mini::WINDOW {
+                    mini::schedule_bounds_save(window);
+                    return;
+                }
                 if window.label() == "main"
                     && window.is_minimized().unwrap_or(false)
                     && window
@@ -216,6 +229,9 @@ pub fn run() {
             // The progress window that really closed takes its tray icon with
             // it; one left behind would open nothing.
             WindowEvent::Destroyed => {
+                if window.label() == mini::WINDOW {
+                    mini::forgotten(window.app_handle());
+                }
                 if window.label() == progress::WINDOW {
                     progress::remove_tray(window.app_handle());
                     progress::forget(window.label());
@@ -283,6 +299,11 @@ pub fn run() {
             set_download_category,
             open_progress_window,
             set_progress_details,
+            mini::show_mini_panel,
+            mini::hide_mini_panel,
+            mini::mini_panel_visible,
+            mini::mini_panel_ready,
+            mini::mini_panel_ready_quiet,
             set_site_connections,
             reset_learned_host,
             site_connections,
