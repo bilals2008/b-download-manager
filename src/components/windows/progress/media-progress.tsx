@@ -135,7 +135,7 @@ export function MediaProgressWindow({ job }: { job: number }) {
   })();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden rounded-lg bg-chrome-popup text-chrome-menu-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-chrome-popup text-chrome-menu-text">
       <ProgressWindowTitle name={name} path={view?.dest ?? view?.pageUrl ?? ""} />
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pt-3 pb-3">

@@ -253,7 +253,7 @@ function DownloadBody({ initial }: { initial: DownloadInfo }) {
     // The rounded edge is the frame: no border, and the radius is the one the
     // compositor draws, so the window never shows a second, tighter curve
     // inside the first.
-    <div className="flex h-dvh flex-col overflow-hidden rounded-lg bg-chrome-popup text-chrome-menu-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-chrome-popup text-chrome-menu-text">
       <ProgressWindowTitle
         name={name}
         path={info.dest}

@@ -21,8 +21,11 @@ interface MiniPanelProps {
   quiet?: boolean;
 }
 
-/** The root's border, which the window's inner size has to include. */
-const FRAME = 2;
+/**
+ * The frame draws the edge. The page draws no border of its own: a border
+ * inside the rounded native frame is a second, square rectangle.
+ */
+const FRAME = 0;
 
 /**
  * The height the panel's content needs, or `null` before it can be read.
@@ -144,11 +147,11 @@ export function MiniPanel({ quiet = false }: MiniPanelProps) {
   const live = summary.running > 0;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden rounded-lg border border-chrome-line bg-chrome-popup text-chrome-menu-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-chrome-popup text-chrome-menu-text">
       <header
         ref={headerRef}
         data-tauri-drag-region
-        className="flex shrink-0 items-center gap-2.5 border-b border-chrome-line py-2 pr-1.5 pl-3"
+        className="flex shrink-0 items-center gap-2.5 py-2 pr-1.5 pl-3"
       >
         <span
           aria-hidden="true"
@@ -220,7 +223,7 @@ export function MiniPanel({ quiet = false }: MiniPanelProps) {
       {error ? (
         <p
           role="alert"
-          className="shrink-0 border-t border-chrome-line px-3 py-1.5 text-[11px] text-destructive"
+          className="shrink-0 px-3 py-1.5 text-[11px] text-destructive"
         >
           {error}
         </p>
