@@ -42,6 +42,8 @@ export interface Settings {
   extractAfterDone: boolean;
   /** Whether the archive is removed once it was unpacked cleanly. */
   deleteArchiveAfterExtract: boolean;
+  /** Whether a finished file is hashed automatically. */
+  verifyAfterDone: boolean;
   /** Whether one tip is offered when the application is revealed at startup. */
   tipsOnStartup: boolean;
   /** How wide the Add URL dialog opens. */
@@ -145,6 +147,7 @@ export const DEFAULT_SETTINGS: Settings = {
   torrentClosedHint: true,
   extractAfterDone: false,
   deleteArchiveAfterExtract: false,
+  verifyAfterDone: false,
   tipsOnStartup: true,
   dialogSize: "lg",
   multiItemFolder: true,
@@ -272,6 +275,10 @@ export function loadSettings(): Settings {
       extractAfterDone: boolean(
         value.extractAfterDone,
         DEFAULT_SETTINGS.extractAfterDone,
+      ),
+      verifyAfterDone: boolean(
+        value.verifyAfterDone,
+        DEFAULT_SETTINGS.verifyAfterDone,
       ),
       deleteArchiveAfterExtract: boolean(
         value.deleteArchiveAfterExtract,
@@ -452,6 +459,10 @@ export async function syncEngineSettings(): Promise<Settings | null> {
   settings.deleteArchiveAfterExtract = boolean(
     saved.deleteArchiveAfterExtract,
     settings.deleteArchiveAfterExtract,
+  );
+  settings.verifyAfterDone = boolean(
+    saved.verifyAfterDone,
+    settings.verifyAfterDone,
   );
   settings.clipboardCapture = boolean(
     saved.clipboardCapture,

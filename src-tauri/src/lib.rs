@@ -1,6 +1,5 @@
 mod actions;
 mod bridge;
-mod checksum;
 mod clipboard;
 mod commands;
 mod complete;
@@ -36,6 +35,7 @@ mod torrent_list;
 mod torrent_notify;
 mod tray;
 mod updater;
+mod verify;
 mod video;
 mod window_style;
 
@@ -65,6 +65,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(grabber::Grabber::default())
+        .manage(verify::Verifier::default())
         .setup(|app| {
             let state = app.state::<AppState>();
             let dir = app
@@ -137,6 +138,10 @@ pub fn run() {
             // the queue's saved order and simultaneous limit live in that
             // file, and a restore that ran first would find the defaults.
             state.set_preferences_path(dir.join(prefs::FILE_NAME));
+            // The results of earlier checks are read before any window opens,
+            // so the verification window shows the history it left behind.
+            app.state::<verify::Verifier>()
+                .set_path(dir.join("verification.json"));
             state.restore_downloads();
             state.restore_queue();
             // A reader who has the queue start itself does not press Start on
@@ -324,6 +329,7 @@ pub fn run() {
             set_browser_connections,
             set_clipboard_capture,
             set_extract_after_done,
+            set_verify_after_done,
             set_delete_archive_after_extract,
             set_launch_on_startup,
             set_browser_policy,
@@ -360,7 +366,16 @@ pub fn run() {
             show_ready,
             set_window_background,
             open_path,
-            checksum::verify_download_checksum,
+            set_expected_checksum,
+            verify::verify_open_window,
+            verify::verify_take_prefill,
+            verify::verify_inspect,
+            verify::verify_file,
+            verify::verify_cancel,
+            verify::verify_history,
+            verify::verify_clear_history,
+            verify::verify_latest,
+            verify::verify_running,
             crash::last_freeze_report,
             debrid::debrid_services,
             debrid::debrid_sign_in,

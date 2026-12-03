@@ -40,6 +40,10 @@ pub struct KnownDownload {
     /// The note the user typed in the add dialog. Older index files have none.
     #[serde(default)]
     pub description: Option<String>,
+    /// The hash the reader expects the finished file to have, when they gave
+    /// one. Older index files have none.
+    #[serde(default)]
+    pub expected_checksum: Option<String>,
     /// Whether the user confirmed replacing the file at the destination. A
     /// resumed download has to remember that answer, or it would refuse to
     /// put its own finished file where the one it replaced still is.
@@ -169,6 +173,7 @@ mod tests {
             speed_limit: 0,
             category: None,
             description: None,
+            expected_checksum: None,
             replace: false,
             unfinished_dir: None,
         }

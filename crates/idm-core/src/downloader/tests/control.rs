@@ -316,6 +316,7 @@ fn a_download_read_back_from_the_index_has_no_connection_open() {
         speed_limit: 32 * 1024,
         category: Some("Programs".to_string()),
         description: Some("the installer".to_string()),
+        expected_checksum: None,
         replace: true,
         unfinished_dir: None,
     };

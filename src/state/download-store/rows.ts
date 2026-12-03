@@ -76,6 +76,7 @@ export function useRowMapping({ categoriesRef }: RowDeps) {
         error: info.error,
         resumable: info.resumable,
         description: info.description,
+        expectedChecksum: info.expectedChecksum ?? null,
       };
     },
     [sampleFor],

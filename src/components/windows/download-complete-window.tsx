@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import { FileTypeIcon } from "@/components/icons/desktop-icons";
 import { ExtractBlock } from "@/components/windows/extract-block";
+import { VerifyBlock } from "@/components/windows/verify/verify-block";
 import { CheckGlyph, CloseGlyph } from "@/components/icons/ui-icons";
 import { DialogAction } from "@/components/ui/dialog-action";
 import { categoryIcon, categoryOfFile, loadCategories } from "@/lib/categories";
@@ -85,7 +86,7 @@ export function DownloadCompleteWindow({ info: initial }: { info: DownloadInfo }
   return (
     // The rounded edge is the frame, the same way the progress window draws
     // its own: no border, one corner shape.
-    <div className="flex h-dvh flex-col overflow-hidden rounded-lg bg-chrome-popup text-chrome-menu-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-chrome-popup text-chrome-menu-text">
       <div
         data-tauri-drag-region
         className="flex shrink-0 items-center justify-between gap-4 py-2 pr-2 pl-4"
@@ -129,6 +130,7 @@ export function DownloadCompleteWindow({ info: initial }: { info: DownloadInfo }
           </div>
         </div>
 
+        {info.id != null && <VerifyBlock id={info.id} />}
         {info.id != null && <ExtractBlock id={info.id} />}
         {error ? (
           <p role="alert" className="break-words text-chrome-micro text-chrome-error">

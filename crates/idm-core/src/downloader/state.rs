@@ -110,6 +110,7 @@ impl Download {
             allow_replace: AtomicBool::new(false),
             category: Mutex::new(None),
             description: Mutex::new(None),
+            expected_checksum: Mutex::new(None),
             last_emit: Mutex::new(last_emit),
             pace: Mutex::new(crate::pace::Watch::new()),
             learned_connections: Mutex::new(None),
@@ -196,6 +197,11 @@ impl Download {
                 .lock()
                 .expect("description lock poisoned")
                 .clone(),
+            expected_checksum: self
+                .expected_checksum
+                .lock()
+                .expect("expected checksum lock poisoned")
+                .clone(),
             learned_connections: *self
                 .learned_connections
                 .lock()
@@ -240,6 +246,26 @@ impl Download {
     /// Record the note alone, leaving the category as it is.
     pub fn set_description(&self, description: Option<String>) {
         *self.description.lock().expect("description lock poisoned") = clean_meta(description, 500);
+    }
+
+    /// Record the hash the reader expects the finished file to have.
+    ///
+    /// It is metadata: nothing is read and nothing on disk changes. An empty
+    /// value forgets the expectation, which is how a reader takes back a hash
+    /// they pasted by mistake.
+    pub fn set_expected_checksum(&self, expected: Option<String>) {
+        *self
+            .expected_checksum
+            .lock()
+            .expect("expected checksum lock poisoned") = clean_meta(expected, 200);
+    }
+
+    /// The hash the reader expects the finished file to have.
+    pub fn expected_checksum(&self) -> Option<String> {
+        self.expected_checksum
+            .lock()
+            .expect("expected checksum lock poisoned")
+            .clone()
     }
 
     /// The bandwidth cap of this download, in bytes per second. Zero means no
@@ -469,6 +495,7 @@ impl Download {
         }
         download.set_speed_limit(known.speed_limit);
         download.set_meta(known.category.clone(), known.description.clone());
+        download.set_expected_checksum(known.expected_checksum.clone());
         // The Replace answer outlives the process: the file it replaces is
         // still there, and the finished download has to be allowed to put
         // itself over it.
@@ -510,6 +537,7 @@ impl Download {
             speed_limit: self.speed_limit(),
             category: info.category,
             description: info.description,
+            expected_checksum: info.expected_checksum,
             replace: self.allow_replace.load(Ordering::SeqCst),
             unfinished_dir: Some(self.dir.to_string_lossy().to_string()),
         }

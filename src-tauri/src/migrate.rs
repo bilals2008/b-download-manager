@@ -195,6 +195,7 @@ mod tests {
             speed_limit: 0,
             category: None,
             description: None,
+            expected_checksum: None,
             replace: false,
             unfinished_dir: unfinished.map(|p| p.to_string_lossy().to_string()),
         }

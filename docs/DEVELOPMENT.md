@@ -79,6 +79,12 @@ src-tauri/src/
     http.rs        the HTTP/1.1 reader and writer
     dest.rs        safe, unique file names for hand-overs
     batch.rs       the Download all links batch: offered folders, per-link answer
+  verify/        File verification: the window, the jobs, the history
+    mod.rs         the history store and the running jobs
+    job.rs         one read: prepare, stream, progress, stop
+    commands.rs    the calls the window makes
+    auto.rs        the check of a finished download
+    window.rs      the `verify` window and its one-shot hand-off
   video/         the media layer around the engine
     capture.rs     the bridge handlers, job parsing, the panel commands
     probe.rs       the manifest GET: redirect and size caps, origin headers
@@ -302,6 +308,38 @@ the app.
 - Keep the box a reader's page: the app mark, version, day, short groups and
   one line per change. No cards, tags, rules or developer vocabulary. The
   self-check rejects markdown marks, developer words and overly long lines.
+
+## File verification
+
+`crates/idm-core/src/checksum/` reads the file, `src-tauri/src/verify/` gives it
+a window and a history. Keep these invariants when changing it:
+
+- The file is read in pieces of 256 KB (`checksum/hash.rs`); never load a file
+  whole. The read reports every piece and stops between two of them, and the
+  app throttles the reports to ten a second.
+- The four outcomes stay apart: `verified` only when a hash was expected **and**
+  matched, `mismatch` when one was expected and differs, `calculated` when no
+  hash was expected, `failed` when the read could not finish. A calculated
+  hash is never drawn as a pass, in the window or in the completion line.
+- The file is measured before and after the read. A file that changed while it
+  was read fails with `Changed` instead of producing a hash of neither
+  version. A folder is refused before it is opened, which is what makes the
+  answer "that is a folder" rather than the platform's "path not found".
+- The expected hash is normalised in the engine: spaces, colons, dashes, a
+  `sha256:` prefix and a file name after it are all the same hash. A hash of
+  the wrong length is refused with the length it should have, never compared.
+- A check runs on `spawn_blocking`; the commands return a job number at once
+  and the result arrives as `verify://done`. Stop is `verify_cancel`.
+- The window is labelled `verify` and must stay in
+  `src-tauri/capabilities/default.json`, or it cannot be dragged or closed.
+- `VerificationReport`s are kept in `<app data>/verification.json`, newest
+  first, one per file and algorithm. The window and the completion line both
+  read the same events, so there is one result, not two.
+- The expected hash of a download is metadata on the download
+  (`expectedChecksum`, saved in `downloads.json`). It is what the automatic
+  check compares against; verifying never changes it, and clearing the field
+  in the verification window means "calculate only", never "use the saved
+  one".
 
 ## Download progress window
 

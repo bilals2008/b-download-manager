@@ -10,7 +10,7 @@ import {
   TrashGlyph,
 } from "@/components/icons/action-icons";
 import { WarningMark, CategoryFolderIcon } from "@/components/icons/desktop-icons";
-import { CloseGlyph, DownloadGlyph, PlusGlyph } from "@/components/icons/ui-icons";
+import { CheckGlyph, CloseGlyph, DownloadGlyph, PlusGlyph } from "@/components/icons/ui-icons";
 import { MenuPopup, type MenuRow } from "@/components/shell/menu-popup";
 import { copyText } from "@/lib/clipboard";
 import {
@@ -23,6 +23,7 @@ import { describeError } from "@/lib/errors";
 import { showTorrentWindow } from "@/lib/ipc-torrent";
 import { openMediaProgress } from "@/lib/media";
 import { openPath, openProgressWindow, extractDownload } from "@/lib/ipc";
+import { verifyOpenWindow } from "@/lib/ipc-verify";
 import { useDownloads } from "@/state/download-store";
 
 /** What the menu of a download can do. */
@@ -40,6 +41,7 @@ type RowCommand =
   | "open-folder"
   | "open-window"
   | "extract"
+  | "verify"
   | "copy-address"
   | "copy-path"
   | "category"
@@ -204,6 +206,17 @@ export function DownloadContextMenu({
         break;
       case "extract":
         void extract(item);
+        break;
+      case "verify":
+        // The window opens on this file, with the hash the reader saved for
+        // it, if they saved one.
+        verifyOpenWindow({
+          path: item.dest,
+          expected: item.expectedChecksum ?? null,
+          downloadId: item.id,
+        }).catch((failure: unknown) => {
+          reportError(describeError(failure));
+        });
         break;
       case "copy-address":
         void copyAddress();
@@ -376,6 +389,17 @@ function rowsFor(
         single.torrent !== undefined ||
         single.status !== "completed" ||
         !isArchive(single.fileName),
+    },
+    {
+      command: "verify",
+      label: "Verify file…",
+      icon: <CheckGlyph className="size-3.5" />,
+      // A finished file is on disk and can be read; a torrent row names a
+      // folder, and a running file has no last byte yet.
+      disabled:
+        single === null ||
+        single.torrent !== undefined ||
+        single.status !== "completed",
     },
     "separator",
     {

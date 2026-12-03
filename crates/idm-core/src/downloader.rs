@@ -153,6 +153,9 @@ pub struct DownloadInfo {
     pub category: Option<String>,
     /// The note the user typed for this download, when they typed one.
     pub description: Option<String>,
+    /// The hash the reader expects this file to have, when they gave one.
+    /// It is what an automatic check after the download compares against.
+    pub expected_checksum: Option<String>,
     /// The number of connections this host allowed the last time it was
     /// asked, when it was asked before.
     pub learned_connections: Option<u32>,
@@ -335,6 +338,10 @@ pub struct Download {
     /// with the index, so the list looks the same after a restart.
     category: Mutex<Option<String>>,
     description: Mutex<Option<String>>,
+    /// The hash the reader expects the finished file to have. It is the
+    /// download's own metadata, kept with the index, so a restart still knows
+    /// what to check the file against.
+    expected_checksum: Mutex<Option<String>>,
     last_emit: Mutex<Instant>,
     /// What each connection has taken, and when, for the pacing rules.
     pace: Mutex<crate::pace::Watch>,

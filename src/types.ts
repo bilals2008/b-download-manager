@@ -47,6 +47,8 @@ export interface DownloadInfo {
   category: string | null;
   /** A note kept with the download. */
   description: string | null;
+  /** The hash the reader expects the finished file to have. */
+  expectedChecksum?: string | null;
   /** The connections this host allowed the last time it was asked. */
   learnedConnections?: number | null;
   /** The country of the answering server, as a two-letter code. */

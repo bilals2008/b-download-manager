@@ -72,6 +72,8 @@ export interface Download {
   resumable: boolean | null;
   /** A note kept with the download. */
   description: string | null;
+  /** The hash the reader expects the finished file to have, when they gave one. */
+  expectedChecksum?: string | null;
   /** The media job this row came from, when it did not come from the engine. */
   mediaJob?: number;
   /** The info hash of the torrent this row stands for, when it is one. */

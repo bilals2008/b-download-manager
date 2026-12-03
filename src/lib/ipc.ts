@@ -435,6 +435,8 @@ export interface EngineSettings {
   extractAfterDone: boolean;
   /** Whether the archive is removed after a clean unpack. */
   deleteArchiveAfterExtract: boolean;
+  /** Whether a finished file is hashed automatically. */
+  verifyAfterDone: boolean;
   clipboardCapture: boolean;
   /** The DNS the engine asks names with. */
   dns: DnsSettings;
@@ -548,6 +550,11 @@ export function setBrowserFolder(folder: string): Promise<string> {
 /** Whether a finished archive is unpacked beside itself. */
 export function setExtractAfterDone(on: boolean): Promise<boolean> {
   return invoke<boolean>("set_extract_after_done", { on });
+}
+
+/** Whether a finished file is hashed automatically. */
+export function setVerifyAfterDone(on: boolean): Promise<boolean> {
+  return invoke<boolean>("set_verify_after_done", { on });
 }
 
 /** Whether the archive is removed once it was unpacked cleanly. */

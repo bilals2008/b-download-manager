@@ -152,6 +152,16 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
           />
         </SettingRow>
         <SettingRow
+          settingId="setting-verify-after-done"
+          label="Check checksums of finished files"
+        >
+          <Switch
+            label="Check checksums of finished files"
+            checked={settings.verifyAfterDone}
+            onChange={(checked) => onChange("verifyAfterDone", checked)}
+          />
+        </SettingRow>
+        <SettingRow
           settingId="setting-completion-sound"
           label="Play a sound when a download finishes"
         >

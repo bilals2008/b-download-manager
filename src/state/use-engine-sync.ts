@@ -17,6 +17,7 @@ import {
   setShowProgressOnStart,
   setShowVideoWindowOnStart,
   setSpeedLimit,
+  setVerifyAfterDone,
 } from "@/lib/ipc";
 import { loadSettings, saveSettings, syncEngineSettings } from "@/lib/settings";
 
@@ -70,6 +71,9 @@ export function useEngineSync() {
         settings.deleteArchiveAfterExtract,
       ).catch(() => {
         // As above.
+      });
+      void setVerifyAfterDone(settings.verifyAfterDone).catch(() => {
+        // As above; a finished file is simply not checked this run.
       });
       void setBrowserFolder(settings.defaultFolder).catch(() => {
         // As above; the browser hand-over falls back to the Downloads folder.

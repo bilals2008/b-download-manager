@@ -178,6 +178,27 @@ pub(crate) fn set_download_meta(
     actions::set_meta(&app, &state, id, category, description)
 }
 
+/// Record the hash the reader expects the finished file to have.
+///
+/// The value is metadata: it is kept with the index, shown in the row's
+/// details, and compared against when the file is verified — automatically
+/// after the download, or when the reader asks. An empty value forgets it, so
+/// a hash pasted by mistake can be taken back.
+#[tauri::command]
+pub(crate) fn set_expected_checksum(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u64,
+    checksum: Option<String>,
+) -> Result<Option<String>, String> {
+    let download = state.get(id).ok_or("unknown download")?;
+    download.set_expected_checksum(checksum);
+    state.save_index();
+    let value = download.expected_checksum();
+    let _ = app.emit(UPDATE_EVENT, download.info());
+    Ok(value)
+}
+
 /// Point a download at another file, moving the file or its parts with it.
 ///
 /// `conflict` is the answer to the File Exists question; a taken name is not

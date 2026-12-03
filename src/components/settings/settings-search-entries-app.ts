@@ -407,6 +407,27 @@ export const PAGE_ENTRIES_APP: readonly SettingsCatalogEntry[] = [
     ],
   },
   {
+    id: "setting-verify-after-done",
+    page: "downloads",
+    section: "When a download finishes",
+    title: "Check checksums of finished files",
+    description:
+      "Compares a saved expected hash with the file, or calculates one.",
+    keywords: [
+      "checksum",
+      "hash",
+      "sha256",
+      "sha-256",
+      "sha512",
+      "md5",
+      "verify",
+      "integrity",
+      "corrupt",
+      "damaged",
+      "finished",
+    ],
+  },
+  {
     id: "setting-default-folder",
     page: "save-locations",
     section: "Default folder",

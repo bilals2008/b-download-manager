@@ -110,6 +110,19 @@ impl Reporter for AppReporter {
                 crate::extract::extract_automatically(app, id).await;
             });
         }
+
+        // A finished file is checked when the reader asked for it. The read
+        // runs on a blocking thread of its own; this report is what delivers
+        // the state of every download and must not wait for it.
+        if info.status == Status::Completed
+            && self
+                .0
+                .state::<AppState>()
+                .engine_settings()
+                .verify_after_done
+        {
+            crate::verify::verify_automatically(self.0.clone(), info.id);
+        }
     }
 }
 

@@ -96,6 +96,11 @@ pub struct EngineSettings {
     pub extract_after_done: bool,
     /// Whether the archive is removed once it was unpacked cleanly.
     pub delete_archive_after_extract: bool,
+    /// Whether a finished file is hashed automatically. When the reader gave
+    /// an expected hash for the download, the file is compared against it;
+    /// otherwise the hash is only calculated. Off by default: reading every
+    /// finished file again is real disk work.
+    pub verify_after_done: bool,
     /// Which DNS answers names, and whether the system's may answer when
     /// the chosen one cannot be reached. The engine applies it to every
     /// client it builds — downloads, the grabber, video tracks, the update
@@ -181,6 +186,7 @@ impl Default for EngineSettings {
             clipboard_capture: false,
             extract_after_done: false,
             delete_archive_after_extract: false,
+            verify_after_done: false,
             dns: idm_core::net::DnsSettings::default(),
             proxy_script: String::new(),
             network_adapter: String::new(),
