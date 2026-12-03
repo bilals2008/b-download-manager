@@ -139,6 +139,10 @@ export function AddDownloadDialog({
     categoryRows,
     showProblem,
     details,
+    ruleMatch,
+    ruleAction,
+    ruleQueue,
+    ruleActions,
   } = useAddDownloadForm({ open, onClose, seedUrl });
 
   // The files a page names, drawn as the same rows as its qualities.
@@ -352,6 +356,31 @@ export function AddDownloadDialog({
                 </p>
               ) : null}
             </div>
+          </div>
+        ) : null}
+
+        {/* What the saved smart rules would do with this link, said before
+            anything starts. The engine makes the same decision when the start
+            arrives; this is the preview, not a second opinion. */}
+        {valid && !videoPage && ruleMatch?.ruleId ? (
+          <div
+            role="status"
+            className="rounded-chrome bg-chrome-canvas px-3 py-2.5"
+          >
+            <p className="flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text">
+              <FolderGlyph className="mt-px size-3.5 shrink-0 text-chrome-muted" />
+              <span className="min-w-0 break-words">
+                <span className="font-medium">
+                  Smart rule “{ruleMatch.ruleName}” applies.
+                </span>{" "}
+                {ruleActions.length > 0
+                  ? `${ruleActions.join(" · ")}.`
+                  : "It matches, but changes nothing."}
+              </span>
+            </p>
+            <p className="mt-1 text-chrome-micro text-chrome-muted">
+              Existing downloads are not moved.
+            </p>
           </div>
         ) : null}
 
@@ -614,6 +643,13 @@ export function AddDownloadDialog({
               </span>
             </button>
           </Tooltip>
+          {ruleAction?.folder && !videoPage ? (
+            <p className="mt-1.5 break-all text-chrome-micro text-chrome-muted">
+              The smart rule saves it in{" "}
+              <span className="font-mono">{ruleAction.folder}</span> instead of
+              this folder.
+            </p>
+          ) : null}
           {destination && !destination.folderExists ? (
             <p className="mt-1.5 text-chrome-micro text-chrome-muted">
               This folder does not exist yet. It will be created.
@@ -646,13 +682,16 @@ export function AddDownloadDialog({
                 Download later
               </p>
               <p className="text-chrome-micro text-chrome-muted">
-                Add it to the queue instead of starting it now.
+                {ruleQueue && !videoPage
+                  ? "A smart rule adds it to the queue."
+                  : "Add it to the queue instead of starting it now."}
               </p>
             </div>
             <Switch
               label="Download later"
               checked={downloadLater}
               onChange={setDownloadLater}
+              disabled={ruleQueue && !videoPage}
             />
           </div>
         ) : null}

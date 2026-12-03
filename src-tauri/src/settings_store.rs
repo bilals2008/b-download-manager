@@ -66,6 +66,10 @@ pub struct EngineSettings {
     pub default_folder: String,
     /// The folder each category saves to, in the order a file name is matched.
     pub categories: Vec<CategoryRule>,
+    /// The reader's smart rules. Each one decides the folder, queue, category
+    /// and speed of a new download whose type, site and size it matches. An
+    /// older file has no field here, which is the old behaviour: no rules.
+    pub smart_rules: Vec<crate::rules::SmartRule>,
     /// Connections a browser hand-over gets, since it has no dialog to ask.
     pub default_connections: u32,
     /// Connections the whole application may hold open at once.
@@ -173,6 +177,7 @@ impl Default for EngineSettings {
             version: VERSION,
             default_folder: String::new(),
             categories: Vec::new(),
+            smart_rules: Vec::new(),
             default_connections: 8,
             max_connections: 32,
             speed_limit_enabled: false,
@@ -287,6 +292,7 @@ pub fn sanitize(mut settings: EngineSettings) -> EngineSettings {
     settings.schedule = settings.schedule.clone().sanitized();
     settings.retries = settings.retries.clamp(1, 50);
     settings.open_when_done = settings.open_when_done.trim().to_string();
+    settings.smart_rules = crate::rules::normalize(settings.smart_rules);
     settings.torrent_upload_kbps = settings.torrent_upload_kbps.min(MAX_TORRENT_UPLOAD_KBPS);
     // A ratio that is not a number would make the comparison that stops a
     // job false forever, which is the trap a hand-edited file sets: it reads

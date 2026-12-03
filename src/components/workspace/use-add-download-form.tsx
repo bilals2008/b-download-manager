@@ -46,7 +46,9 @@ import {
   parseDriveLink,
 } from "@/lib/drive";
 import { useDownloads } from "@/state/download-store";
+import { useDestinationHint } from "@/components/workspace/use-destination-hint";
 import { useLinkInspection } from "@/components/workspace/use-link-inspection";
+import { useSmartRulePreview } from "@/components/workspace/use-smart-rule-preview";
 import { usePageVideo } from "@/components/workspace/use-page-video";
 import {
   isPlaylistUrl,
@@ -359,6 +361,15 @@ export function useAddDownloadForm({
   )?.icon;
   const target =
     folder.trim() && name.trim() ? joinPath(folder.trim(), name.trim()) : "";
+  const probedSize = probe.kind === "ready" ? probe.total : null;
+  const rulePreview = useSmartRulePreview({
+    open,
+    valid,
+    address,
+    name,
+    size: probedSize,
+    setDownloadLater,
+  });
 
   // A page that plays a video is read here, not in a window of its own: the
   // dialog draws the qualities, in the same list the panel shows.
@@ -412,31 +423,8 @@ export function useAddDownloadForm({
     [valid, allDownloads, address],
   );
 
-  // Announce an existing file before the second click replaces it. The check
-  // is a debounce, so the engine is not asked for every letter of the address.
-  useEffect(() => {
-    setDestination(null);
-    if (!open || !isDesktop() || !target) {
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      inspectDestination(target)
-        .then((answer) => {
-          if (active) {
-            setDestination(answer);
-          }
-        })
-        .catch(() => {
-          // A half-typed folder is not an error yet; Download checks again
-          // and shows what the engine says.
-        });
-    }, 400);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [open, target]);
+  // Announce an existing file before the second click replaces it.
+  useDestinationHint({ open, target, setDestination });
 
   function reset() {
     setUrl("");
@@ -531,6 +519,7 @@ export function useAddDownloadForm({
         fileName: chosenName,
         category,
         savePath: chosenFolder,
+        size: probedSize ?? undefined,
         referer: referer || undefined,
         queue: downloadLater,
         driveExport: driveDocument ? driveExport : undefined,
@@ -790,5 +779,6 @@ export function useAddDownloadForm({
     sizeLabel,
     resumeLabel,
     details,
+    ...rulePreview,
   };
 }

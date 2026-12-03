@@ -101,6 +101,7 @@ export function buildMenus(
       { command: "find", label: "Find", shortcut: key("find") },
       { command: "find-next", label: "Find Next", shortcut: key("find-next") },
       { command: "scheduler", label: "Scheduler..." },
+      { command: "smart-rules", label: "Smart rules..." },
       "separator",
       { command: "options", label: "Options...", shortcut: key("options") },
       "separator",

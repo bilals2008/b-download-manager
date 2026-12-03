@@ -297,6 +297,8 @@ pub fn add(app: &AppHandle, state: &AppState, body: &[u8]) -> (u16, Value) {
             target,
             StartOptions {
                 connections: Some(connections),
+                // A batch has no probe, so no size: a size rule cannot match.
+                size: None,
                 referer: referer.clone(),
                 queue,
                 category: clean_category(&item.category),

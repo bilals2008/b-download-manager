@@ -25,6 +25,8 @@ pub(crate) struct StartRequest {
     pub url: String,
     pub dest: String,
     pub connections: Option<u32>,
+    /// The size the add dialog's probe found, when it found one.
+    pub size: Option<u64>,
     pub referer: Option<String>,
     pub queue: Option<bool>,
     pub category: Option<String>,
@@ -54,6 +56,7 @@ pub(crate) fn start_download(
         PathBuf::from(request.dest.trim()),
         actions::StartOptions {
             connections: request.connections,
+            size: request.size,
             referer: request.referer,
             queue: request.queue.unwrap_or(false),
             category: request.category,

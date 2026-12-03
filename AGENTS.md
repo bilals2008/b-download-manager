@@ -136,6 +136,7 @@ Do not ship these. They are the tells of generic AI-generated UI:
  
 - Design tokens: `src/index.css`
 - What's New content: `WHATS_NEW.md`
+- Smart download rules: `docs/SMART-RULES.md`
 - Toolbar pack format: `docs/TOOLBARS.md`
 - shadcn/ui themes: https://ui.shadcn.com/themes
 - tweakcn theme editor: https://tweakcn.com

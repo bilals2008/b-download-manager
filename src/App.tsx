@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ScheduleDialog } from "@/components/queue/schedule-dialog";
+import { RulesDialog } from "@/components/rules/rules-dialog";
 import { arrangeKey } from "@/components/shell/arrange";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import type { SettingsPageId } from "@/components/settings/settings-nav";
@@ -96,6 +97,9 @@ export default function App() {
   // The scheduler is a window of its own, the way a download manager's is:
   // the rule is edited there, not hunted for inside the options pages.
   const [schedulerOpen, setSchedulerOpen] = useState(false);
+  // The smart rules are a manager of their own, reached from Downloads: they
+  // decide new starts, not the list, so they do not belong inside Options.
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -133,6 +137,7 @@ export default function App() {
     torrent.open ||
     settingsOpen ||
     schedulerOpen ||
+    rulesOpen ||
     aboutOpen ||
     tipsOpen ||
     updateOpen ||
@@ -545,6 +550,9 @@ export default function App() {
       case "scheduler":
         setSchedulerOpen(true);
         break;
+      case "smart-rules":
+        setRulesOpen(true);
+        break;
       case "help-scheduler-queues":
         // The rule lives on the Downloads page, beside the connections and the
         // completion choices it acts with.
@@ -707,6 +715,9 @@ export default function App() {
       />
       {schedulerOpen ? (
         <ScheduleDialog onClose={() => setSchedulerOpen(false)} />
+      ) : null}
+      {rulesOpen ? (
+        <RulesDialog open onClose={() => setRulesOpen(false)} />
       ) : null}
       <AboutDialog
         open={aboutOpen}

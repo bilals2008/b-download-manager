@@ -31,6 +31,7 @@ export type ShellCommand =
   | "queue"
   | "mini-panel"
   | "scheduler"
+  | "smart-rules"
   | "start-queue"
   | "stop-queue"
   | "speed-limiter-on"

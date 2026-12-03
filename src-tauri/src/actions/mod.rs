@@ -48,6 +48,9 @@ const THE_STORAGE_IS_NOT_READY: &str = "the application's storage folder is not 
 pub struct StartOptions {
     /// The number of ranges, or the engine default.
     pub connections: Option<u32>,
+    /// The size the add dialog's probe reported. `None` means nobody knows it
+    /// yet, so a size condition in a smart rule cannot match.
+    pub size: Option<u64>,
     /// The page the link was on, when the browser knew it.
     pub referer: Option<String>,
     /// Start the rows in the queue instead of starting the transfer now.
@@ -290,11 +293,35 @@ pub fn start(
         ));
     }
 
+    // A smart rule reads the final address and the file name before the
+    // destination is settled: it may send this download to a folder of its
+    // own, record a category, hold it in the queue and cap its speed. It
+    // changes this start only — nothing already on disk is moved.
+    let decision = crate::rules::decide(
+        &state.engine_settings().smart_rules,
+        &crate::rules::Facts::of(&url, &dest, options.size),
+    );
+    if decision.rule_id.is_some() {
+        idm_core::log::write("info", "a smart rule decided this start");
+    }
+    let rule = decision.action;
+
     // A category with a folder of its own is applied before the destination is
     // checked, so the File Exists question is asked about the file that will
     // really be written.
-    let (dest, category) =
+    let (mut dest, mut category) =
         category_destination(state, dest, options.category, options.use_category_folder);
+    // The rule's own folder is the last word on where the file goes, and a
+    // category it names is the one the download is filed under.
+    if !rule.folder.is_empty() {
+        if let Some(name) = dest.file_name().map(|name| name.to_os_string()) {
+            dest = PathBuf::from(&rule.folder).join(name);
+        }
+    }
+    if !rule.category.is_empty() {
+        category = Some(rule.category.clone());
+    }
+    let queue = options.queue || rule.queue;
 
     // The check and the insert are one step: two starts that both found the
     // name free would otherwise write over each other's part files.
@@ -322,13 +349,23 @@ pub fn start(
         url,
         dest.clone(),
         Some(&work_dir),
-        connections(options.connections, service_connections),
+        connections(
+            if rule.connections > 0 {
+                Some(rule.connections)
+            } else {
+                options.connections
+            },
+            service_connections,
+        ),
         state.limits().proxy().as_deref(),
         options.referer.as_deref(),
     )
     .map_err(|message| refused("invalid", message, &dest))?;
     download.set_meta(category, options.description);
     download.set_allow_replace(replace);
+    if rule.speed_limit > 0 {
+        download.set_speed_limit(rule.speed_limit);
+    }
 
     state.insert(download.clone());
     state.save_index();
@@ -338,7 +375,7 @@ pub fn start(
     // spawned: the queue starts it the same way a paused one is started. The
     // row joins the waiting order here, because Start Queue only knows the
     // downloads the order names.
-    if options.queue {
+    if queue {
         state.queue().enqueue(id);
         state.save_queue();
         announce(app, &download);

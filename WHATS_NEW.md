@@ -8,6 +8,17 @@
   section for its own version, and the release page uses the same words.
 -->
 
+## 2.3.0 — 3 December 2026
+
+### Rules that file downloads for you
+
+- Downloads → Smart rules decides where a new file goes by its type, its site or its size.
+- A rule can choose the folder, the category, the queue and the speed for a matching download, and each rule can be turned on or off.
+- Try any link, name and size before saving, and see the rule that matches, the conditions it passed and what it will do.
+- When more than one rule matches, the one higher in the list wins, and the test says which other rules matched too.
+- A link whose size is not known is never treated as small or large.
+- The Add URL window says which rule applies before anything starts, and files already in your list are never moved.
+
 ## 2.2.0 — 2 December 2026
 
 ### Check a file is really the file

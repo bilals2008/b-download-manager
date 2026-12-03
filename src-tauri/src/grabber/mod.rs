@@ -490,6 +490,8 @@ pub async fn grabber_download(
             target,
             StartOptions {
                 connections: Some(connections),
+                // A grabber has no probe, so no size: a size rule cannot match.
+                size: None,
                 referer: referer.clone(),
                 queue,
                 category: batch::clean_category(&item.category),

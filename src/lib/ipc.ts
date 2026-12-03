@@ -75,6 +75,8 @@ export interface StartDownloadInput {
   url: string;
   dest: string;
   connections?: number;
+  /** The size the probe found, so a smart rule can read it. */
+  size?: number | null;
   referer?: string;
   /** Add the row to the queue instead of starting it now. */
   queue?: boolean;
@@ -114,6 +116,7 @@ export function startDownload(input: StartDownloadInput): Promise<StartOutcome> 
       url: input.url,
       dest: input.dest,
       connections: input.connections ?? null,
+      size: input.size ?? null,
       referer: input.referer?.trim() || null,
       queue: input.queue ?? false,
       category: input.category?.trim() || null,

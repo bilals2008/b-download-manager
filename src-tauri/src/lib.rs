@@ -22,6 +22,7 @@ mod prefs;
 mod progress;
 mod proxy;
 mod queue;
+mod rules;
 
 mod schedule;
 mod settings_store;
@@ -50,6 +51,7 @@ use state::AppState;
 pub(crate) use commands::downloads::*;
 pub(crate) use commands::preferences::*;
 pub(crate) use commands::queue::*;
+pub(crate) use commands::rules::*;
 pub(crate) use commands::system::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -337,6 +339,9 @@ pub fn run() {
             video_button_settings,
             set_browser_theme,
             set_category_rules,
+            smart_rules,
+            set_smart_rules,
+            preview_smart_rules,
             saved_settings,
             browser_status,
             folder_status,
