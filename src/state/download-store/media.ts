@@ -56,21 +56,26 @@ export function useMediaRows(
         status: job.downloading ? "running" : "paused",
       });
       const { dir, base } = splitPath(job.dest ?? "");
-      const fileName = base || job.title || `Media ${job.job}`;
+      // A queued entry of a list has no destination yet: the name it was
+      // registered under is what the row shows until its page is read.
+      const fileName =
+        base || job.title || job.plannedName || `Media ${job.job}`;
       const status: Download["status"] = job.done
         ? "completed"
         : job.error
           ? "error"
           : job.downloading
             ? "downloading"
-            : job.stage === "Stopped"
-              ? "stopped"
-              : "paused";
+            : job.queued
+              ? "queued"
+              : job.stage === "Stopped"
+                ? "stopped"
+                : "paused";
       return {
         id,
         mediaJob: job.job,
         fileName,
-        url: job.pageUrl || job.title,
+        url: job.pageUrl || job.plannedName || job.title,
         // The finished name decides, so a sound saved as MP3 is Music, not
         // Video, and a custom rule claiming the type is respected.
         category: categoryOfFile(fileName, categories.current),
@@ -129,6 +134,9 @@ export function useMediaRows(
           return (
             job.downloading ||
             job.done ||
+            // A chosen video is a row the moment the list is queued, even
+            // though its page has not been read and it has no destination.
+            job.queued ||
             job.stage === "Stopped" ||
             // A job that never started has no destination. A page that could
             // not be read is a failure of the quality list, not a download:
@@ -140,7 +148,7 @@ export function useMediaRows(
         const next = shown
           .map(
             (job) =>
-              `${job.job}:${job.state}:${job.downloaded}:${job.fraction}:${job.error ?? ""}:${job.stage ?? ""}`,
+              `${job.job}:${job.state}:${job.downloaded}:${job.fraction}:${job.error ?? ""}:${job.stage ?? ""}:${job.queued}:${job.plannedName ?? ""}`,
           )
           .join("|");
         const merge = (current: WorkspaceState): WorkspaceState => {

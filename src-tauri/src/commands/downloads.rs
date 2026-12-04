@@ -279,7 +279,7 @@ pub(crate) fn remove_download(
     }
     // A row that leaves the list leaves the queue with it, or the order would
     // name a download Start Queue can no longer find.
-    state.queue().dequeue(id);
+    state.queue().dequeue(id as i64);
     state.save_queue();
     state.remove(id);
     state.save_index();

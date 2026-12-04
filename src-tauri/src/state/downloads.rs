@@ -76,7 +76,7 @@ impl AppState {
     /// with a message, never a retry loop. When the queue is stopped, the rows
     /// it was running stay in the order and Start Queue picks them up again.
     pub fn queue_on_finished(&self, app: &tauri::AppHandle, id: u64) {
-        if !self.queue().on_finished(id) {
+        if !self.queue().on_finished(id as i64) {
             return;
         }
         let leave_order = match self.get(id).map(|download| download.status()) {
@@ -85,7 +85,7 @@ impl AppState {
             _ => self.queue().is_active(),
         };
         if leave_order {
-            self.queue().dequeue(id);
+            self.queue().dequeue(id as i64);
         }
         // A queue that has nothing left to run is finished, and says so: the
         // panel stops offering Stop for a queue that is not moving.
@@ -153,24 +153,48 @@ impl AppState {
     /// back with the order so a restart is the same queue.
     pub fn restore_queue(&self) {
         let preferences = self.preferences();
-        let mut valid: Vec<u64> = Vec::new();
-        for id in preferences.queue_order {
-            let Some(download) = self.get(id) else {
-                continue;
-            };
-            if matches!(download.status(), Status::Completed) {
-                continue;
+        let mut valid: Vec<i64> = Vec::new();
+        for row in preferences.queue_order {
+            // A negative row is a video job; the rest are engine downloads.
+            match crate::queue::media_job_of(row) {
+                Some(job) => {
+                    let Some(media) = self.media_job(job) else {
+                        continue;
+                    };
+                    if media.done {
+                        continue;
+                    }
+                    self.update_media_job(job, |job| job.queued = true);
+                    valid.push(row);
+                }
+                None => {
+                    let Some(download) = self.get(row as u64) else {
+                        continue;
+                    };
+                    if matches!(download.status(), Status::Completed) {
+                        continue;
+                    }
+                    download.set_status(Status::Queued);
+                    download.save_manifest();
+                    valid.push(row);
+                }
             }
-            download.set_status(Status::Queued);
-            download.save_manifest();
-            valid.push(id);
         }
         // A row the index still calls queued but the saved order lost (an
         // older build, or a file written by hand) waits at the end rather
         // than disappearing from both views.
         for download in self.list() {
-            if download.status() == Status::Queued && !valid.contains(&download.id) {
-                valid.push(download.id);
+            let row = download.id as i64;
+            if download.status() == Status::Queued && !valid.contains(&row) {
+                valid.push(row);
+            }
+        }
+        // The same for a video that was parked, saved by a build whose order
+        // could not name it.
+        for media in self.media_jobs_snapshot() {
+            let row = crate::queue::media_row(media.id);
+            if media.queued && !media.done && !valid.contains(&row) {
+                valid.push(row);
             }
         }
         self.queue().set_order(valid);

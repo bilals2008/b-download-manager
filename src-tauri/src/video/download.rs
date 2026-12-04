@@ -216,7 +216,10 @@ pub fn start(
         audio_format: request.audio_format.clone(),
     };
     let app_state = app.state::<AppState>();
-    app_state.update_media_job(job.id, |job| {
+    // A new run gets a new generation and shares the job's one gate: a run
+    // that replaced this one cannot write over it, and this run waits for the
+    // one it replaced to let go of the track files.
+    let (epoch, gate) = app_state.begin_media_run(job.id, |job| {
         job.downloading = true;
         job.done = false;
         job.error = None;
@@ -245,10 +248,17 @@ pub fn start(
     let app = app.clone();
     let dest_clone = dest.clone();
     tauri::async_runtime::spawn(async move {
+        let _held = gate.lock_owned().await;
+        // A run that was stopped or replaced while it waited has nothing to do:
+        // the newer request owns the files and the row.
+        if app.state::<AppState>().media_epoch(job_id) != Some(epoch) {
+            return;
+        }
         run(
-            &app, job, request, dest_clone, work_dir, delivery, control, false,
+            &app, job, request, dest_clone, work_dir, delivery, control, false, epoch,
         )
         .await;
+        super::queued::finished(&app, job_id, epoch);
     });
 
     Ok(Started {
@@ -344,7 +354,8 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
 
     let control = TrackControl::new();
     let dest_text = dest.to_string_lossy().to_string();
-    app.state::<AppState>().update_media_job(job.id, |job| {
+    let state = app.state::<AppState>();
+    let (epoch, gate) = state.begin_media_run(job.id, |job| {
         job.downloading = true;
         job.done = false;
         job.error = None;
@@ -354,7 +365,8 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
         job.stage = Some("Starting".to_string());
         job.control = Some(control.clone());
     });
-    app.state::<AppState>().save_media_index();
+    state.save_media_index();
+    drop(state);
 
     show_progress(app, job.id);
 
@@ -362,7 +374,12 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
     let id = job.id;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        run(&app, job, request, dest, work_dir, delivery, control, true).await;
+        let _held = gate.lock_owned().await;
+        if app.state::<AppState>().media_epoch(id) != Some(epoch) {
+            return;
+        }
+        run(&app, job, request, dest, work_dir, delivery, control, true, epoch).await;
+        super::queued::finished(&app, id, epoch);
     });
 
     Ok(Started {

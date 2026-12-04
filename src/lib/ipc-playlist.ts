@@ -29,14 +29,20 @@ export function playlistList(url: string): Promise<PlaylistList> {
   return invoke<PlaylistList>("playlist_list", { url });
 }
 
+/** One chosen video: its page, and the title its row shows at once. */
+export interface ChosenVideo {
+  url: string;
+  title: string;
+}
+
 /** Queue the chosen videos, each at the quality at or below `maxHeight`. */
 export function playlistQueue(
-  urls: string[],
+  videos: ChosenVideo[],
   folder: string,
   maxHeight: number | null,
 ): Promise<PlaylistReport> {
   return invoke<PlaylistReport>("playlist_queue", {
-    urls,
+    videos,
     folder,
     maxHeight,
   });

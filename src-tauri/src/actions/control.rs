@@ -53,7 +53,7 @@ pub(super) fn delete_file_of(state: &AppState, id: u64) -> Result<(), String> {
 /// its rows with [`hold`], so they wait for the next Start Queue instead.
 pub fn pause(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
     hold(app, state, id)?;
-    state.queue().dequeue(id);
+    state.queue().dequeue(id as i64);
     state.save_queue();
     state.queue().announce(app);
     // The slot this row freed is a slot the next waiting download can use.
@@ -98,6 +98,13 @@ pub fn resume(
     let info = download.info();
     if info.status == Status::Completed {
         return Err("this download has already finished".to_string());
+    }
+    // A row started by hand is not waiting any more: it leaves the order, so
+    // the list and the queue panel cannot disagree about what runs next.
+    if !queue_managed && state.queue().snapshot().order.contains(&(id as i64)) {
+        state.queue().dequeue(id as i64);
+        state.save_queue();
+        state.queue().announce(app);
     }
 
     download.control.resume();

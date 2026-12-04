@@ -13,7 +13,7 @@ use crate::state::AppState;
 /// one is started. A finished row has nothing left to queue.
 pub fn queue(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
     queue_row(state, id)?;
-    state.queue().enqueue(id);
+    state.queue().enqueue(id as i64);
     state.save_queue();
     if let Some(download) = state.get(id) {
         announce(app, &download);
@@ -52,7 +52,7 @@ pub(super) fn queue_row(state: &AppState, id: u64) -> Result<(), String> {
 /// Take a queued download back out of the queue and leave it paused.
 pub fn dequeue(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
     dequeue_row(state, id)?;
-    state.queue().dequeue(id);
+    state.queue().dequeue(id as i64);
     state.save_queue();
     if let Some(download) = state.get(id) {
         announce(app, &download);
@@ -97,11 +97,14 @@ pub fn stop_queue(app: &AppHandle, state: &AppState) -> Result<(), String> {
     Ok(())
 }
 
-/// Move a queued download to a new position (0 = first).
-pub fn set_queue_position(state: &AppState, id: u64, position: u32) -> Result<(), String> {
+/// Move a queued row to a new position (0 = first).
+///
+/// The row is either an engine download or a video job (a negative id), and a
+/// move never changes what the row is doing — only where it waits.
+pub fn set_queue_position(state: &AppState, row: i64, position: u32) -> Result<(), String> {
     state
         .queue()
-        .reorder(id, position as usize)
+        .reorder(row, position as usize)
         .map_err(|error| error.to_string())?;
     state.save_queue();
     Ok(())

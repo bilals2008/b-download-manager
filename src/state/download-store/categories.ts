@@ -278,10 +278,11 @@ export function useCategories({
 
   /** Park rows in the queue. A finished row has nothing left to wait for. */
   function queue(ids: number[]) {
+    // A video row is a queue row too: the command takes the row's id and the
+    // backend routes a negative one to the video job it names.
     const changed = latest.current.downloads.filter(
       (item) =>
         ids.includes(item.id) &&
-        !item.mediaJob &&
         item.torrent === undefined &&
         item.status !== "completed" &&
         item.status !== "queued",
@@ -307,7 +308,6 @@ export function useCategories({
     const changed = latest.current.downloads.filter(
       (item) =>
         ids.includes(item.id) &&
-        !item.mediaJob &&
         item.torrent === undefined &&
         item.status === "queued",
     );

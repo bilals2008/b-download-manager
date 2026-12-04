@@ -145,7 +145,13 @@ export function usePlaylist({
     try {
       const settings = loadSettings();
       const target = playlistTarget(folder, list.title, settings.multiItemFolder);
-      const answer = await playlistQueue(chosen, target, maxHeight);
+      // The title goes with the page: the row has a name before the video's
+      // own page is read, so the whole selection is visible at once.
+      const videos = chosen.map((url) => ({
+        url,
+        title: list.entries.find((entry) => entry.url === url)?.title ?? "",
+      }));
+      const answer = await playlistQueue(videos, target, maxHeight);
       if (answer.queued === 0) {
         setError("No video was chosen.");
         return;

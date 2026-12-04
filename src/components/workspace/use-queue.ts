@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Download } from "@/lib/downloads";
 import { describeError, isDesktop } from "@/lib/errors";
+import { mediaCancel, mediaResume } from "@/lib/media";
 import {
   cancelDownload,
   dequeueDownload,
@@ -169,6 +170,11 @@ export function useQueue(
     [state?.order, runningIds, byId],
   );
 
+  // A video row has its own commands: the engine knows nothing about a media
+  // job, and resuming or stopping it through the engine would name a download
+  // that does not exist.
+  const mediaJobOf = (id: number) => byId.get(id)?.mediaJob;
+
   return {
     state,
     running,
@@ -182,13 +188,30 @@ export function useQueue(
     move: (id, position) => void run(() => setQueuePosition(id, position)),
     remove: (id) => void run(() => dequeueDownload(id)),
     // A row that starts now is not waiting for its turn any more, so it leaves
-    // the order before the engine resumes it.
-    startNow: (id) =>
+    // the order before it is started. A video row starts through its own job,
+    // which also takes it out of the order.
+    startNow: (id) => {
+      const job = mediaJobOf(id);
+      if (job !== undefined) {
+        void run(() => mediaResume(job));
+        return;
+      }
       void run(async () => {
         await dequeueDownload(id);
         await resumeDownload(id);
-      }),
-    pause: (id) => void run(() => pauseDownload(id)),
-    stopItem: (id) => void run(() => cancelDownload(id)),
+      });
+    },
+    pause: (id) => {
+      const job = mediaJobOf(id);
+      void run(() =>
+        job !== undefined ? mediaCancel(job) : pauseDownload(id),
+      );
+    },
+    stopItem: (id) => {
+      const job = mediaJobOf(id);
+      void run(() =>
+        job !== undefined ? mediaCancel(job) : cancelDownload(id),
+      );
+    },
   };
 }

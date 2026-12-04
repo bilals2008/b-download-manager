@@ -376,7 +376,7 @@ pub fn start(
     // row joins the waiting order here, because Start Queue only knows the
     // downloads the order names.
     if queue {
-        state.queue().enqueue(id);
+        state.queue().enqueue(id as i64);
         state.save_queue();
         announce(app, &download);
         state.queue().announce(app);

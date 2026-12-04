@@ -3,22 +3,23 @@
 //! `yt-dlp` is asked for the flat list only: each entry's own page, title and
 //! length, with no video resolved yet. The helper's answer is bounded, so a
 //! channel with thousands of videos cannot fill the dialog or the memory.
-//! Starting the chosen entries reuses the same media jobs and downloads the
-//! ordinary single-video path uses.
+//!
+//! The chosen entries become ordinary video jobs, one per video, registered
+//! before any page is read and put in the download queue at once. Nothing is
+//! started from this module directly: the queue starts each row in its turn,
+//! which is what keeps the list, the queue panel and the Scheduler in step.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use idm_core::media::Format;
 use idm_core::media::MediaKind;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
-use tokio::sync::Semaphore;
 
 use super::capture::DownloadRequest;
-use super::{MediaJobView, MediaState};
+use super::{MediaJob, MediaJobView, MediaState, PlannedDownload};
 use crate::bridge::dest;
 use crate::state::AppState;
 
@@ -56,6 +57,17 @@ pub struct PlaylistList {
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistReport {
     pub queued: usize,
+}
+
+/// One chosen video, as the dialog holds it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChosenVideo {
+    pub url: String,
+    /// The title the list showed, so the row has a name before its page is
+    /// read.
+    #[serde(default)]
+    pub title: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -179,7 +191,79 @@ pub async fn playlist_list(app: AppHandle, url: String) -> Result<PlaylistList, 
     })
 }
 
-/// Pick the best picture of one entry, no taller than the chosen quality.
+/// Register the chosen videos and put every one of them in the queue.
+///
+/// The rows exist before this answers: each chosen video is a job with a
+/// planned folder, name and quality, and a row in the queue order. Nothing
+/// waits for a page to be read here, so a list of twenty appears in the
+/// download list and in the queue panel as one selection instead of arriving
+/// one video at a time. The queue then starts them up to its own limit.
+#[tauri::command]
+pub async fn playlist_queue(
+    app: AppHandle,
+    videos: Vec<ChosenVideo>,
+    folder: String,
+    max_height: Option<u32>,
+) -> Result<PlaylistReport, String> {
+    if videos.is_empty() {
+        return Err("no video was chosen".to_string());
+    }
+    let base = if folder.trim().is_empty() {
+        app.path()
+            .download_dir()
+            .map_err(|error| format!("the save folder could not be found: {error}"))?
+    } else {
+        PathBuf::from(folder.trim())
+    };
+    // The list's own folder does not exist yet. The video start refuses a
+    // folder it cannot see, so make it before anything is queued.
+    std::fs::create_dir_all(&base)
+        .map_err(|error| format!("the folder could not be made: {error}"))?;
+
+    let state = app.state::<AppState>();
+    let folder = base.to_string_lossy().to_string();
+    let mut registered = Vec::with_capacity(videos.len());
+    for video in videos {
+        let title = dest::sanitize(&video.title)
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| "video".to_string());
+        // The job is inserted before `page_media_open` answers, so the row is
+        // real the moment the list is queued.
+        let Ok(id) = super::capture::page::page_media_open(
+            app.clone(),
+            video.url,
+            None,
+            Some(title.clone()),
+            Some(true),
+        )
+        .await
+        else {
+            continue;
+        };
+        state.update_media_job(id, |job| {
+            job.planned = Some(PlannedDownload {
+                folder: folder.clone(),
+                name: title,
+                max_height,
+            });
+        });
+        super::queued::enqueue_quiet(&state, id);
+        registered.push(id);
+    }
+    if registered.is_empty() {
+        return Err("none of the chosen videos could be registered".to_string());
+    }
+    let queued = registered.len();
+    // Choosing videos for the queue is a queue action: the scheduler is
+    // switched on, so the rows start up to its limit and Stop Queue has
+    // something to hold. Without this the selection would sit waiting for a
+    // button the reader was not told to press.
+    state.queue().set_active(true);
+    super::queued::wake(&app, &state);
+    Ok(PlaylistReport { queued })
+}
+
+/// The best picture of one entry, no taller than the chosen quality.
 fn pick(view: &MediaJobView, max_height: Option<u32>) -> Option<(String, Option<String>)> {
     let formats: HashMap<&str, &Format> = view
         .formats
@@ -215,130 +299,63 @@ fn consider(
     if max_height.is_some_and(|cap| height > cap) {
         return;
     }
-    if best.as_ref().map_or(true, |(top, _, _)| height > *top) {
+    if best.as_ref().is_none_or(|(top, _, _)| height > *top) {
         *best = Some((height, format.id.clone(), audio));
     }
 }
 
-/// Start the chosen videos. Every one becomes a row in the list before any
-/// manifest is read, so a long list fills at once instead of arriving one
-/// video at a time. Resolving and starting is then bounded to three at a time.
-#[tauri::command]
-pub fn playlist_queue(
-    app: AppHandle,
-    urls: Vec<String>,
-    folder: String,
-    max_height: Option<u32>,
-) -> Result<PlaylistReport, String> {
-    if urls.is_empty() {
-        return Err("no video was chosen".to_string());
-    }
-    let base = if folder.trim().is_empty() {
-        app.path()
-            .download_dir()
-            .map_err(|error| format!("the save folder could not be found: {error}"))?
-    } else {
-        PathBuf::from(folder.trim())
-    };
-    // The list's own folder does not exist yet. The video start below refuses
-    // a folder it cannot see, so make it before anything is queued.
-    std::fs::create_dir_all(&base)
-        .map_err(|error| format!("the folder could not be made: {error}"))?;
-    let queued = urls.len();
-    tauri::async_runtime::spawn(async move {
-        // `page_media_open` inserts its job at once and resolves it in the
-        // background. Calling it for each address first is what makes the
-        // whole list appear together; the wait below is deliberately later.
-        let mut ids = Vec::with_capacity(urls.len());
-        for url in urls {
-            if let Ok(id) =
-                super::capture::page::page_media_open(app.clone(), url, None, None, Some(true))
-                    .await
-            {
-                ids.push(id);
-            }
-        }
-
-        let limit = Arc::new(Semaphore::new(3));
-        for id in ids {
-            let app = app.clone();
-            let limit = limit.clone();
-            let folder = base.clone();
-            tauri::async_runtime::spawn(async move {
-                let Ok(permit) = limit.acquire().await else {
-                    return;
-                };
-                let state = app.state::<AppState>();
-                if start_one(&app, &state, id, &folder, max_height)
-                    .await
-                    .is_ok()
-                {
-                    // Keep the slot until this file is on its way, so three
-                    // downloads at a time is still the ceiling.
-                    while state.media_job(id).is_some_and(|job| job.downloading) {
-                        tokio::time::sleep(Duration::from_millis(500)).await;
-                    }
-                }
-                drop(permit);
-            });
-        }
-    });
-    Ok(PlaylistReport { queued })
-}
-
-/// Wait for one job's manifest, then start it into the list's folder.
-async fn start_one(
+/// Start a job the queue picked: choose its quality from the plan and begin.
+///
+/// The plan is what the dialog registered — the folder, the name and the
+/// quality ceiling — so the file lands where the reader chose even though the
+/// page was only read after the selection was made.
+pub fn start_planned(
     app: &AppHandle,
-    state: &AppState,
-    id: u64,
-    folder: &Path,
-    max_height: Option<u32>,
-) -> Result<(), String> {
-    let deadline = tokio::time::Instant::now() + TIMEOUT;
-    loop {
-        let job = state
-            .media_job(id)
-            .ok_or_else(|| "the video job is gone".to_string())?;
-        if job.state == MediaState::Ready {
-            break;
-        }
-        if job.state == MediaState::Failed {
-            return Err(job
-                .error
-                .clone()
-                .unwrap_or_else(|| "the video could not be read".to_string()));
-        }
-        if tokio::time::Instant::now() >= deadline {
-            return Err("the video took too long to read".to_string());
-        }
-        tokio::time::sleep(Duration::from_millis(350)).await;
+    job: &MediaJob,
+) -> Result<super::download::Started, String> {
+    if job.state != MediaState::Ready {
+        return Err("the manifest has not been read yet".to_string());
     }
-    let job = state
-        .media_job(id)
-        .ok_or_else(|| "the video job is gone".to_string())?;
+    let planned = job.planned.clone();
     let view = job.view();
-    let (video, audio) = pick(&view, max_height)
+    let (video, audio) = pick(&view, planned.as_ref().and_then(|plan| plan.max_height))
         .ok_or_else(|| "this video offers no downloadable quality".to_string())?;
-    let name = dest::sanitize(&view.title)
+    let name = planned
+        .as_ref()
+        .and_then(|plan| dest::sanitize(&plan.name))
         .filter(|name| !name.is_empty())
+        .or_else(|| dest::sanitize(&view.title))
         .unwrap_or_else(|| "video".to_string());
+    let folder = planned
+        .as_ref()
+        .map(|plan| plan.folder.trim().to_string())
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            job.request
+                .as_ref()
+                .map(|request| PathBuf::from(request.dest.trim()))
+                .filter(|path| !path.as_os_str().is_empty())
+        });
     super::download::start(
         app,
-        &job,
+        job,
         &DownloadRequest {
             video,
             audio,
             name: name.clone(),
-            dest: folder.to_string_lossy().to_string(),
+            dest: folder
+                .as_ref()
+                .map(|path| path.to_string_lossy().to_string())
+                .unwrap_or_default(),
             subtitle: None,
             subtitle_file: None,
             audio_format: None,
         },
-        Some(folder.to_path_buf()),
+        folder,
         name,
         false,
-    )?;
-    Ok(())
+    )
 }
 
 #[cfg(test)]
@@ -363,6 +380,8 @@ mod tests {
             cookie_consent: false,
             downloading: false,
             done: false,
+            queued: false,
+            planned_name: None,
             dest: None,
             stage: None,
             downloaded: 0,

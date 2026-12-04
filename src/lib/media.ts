@@ -62,6 +62,11 @@ export interface MediaJobView {
   cookieConsent: boolean;
   downloading: boolean;
   done: boolean;
+  /** The row is in the download queue, waiting or running. */
+  queued: boolean;
+  /** The name a playlist entry was registered under, before its page was
+   * read; null for a job the panel opened. */
+  plannedName: string | null;
   dest: string | null;
   stage: string | null;
   downloaded: number;

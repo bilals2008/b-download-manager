@@ -19,7 +19,7 @@ use idm_core::media::{download::TrackProgress, Manifest};
 
 use super::capture::DownloadRequest;
 use super::download::Delivery;
-use super::{MediaJob, MediaKindHint, MediaState, SourcePlan};
+use super::{MediaJob, MediaKindHint, MediaState, PlannedDownload, SourcePlan};
 
 /// One media download the app remembers.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,6 +53,13 @@ pub struct KnownMediaJob {
     pub work_dir: Option<String>,
     #[serde(default)]
     pub done: bool,
+    /// Whether the row was waiting in the download queue. A restart puts it
+    /// back in the order, so Start Queue can run it again.
+    #[serde(default)]
+    pub queued: bool,
+    /// Where a video picked in a list goes, and how good.
+    #[serde(default)]
+    pub planned: Option<PlannedDownload>,
     #[serde(default)]
     pub stage: Option<String>,
     #[serde(default)]
@@ -87,6 +94,8 @@ impl KnownMediaJob {
             dest: job.dest.clone(),
             work_dir: job.work_dir.clone(),
             done: job.done,
+            queued: job.queued,
+            planned: job.planned.clone(),
             stage: job.stage.clone(),
             progress: job.progress,
             fraction: job.fraction,
@@ -117,6 +126,8 @@ impl KnownMediaJob {
         job.dest = self.dest;
         job.work_dir = self.work_dir;
         job.done = self.done;
+        job.queued = self.queued;
+        job.planned = self.planned;
         job.stage = self.stage;
         job.progress = self.progress;
         job.fraction = self.fraction;

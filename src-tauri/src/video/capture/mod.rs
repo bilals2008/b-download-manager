@@ -238,20 +238,12 @@ pub async fn download(app: &AppHandle, id: u64, body: &[u8]) -> (u16, Value) {
 /// `POST /v1/media/{job}/cancel`
 pub fn cancel(app: &AppHandle, id: u64) -> (u16, Value) {
     let state = app.state::<AppState>();
-    let Some(job) = state.media_job(id) else {
+    if state.media_job(id).is_none() {
         return (404, error_body("not_found", "unknown media job"));
-    };
-    if let Some(control) = &job.control {
-        control.cancel();
     }
-    if let Some(dest) = job.dest.as_deref() {
-        super::mux::cancel(Path::new(dest));
-    }
-    state.update_media_job(id, |job| {
-        job.stage = Some("Stopped".to_string());
-        job.downloading = false;
-    });
-    state.save_media_index();
+    // A stop by hand also takes the row out of the queue; a Stop Queue uses
+    // `queued::hold` and keeps it waiting.
+    super::queued::cancel(app, &state, id);
     (200, ok(json!({ "job": id, "state": "stopped" })))
 }
 
@@ -283,6 +275,10 @@ pub fn media_download(
         .filter(|name| !name.contains("open the failure details"))
         .or_else(|| dest::sanitize(&media.title))
         .unwrap_or_else(|| "video".to_string());
+    // A start from the panel begins now: the row is not waiting for its turn.
+    if media.queued {
+        super::queued::dequeue(&app, &state, job);
+    }
     super::download::start(&app, &media, &request, folder, name, true)?;
     state
         .media_job(job)
@@ -340,6 +336,8 @@ pub fn media_forget(app: AppHandle, job: u64, delete_file: bool) -> Result<(), S
             let _ = std::fs::remove_dir_all(work_dir);
         }
     }
+    // A row that leaves the list leaves the queue too.
+    super::queued::forget(&app, &state, job);
     state.remove_media_job(job);
     // A removed row's folder is gone, and so is any older one no live job
     // claims: the media tree and the list agree again.
@@ -382,31 +380,40 @@ pub fn media_allow_cookies(app: AppHandle, job: u64) -> Result<MediaJobView, Str
 #[tauri::command]
 pub fn media_cancel(app: AppHandle, job: u64) -> Result<(), String> {
     let state = app.state::<AppState>();
-    let media = state
-        .media_job(job)
-        .ok_or_else(|| "unknown media job".to_string())?;
-    if let Some(control) = &media.control {
-        control.cancel();
+    if state.media_job(job).is_none() {
+        return Err("unknown media job".to_string());
     }
-    if let Some(dest) = media.dest.as_deref() {
-        super::mux::cancel(Path::new(dest));
-    }
-    state.update_media_job(job, |job| {
-        job.stage = Some("Stopped".to_string());
-        job.downloading = false;
-    });
-    state.save_media_index();
+    super::queued::cancel(&app, &state, job);
     Ok(())
 }
 
 /// Continue a stopped or failed media download from the bytes on disk.
+///
+/// A row that was waiting in the queue leaves it: a resume by hand starts the
+/// row now, instead of leaving it in the order for Start Queue to start again.
 #[tauri::command]
 pub fn media_resume(app: AppHandle, job: u64) -> Result<MediaJobView, String> {
     let state = app.state::<AppState>();
     let media = state
         .media_job(job)
         .ok_or_else(|| "unknown media job".to_string())?;
-    super::download::resume(&app, &media)?;
+    if media.queued {
+        super::queued::dequeue(&app, &state, job);
+    }
+    let media = state
+        .media_job(job)
+        .ok_or_else(|| "unknown media job".to_string())?;
+    let continues = media.request.is_some()
+        && media.dest.is_some()
+        && media.work_dir.is_some()
+        && media.delivery.is_some();
+    if continues {
+        super::download::resume(&app, &media)?;
+    } else {
+        // A row that never started has no file to continue: it begins from
+        // the quality its plan names.
+        super::playlist::start_planned(&app, &media)?;
+    }
     state
         .media_job(job)
         .map(|job| job.view())

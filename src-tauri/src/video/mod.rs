@@ -17,6 +17,7 @@ pub(crate) mod persist;
 pub(crate) mod playlist;
 pub(crate) mod policy;
 pub(crate) mod probe;
+pub(crate) mod queued;
 pub(crate) mod tools;
 pub(crate) mod verify;
 pub(crate) mod webm;
@@ -103,6 +104,23 @@ impl std::fmt::Debug for FileTrack {
     }
 }
 
+/// Where a video the reader picked in a list goes, and how good.
+///
+/// A playlist entry is registered before its manifest is read, so the row can
+/// appear in the download list at once under a name and a folder of its own.
+/// The plan outlives a restart, so Start Queue can still start what the reader
+/// put in the queue yesterday.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedDownload {
+    /// The folder the finished file goes to.
+    pub folder: String,
+    /// The name the row shows until the manifest names the video.
+    pub name: String,
+    /// The best quality at or below this height; `None` is best available.
+    pub max_height: Option<u32>,
+}
+
 /// One manifest the extension asked about.
 #[derive(Clone)]
 pub struct MediaJob {
@@ -142,6 +160,19 @@ pub struct MediaJob {
     pub dest: Option<String>,
     pub downloading: bool,
     pub done: bool,
+    /// Whether the row is in the download queue, waiting or running.
+    pub queued: bool,
+    /// Where a job picked from a list goes, when it was picked from one.
+    pub planned: Option<PlannedDownload>,
+    /// The generation of the run holding this job.
+    ///
+    /// A Stop and a Resume land seconds apart, so a run that is still
+    /// winding down must not write over the run that replaced it. Every state
+    /// write of a run is checked against this number.
+    pub epoch: u64,
+    /// One gate for every run of this job, so a resumed run waits for the one
+    /// it replaced to let go of the files before it touches them.
+    pub gate: Option<std::sync::Arc<tokio::sync::Mutex<()>>>,
     /// What the download is doing now: `Video`, `Audio`, `Saved`, ...
     pub stage: Option<String>,
     pub progress: idm_core::media::download::TrackProgress,
@@ -195,6 +226,10 @@ impl MediaJob {
             dest: None,
             downloading: false,
             done: false,
+            queued: false,
+            planned: None,
+            epoch: 0,
+            gate: None,
             stage: None,
             progress: Default::default(),
             fraction: 0.0,
@@ -238,6 +273,12 @@ impl MediaJob {
             cookie_consent: self.cookie_consent,
             downloading: self.downloading,
             done: self.done,
+            queued: self.queued,
+            planned_name: self
+                .planned
+                .as_ref()
+                .map(|planned| planned.name.clone())
+                .filter(|name| !name.trim().is_empty()),
             dest: self.dest.clone(),
             stage: self.stage.clone(),
             downloaded: self.progress.downloaded,
@@ -290,6 +331,11 @@ pub struct MediaJobView {
     pub cookie_consent: bool,
     pub downloading: bool,
     pub done: bool,
+    /// Whether the row is in the download queue, waiting or running.
+    pub queued: bool,
+    /// The name a playlist entry was registered under, before its page was
+    /// read. `None` for a job the panel opened.
+    pub planned_name: Option<String>,
     pub dest: Option<String>,
     pub stage: Option<String>,
     pub downloaded: u64,

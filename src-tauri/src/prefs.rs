@@ -54,10 +54,11 @@ pub struct DesktopPreferences {
     /// requests. Off by default; the panel asks once before the first cookie.
     #[serde(default)]
     pub cookie_consent: bool,
-    /// Download IDs waiting in the queue, highest priority first. Kept so a
-    /// restart does not lose the order the reader chose.
+    /// Queue rows waiting, highest priority first. An engine download is its
+    /// own id; a video job is negative (`queue::media_row`). Kept so a restart
+    /// does not lose the order the reader chose.
     #[serde(default)]
-    pub queue_order: Vec<u64>,
+    pub queue_order: Vec<i64>,
     /// How many downloads the queue may start at once. Three by default, the
     /// same limit the scheduler starts with.
     #[serde(default = "default_queue_max_simultaneous")]
