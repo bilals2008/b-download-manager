@@ -25,6 +25,7 @@ pnpm check:release       # the release contract: versions, updater, bridge, note
 pnpm clean               # empty target/ and dist/, and say what it freed
 cargo test --workspace   # the app and the engine crate together
 cargo test -p idm-core   # the engine only, without a window
+node scripts/bench-download.mjs run   # the engine benchmark (docs/BENCHMARKS.md)
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm site:dev            # Astro docs site (site/)
 ```

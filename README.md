@@ -144,6 +144,7 @@ CI runs the same commands on every pull request, adds a Windows leg for the `cfg
 | [WHATS_NEW.md](WHATS_NEW.md) | Reader-facing release notes, newest first |
 | [CHANGELOG.md](CHANGELOG.md) | Full change history |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Project layout, conventions and daily workflow |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Download benchmarks: how to run them and what they found |
 | [docs/RELEASES.md](docs/RELEASES.md) | Release, installer, signing and update procedure |
 | [docs/TOOLBARS.md](docs/TOOLBARS.md) | Toolbar pack format |
 | [docs/SITE-GRABBER.md](docs/SITE-GRABBER.md) | Site Grabber behaviour and filters |

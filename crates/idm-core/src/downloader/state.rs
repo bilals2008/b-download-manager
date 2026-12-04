@@ -44,6 +44,24 @@ impl Download {
         referer: Option<&str>,
         headers: &[(String, String)],
     ) -> Result<Arc<Download>, String> {
+        let source = Source::parse_with_headers(&url, proxy, referer, headers)?;
+        Self::new_in_with_source(id, url, dest, unfinished, connections, source, referer)
+    }
+
+    /// Create a download over a source that is already built.
+    ///
+    /// This is what a media track uses: every fragment of one representation
+    /// shares a source, and therefore its connection pool, instead of building
+    /// a client (and opening a connection) per fragment.
+    pub fn new_in_with_source(
+        id: u64,
+        url: String,
+        dest: PathBuf,
+        unfinished: Option<&Path>,
+        connections: u32,
+        source: Source,
+        referer: Option<&str>,
+    ) -> Result<Arc<Download>, String> {
         let finish = dest
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -67,7 +85,6 @@ impl Download {
             .unwrap_or_else(|| format!("download{id}"));
         let manifest = dir.join(format!("{stem}.idm.json"));
 
-        let source = Source::parse_with_headers(&url, proxy, referer, headers)?;
         let referer = referer
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty());

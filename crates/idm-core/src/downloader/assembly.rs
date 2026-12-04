@@ -2,6 +2,14 @@
 
 use super::*;
 
+/// The buffer the parts are copied through.
+///
+/// The reference binary copies a part through a stack buffer of about 11 KB,
+/// which is right for a socket read and far too small for a file: a 100 MB
+/// join paid for nine thousand reads and nine thousand writes. A megabyte is
+/// the read size a modern copy uses, and it cuts those calls by ninety times.
+const JOIN_BUF: usize = 1024 * 1024;
+
 /// Join every part file into the destination file and rename it into place.
 pub(super) async fn assemble(download: &Arc<Download>) -> Result<(), String> {
     let segments = download
@@ -46,10 +54,10 @@ pub(super) async fn assemble(download: &Arc<Download>) -> Result<(), String> {
             let mut file = File::open(&segment.part)
                 .map_err(|e| format!("{}: {e}", segment.part.display()))?;
             let mut remaining = segment.len();
-            let mut buffer = vec![0u8; COPY_BUF];
+            let mut buffer = vec![0u8; JOIN_BUF];
 
             while remaining > 0 {
-                let want = remaining.min(COPY_BUF as u64) as usize;
+                let want = remaining.min(JOIN_BUF as u64) as usize;
                 let read = file.read(&mut buffer[..want]).map_err(|e| e.to_string())?;
                 if read == 0 {
                     return Err(format!(

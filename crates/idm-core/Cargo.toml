@@ -51,6 +51,10 @@ windows-sys = { version = "0.61", features = [
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
     "Win32_Foundation",
+    # The benchmark example reports the process's own CPU time and working
+    # set; no shipped code calls these.
+    "Win32_System_Threading",
+    "Win32_System_ProcessStatus",
 ] }
 
 # Linux binds a socket to its adapter with SO_BINDTODEVICE, which socket2 does
