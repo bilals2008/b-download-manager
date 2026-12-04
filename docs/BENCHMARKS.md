@@ -66,7 +66,9 @@ so both sides measure the same engine and only the orchestration differs.
 
 `run --url` measures any address for real. Use it for a wide-link check; it is
 not part of the suite because it depends on the internet and cannot be
-repeated exactly.
+repeated exactly. It measures the engine against that address and does not
+compare the file with the payload — `bytes` and `integrity` describe what the
+engine reported, not what the server sent.
 
 ## The baselines
 
@@ -111,6 +113,27 @@ this machine — once the transfer passes it, so its numbers are for comparing
 two builds, not for judging the network. The WAN-emulated run is the one that
 measures bandwidth use.
 
+### A real file over a real connection (10 MB, `proof.ovh.net`)
+
+Measured on 4 December 2026 on a slow home link (~0.6 MB/s), three trials:
+
+| | Median speed | Trials |
+| --- | ---: | ---: |
+| curl, one connection | 0.58 MB/s | 0.58, 0.80, 0.34 |
+| engine, 8 connections, before the head-check fix | 0.35 MB/s | 0.35, 0.21, 0.38 |
+| engine, 8 connections, after the head-check fix | 0.88 MB/s | 0.88, 0.81, 1.19 |
+
+The file is all zeros, and that is what exposed the bug: `verify::check`
+compares the first 512 bytes of every range with the first 512 bytes of the
+file, and on a file whose head is one repeated value every range matches. The
+engine concluded that each range had been answered with the head of the file,
+gave the ranges back, and fetched the whole file again on one connection — the
+log says `the data of the ranges did not match, the download goes on with one
+connection`. A head of one value is now not judged at all, and the same file
+is fetched **2.5 times faster**, faster than curl's single connection on the
+same link. Sparse images, padded installers and preallocated containers have
+the same head, so the fix is not about this one server.
+
 ## What changed because of these numbers
 
 - **One HTTP client per media track** instead of one per fragment
@@ -125,6 +148,9 @@ measures bandwidth use.
 - **A media window reports progress ten times a second, not once per piece of
   the response** (`media/download/segment.rs`). Every report locks the job and
   reaches the window.
+- **A file whose head is one repeated value is no longer judged against that
+  head** (`verify.rs`). All-zero and padded files matched every range, so the
+  ranges were given back and the file was fetched twice.
 
 ## Limits
 

@@ -67,6 +67,9 @@ struct RunSpec {
     files: usize,
     connections: u32,
     work: PathBuf,
+    /// Whether the bytes can be compared with the benchmark payload. A real
+    /// address is not this payload, so its run is measured and not verified.
+    verify: bool,
 }
 
 /// One download of the benchmark file, ended by the engine itself.
@@ -163,7 +166,7 @@ async fn trial(spec: &RunSpec, limits: &Limits, server: Option<&Server>) -> Tria
     // Every byte the server promised, at the offset it promised it.
     let mut integrity = error.is_none();
     let mut integrity_error = None;
-    if integrity && spec.size > 0 {
+    if integrity && spec.verify && spec.size > 0 {
         for index in 0..spec.files {
             if let Err(problem) = verify(&work.join(format!("file-{index}.bin")), spec.size) {
                 integrity = false;
@@ -182,7 +185,7 @@ async fn trial(spec: &RunSpec, limits: &Limits, server: Option<&Server>) -> Tria
     let transfer_seconds = transfer.as_secs_f64();
 
     let trial = Trial {
-        bytes: if integrity { total } else { 0 },
+        bytes: if error.is_none() { total } else { 0 },
         files: spec.files,
         connections: spec.connections,
         seconds,
@@ -530,6 +533,7 @@ async fn main() {
                 files: 1,
                 connections,
                 work,
+                verify: false,
             };
             let limits = Limits::default();
             let mut results = Vec::new();
@@ -593,6 +597,7 @@ async fn main() {
                     files,
                     connections,
                     work: work.clone(),
+                    verify: true,
                 };
                 let mut runs = Vec::new();
                 for _ in 0..trials {
