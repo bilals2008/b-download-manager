@@ -310,6 +310,19 @@ export function mediaDownload(
   return invoke<MediaJobView>("media_download", { job, request });
 }
 
+/**
+ * Put the chosen quality in the download queue instead of starting it now.
+ *
+ * The quality list is already in front of the reader, so the queue keeps the
+ * row they picked; nothing starts and no window opens.
+ */
+export function mediaQueue(
+  job: number,
+  request: MediaDownloadRequest,
+): Promise<MediaJobView> {
+  return invoke<MediaJobView>("media_queue", { job, request });
+}
+
 /** Every media job the app knows, for the home list. */
 export function listMediaJobs(): Promise<MediaJobView[]> {
   return invoke<MediaJobView[]>("media_jobs");

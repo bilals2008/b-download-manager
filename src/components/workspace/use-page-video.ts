@@ -6,6 +6,7 @@ import {
   initialQuality,
   mediaDownload,
   mediaJob,
+  mediaQueue,
   mediaRows,
   type MediaJobView,
 } from "@/lib/media";
@@ -132,6 +133,18 @@ export function usePageVideo({
   const error = failure ?? (view?.state === "failed" ? view.error : null);
 
   async function download() {
+    await start(false);
+  }
+
+  /**
+   * The same quality, put in the queue: the row is not started here, so
+   * nothing opens and nothing runs until the queue reaches it.
+   */
+  async function queue() {
+    await start(true);
+  }
+
+  async function start(waiting: boolean) {
     const row = rows.find((entry) => entry.id === choice);
     const target = folder.trim();
     if (running.current || !view || view.state !== "ready" || !row) {
@@ -145,13 +158,18 @@ export function usePageVideo({
     setBusy(true);
     setError(null);
     try {
-      await mediaDownload(view.job, {
+      const request = {
         video: row.id,
         audio: row.audio,
         // The page's own title beats the last segment of its address.
         name: `${view.title || name} ${row.label}`.trim(),
         dest: target,
-      });
+      };
+      if (waiting) {
+        await mediaQueue(view.job, request);
+      } else {
+        await mediaDownload(view.job, request);
+      }
       onStarted(target);
     } catch (reason) {
       setError(describeError(reason));
@@ -161,5 +179,5 @@ export function usePageVideo({
     }
   }
 
-  return { view, rows, choice, error, choose: setPicked, download };
+  return { view, rows, choice, error, choose: setPicked, download, queue };
 }

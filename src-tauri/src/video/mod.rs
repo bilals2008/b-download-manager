@@ -119,6 +119,14 @@ pub struct PlannedDownload {
     pub name: String,
     /// The best quality at or below this height; `None` is best available.
     pub max_height: Option<u32>,
+    /// The picture the reader chose in the quality list, when the queue was
+    /// handed an exact one rather than a ceiling. A list entry has none: its
+    /// page is read after the row is queued.
+    #[serde(default)]
+    pub video: Option<String>,
+    /// The sound that goes with `video`, when the page offered one.
+    #[serde(default)]
+    pub audio: Option<String>,
 }
 
 /// One manifest the extension asked about.

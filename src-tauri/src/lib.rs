@@ -409,6 +409,7 @@ pub fn run() {
             video::capture::media_jobs,
             video::capture::media_forget,
             video::capture::media_download,
+            video::capture::media_queue,
             video::capture::media_allow_cookies,
             video::capture::media_cancel,
             video::capture::media_resume,

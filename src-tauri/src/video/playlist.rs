@@ -245,6 +245,8 @@ pub async fn playlist_queue(
                 folder: folder.clone(),
                 name: title,
                 max_height,
+                video: None,
+                audio: None,
             });
         });
         super::queued::enqueue_quiet(&state, id);
@@ -286,6 +288,29 @@ fn pick(view: &MediaJobView, max_height: Option<u32>) -> Option<(String, Option<
     best.map(|(_, video, audio)| (video, audio))
 }
 
+/// The picture and sound the plan names, when the manifest still carries them.
+///
+/// A list entry is resolved again at start time and a page can drop a format
+/// between the two reads; a plan whose picture is gone falls back to the
+/// ceiling instead of refusing to start a file the reader asked for.
+fn exact(
+    view: &MediaJobView,
+    plan: &PlannedDownload,
+) -> Option<(String, Option<String>)> {
+    let video = plan.video.as_deref()?;
+    let known = view.formats.iter().any(|format| format.id == video);
+    if !known {
+        return None;
+    }
+    let audio = plan.audio.clone().or_else(|| {
+        view.pairs
+            .iter()
+            .find(|pair| pair.video == video)
+            .and_then(|pair| pair.audio.clone())
+    });
+    Some((video.to_string(), audio))
+}
+
 fn consider(
     best: &mut Option<(u32, String, Option<String>)>,
     format: &Format,
@@ -318,7 +343,13 @@ pub fn start_planned(
     }
     let planned = job.planned.clone();
     let view = job.view();
-    let (video, audio) = pick(&view, planned.as_ref().and_then(|plan| plan.max_height))
+    // A quality the reader picked in the list is the one the queue starts: the
+    // ceiling is only the answer for a row that was queued before its page was
+    // read, when there was nothing to pick from yet.
+    let (video, audio) = planned
+        .as_ref()
+        .and_then(|plan| exact(&view, plan))
+        .or_else(|| pick(&view, planned.as_ref().and_then(|plan| plan.max_height)))
         .ok_or_else(|| "this video offers no downloadable quality".to_string())?;
     let name = planned
         .as_ref()
@@ -444,5 +475,44 @@ mod tests {
             pick(&job, Some(1080)),
             Some(("1080".to_string(), Some("140".to_string())))
         );
+    }
+
+    /// A row queued with a quality the reader picked keeps that exact one; the
+    /// ceiling is only for a row that was queued before its page was read.
+    #[test]
+    fn a_planned_quality_is_the_one_the_queue_starts() {
+        let mut low = Format::new("360", MediaKind::Video, "mp4");
+        low.height = Some(360);
+        let mut high = Format::new("1080", MediaKind::Video, "mp4");
+        high.height = Some(1080);
+        let sound = Format::new("140", MediaKind::Audio, "m4a");
+        let pairs = vec![
+            Pair {
+                video: "360".into(),
+                audio: Some("140".into()),
+                label: "360p".into(),
+            },
+            Pair {
+                video: "1080".into(),
+                audio: Some("140".into()),
+                label: "1080p".into(),
+            },
+        ];
+        let job = view(vec![low, high, sound], pairs);
+        let planned = |video: &str| PlannedDownload {
+            folder: String::new(),
+            name: "Film".into(),
+            max_height: Some(1080),
+            video: Some(video.into()),
+            audio: None,
+        };
+        assert_eq!(
+            exact(&job, &planned("360")),
+            Some(("360".to_string(), Some("140".to_string())))
+        );
+        // A quality the page no longer offers falls back to the ceiling
+        // instead of leaving the row unable to start.
+        assert_eq!(exact(&job, &planned("720")), None);
+        assert_eq!(exact(&job, &PlannedDownload { video: None, ..planned("360") }), None);
     }
 }

@@ -79,13 +79,14 @@ pub(super) async fn parse_job(app: AppHandle, id: u64) {
                         job.manifest = Some(manifest);
                         job.source = Some(source);
                     });
-                    let inline = job.inline;
+                    // A queued row is started by the queue with the quality
+                    // its plan names, so it never asks for one in a window.
+                    let asked_for = app
+                        .state::<crate::state::AppState>()
+                        .show_video_window_on_start();
+                    let wanted = super::window_belongs_to(&job, asked_for);
                     drop(gate);
-                    if !inline
-                        && app
-                            .state::<crate::state::AppState>()
-                            .show_video_window_on_start()
-                    {
+                    if wanted {
                         crate::video::window::show(&app, id);
                     }
                     return;
@@ -103,11 +104,11 @@ pub(super) async fn parse_job(app: AppHandle, id: u64) {
                 job.manifest = Some(manifest);
                 job.source = Some(source);
             });
-            if !job.inline
-                && app
-                    .state::<crate::state::AppState>()
-                    .show_video_window_on_start()
-            {
+            if super::window_belongs_to(
+                &job,
+                app.state::<crate::state::AppState>()
+                    .show_video_window_on_start(),
+            ) {
                 crate::video::window::show(&app, id);
             }
         }

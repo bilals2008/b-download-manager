@@ -507,6 +507,76 @@ pub fn open_video_window(app: AppHandle, job: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// Put this video in the download queue instead of starting it now.
+///
+/// The Add URL dialog has the quality list in front of it, so a row the reader
+/// picked is the one the queue starts in its turn: the page is not read again
+/// and no window opens, because the reader has already answered the only
+/// question a window would ask.
+#[tauri::command]
+pub fn media_queue(
+    app: AppHandle,
+    job: u64,
+    request: DownloadRequest,
+) -> Result<MediaJobView, String> {
+    let state = app.state::<AppState>();
+    let media = state
+        .media_job(job)
+        .ok_or_else(|| "unknown media job".to_string())?;
+    if media.state != MediaState::Ready {
+        return Err("the manifest has not been read yet".to_string());
+    }
+    if media.downloading {
+        return Err("this video is already being downloaded".to_string());
+    }
+    if media.done {
+        return Err("this video has already been downloaded".to_string());
+    }
+    let Some(manifest) = media.manifest.as_ref() else {
+        return Err("the manifest has not been read yet".to_string());
+    };
+    let quality = manifest
+        .formats
+        .iter()
+        .find(|format| format.id == request.video)
+        .ok_or_else(|| "that quality is not in the manifest".to_string())?;
+    let height = quality.height;
+    let name = dest::sanitize(&request.name)
+        .filter(|name| !name.is_empty())
+        .or_else(|| dest::sanitize(&media.title))
+        .unwrap_or_else(|| "video".to_string());
+    let folder = picked_folder(&request.dest)
+        .map(|folder| folder.to_string_lossy().to_string())
+        .unwrap_or_default();
+    state.update_media_job(job, |job| {
+        job.planned = Some(super::PlannedDownload {
+            folder,
+            name,
+            max_height: height,
+            video: Some(request.video.clone()),
+            audio: request.audio.clone(),
+        });
+        job.stage = Some("Queued".to_string());
+    });
+    super::queued::enqueue(&app, &state, job);
+    state
+        .media_job(job)
+        .map(|job| job.view())
+        .ok_or_else(|| "unknown media job".to_string())
+}
+
+/// Whether the app's own quality window belongs to a job that just became
+/// ready.
+///
+/// A job the reader is not choosing a quality for has no window of its own: an
+/// inline job draws its list where it was asked (the Add URL dialog, or the
+/// extension's panel), and a queued job is started by the queue with the
+/// quality its plan names. What is left is a job the reader is about to pick
+/// from, and only when the options ask for that window.
+pub(crate) fn window_belongs_to(job: &MediaJob, asked_for: bool) -> bool {
+    asked_for && !job.inline && !job.queued
+}
+
 /// Which video helpers are installed.
 #[tauri::command]
 pub fn video_helper_status(app: AppHandle) -> super::tools::HelperStatus {
@@ -538,6 +608,31 @@ mod tests {
     use super::*;
 
     use idm_core::media::{youtube, Format, MediaError, MediaKind};
+
+    /// The quality window is a question, and only a job the reader is about to
+    /// answer it for gets one: an inline list is drawn where it was asked, and
+    /// a queued row is started by the queue with the quality it already has.
+    #[test]
+    fn the_quality_window_is_only_for_a_job_that_asks_the_question() {
+        let job = MediaJob::new(
+            3,
+            "https://example.org/watch".to_string(),
+            "https://example.org/watch".to_string(),
+            MediaKindHint::Page,
+            String::new(),
+            String::new(),
+            Vec::new(),
+            None,
+        );
+        assert!(window_belongs_to(&job, true));
+        assert!(!window_belongs_to(&job, false));
+        let mut inline = job.clone();
+        inline.inline = true;
+        assert!(!window_belongs_to(&inline, true));
+        let mut queued = job.clone();
+        queued.queued = true;
+        assert!(!window_belongs_to(&queued, true));
+    }
 
     #[test]
     fn a_manifest_address_is_recognised_by_its_path() {

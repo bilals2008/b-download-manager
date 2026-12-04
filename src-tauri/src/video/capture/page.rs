@@ -42,7 +42,10 @@ pub async fn page_media_open(
     // forward instead of being filled a second time.
     if let Some(existing) = state.media_job_for_manifest(url) {
         state.update_media_job(existing, |job| job.inline = inline);
-        if !inline {
+        // A row already waiting for the queue is never asked for a quality:
+        // the queue starts it with the one its plan names.
+        let queued = state.media_job(existing).is_some_and(|job| job.queued);
+        if !inline && !queued {
             window::show(&app, existing);
         }
         return Ok(existing);
