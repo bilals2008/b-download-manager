@@ -67,7 +67,7 @@ describe("the first open", () => {
 
   it("keeps the dialog size and the folder choice, falling back on junk", () => {
     window.localStorage.clear();
-    expect(loadSettings().dialogSize).toBe("lg");
+    expect(loadSettings().dialogSize).toBe("medium");
     expect(loadSettings().multiItemFolder).toBe(true);
     saveSettings({
       ...DEFAULT_SETTINGS,
@@ -80,6 +80,6 @@ describe("the first open", () => {
       ...DEFAULT_SETTINGS,
       dialogSize: "huge" as Settings["dialogSize"],
     });
-    expect(loadSettings().dialogSize).toBe("lg");
+    expect(loadSettings().dialogSize).toBe("medium");
   });
 });

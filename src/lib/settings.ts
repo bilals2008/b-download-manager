@@ -149,7 +149,7 @@ export const DEFAULT_SETTINGS: Settings = {
   deleteArchiveAfterExtract: false,
   verifyAfterDone: false,
   tipsOnStartup: true,
-  dialogSize: "lg",
+  dialogSize: "medium",
   multiItemFolder: true,
   theme: "ayu",
   uiFont: "googlesans",
