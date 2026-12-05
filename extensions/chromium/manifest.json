@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "B Download Manager",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Send downloads and video from Chrome, Edge, Brave and Opera to B Download Manager.",
   "minimum_chrome_version": "110",
   "permissions": [
