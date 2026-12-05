@@ -317,6 +317,27 @@ export function joinPath(dir: string, fileName: string): string {
 }
 
 /**
+ * Join `name` onto `folder`, unless the folder already ends with it.
+ *
+ * A playlist or a gallery folder is named after the list, and the folder the
+ * reader picked may already be that folder - the last download left it in the
+ * field, or it was chosen by hand. Joining again would nest the folder inside
+ * itself and make a new one on every download.
+ */
+export function joinOnce(folder: string, name: string): string {
+  const base = folder.trim();
+  const wanted = name.trim();
+  if (!wanted) {
+    return base;
+  }
+  const last = base.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+  if (last.toLowerCase() === wanted.toLowerCase()) {
+    return base;
+  }
+  return joinPath(base, wanted);
+}
+
+/**
  * The folder a category sends a new download to, the way the reference manager
  * does: a folder set on the category wins; without one, every category except
  * General and Other saves to a folder of the default save folder named after

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { describeError, isDesktop } from "@/lib/errors";
-import { joinPath, safeFileName } from "@/lib/downloads";
+import { joinOnce, safeFileName } from "@/lib/downloads";
 import { loadSettings } from "@/lib/settings";
 import {
   onPlaylistProgress,
@@ -31,7 +31,7 @@ export function playlistTarget(
 ): string {
   const base = folder.trim();
   const name = safeFileName(title.trim() || "Playlist");
-  return intoOwnFolder && name ? joinPath(base, name) : base;
+  return intoOwnFolder && name ? joinOnce(base, name) : base;
 }
 
 /** Is this address a video list rather than a single video? */

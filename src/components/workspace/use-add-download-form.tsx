@@ -14,6 +14,7 @@ import {
   detectCategory,
   fileNameFromUrl,
   formatSize,
+  joinOnce,
   joinPath,
   safeFileName,
   sameAddress,
@@ -571,7 +572,7 @@ export function useAddDownloadForm({
       const target =
         settings.multiItemFolder && group
           ? base
-            ? joinPath(base, group)
+            ? joinOnce(base, group)
             : undefined
           : base || undefined;
       await galleryDownload(
@@ -612,7 +613,7 @@ export function useAddDownloadForm({
       const settings = loadSettings();
       const group = gallery?.folder.trim() || safeFileName(name);
       const saveTo =
-        settings.multiItemFolder && group ? joinPath(target, group) : target;
+        settings.multiItemFolder && group ? joinOnce(target, group) : target;
       const results = await grabberDownload({
         items: chosen.map((file) => ({
           url: file.url,

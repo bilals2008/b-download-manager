@@ -30,6 +30,17 @@ describe("playlistTarget", () => {
       "C:\\Downloads\\Playlist",
     );
   });
+
+  it("does not nest the list folder inside itself", () => {
+    const own = "C:\\Downloads\\Global Politics & History";
+    expect(playlistTarget(own, "Global Politics & History", true)).toBe(own);
+    expect(
+      playlistTarget("C:\\Downloads\\global politics & history", "Global Politics & History", true),
+    ).toBe("C:\\Downloads\\global politics & history");
+    expect(playlistTarget(`${own}\\`, "Global Politics & History", true)).toBe(
+      `${own}\\`,
+    );
+  });
 });
 
 describe("playlistClock", () => {

@@ -3,10 +3,21 @@ import { describe, expect, it } from "vitest";
 import {
   categoryTargetFolder,
   displayFileName,
+  joinOnce,
   progressOf,
   type Download,
 } from "@/lib/downloads";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
+
+describe("joinOnce", () => {
+  it("joins a folder name once, whatever case the folder already has", () => {
+    expect(joinOnce("C:\\Downloads", "Video")).toBe("C:\\Downloads\\Video");
+    expect(joinOnce("C:\\Downloads\\Video", "Video")).toBe("C:\\Downloads\\Video");
+    expect(joinOnce("C:\\Downloads\\video", "Video")).toBe("C:\\Downloads\\video");
+    expect(joinOnce("C:\\Downloads\\Video\\", "Video")).toBe("C:\\Downloads\\Video\\");
+    expect(joinOnce("C:\\Downloads", "")).toBe("C:\\Downloads");
+  });
+});
 
 /** The built-ins with one folder set, as a properties window would leave them. */
 const WITH_FOLDERS = DEFAULT_CATEGORIES.map((category) =>
