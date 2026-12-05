@@ -93,10 +93,7 @@ impl Verifier {
 
     /// Forget every result.
     pub fn clear(&self) {
-        self.history
-            .lock()
-            .expect("history lock poisoned")
-            .clear();
+        self.history.lock().expect("history lock poisoned").clear();
         self.save();
     }
 

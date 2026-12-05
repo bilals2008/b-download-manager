@@ -189,12 +189,22 @@ in `src/components/shell/title-bar.tsx`, labelled "B Download Manager". The
 window `title` in `tauri.conf.json` carries the same string for the taskbar. Turning decorations back on, or renaming one of the two, brings the
 duplicate bar back. Title-bar buttons call `windowAction` in `src/lib/window.ts`.
 
-`core:default` does **not** include window dragging or the control buttons. The
-capability in `src-tauri/capabilities/default.json` must keep
+Every control of the title bar — minimize, toggle maximize, close, and the drag
+of the bar itself — is an **application command** (`minimize_window`,
+`toggle_maximize_window`, `close_window`, `start_window_drag`, in
+`src-tauri/src/lifecycle.rs`). The application's own commands are not gated by
+the capability file, so the buttons and the drag keep working whatever the
+capability says; a bar whose controls did nothing at all was the one failure
+mode this closes. `core:default` does **not** include the window plugin's own
+dragging or control calls, and the capability still keeps
 `core:window:allow-start-dragging`, `allow-minimize`, `allow-toggle-maximize`,
-`allow-hide` and `allow-close`, or the title bar silently stops dragging and
-the buttons do nothing. Double-click maximize is handled by the drag region; do
-not add a second `onDoubleClick` toggler, it cancels itself out.
+`allow-hide` and `allow-close` for the smaller windows that use that API
+directly.
+
+The drag is a press on the title strip (`onPointerDown`) and the maximize is
+one `onDoubleClick` on the bar. Do **not** put `data-tauri-drag-region` back on
+the bar: its own double-click toggler and this one cancel each other out, and
+the window then cannot be pulled around at all.
 
 With decorations off the window has square corners, so
 `src-tauri/src/window_style.rs::round_corners` asks the compositor for rounded

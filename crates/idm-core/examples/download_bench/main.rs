@@ -268,7 +268,13 @@ fn summarize(
 }
 
 fn print_scenario(scenario: &Scenario) {
-    let avg = median(&scenario.trials.iter().map(|t| t.avg_mbps).collect::<Vec<_>>());
+    let avg = median(
+        &scenario
+            .trials
+            .iter()
+            .map(|t| t.avg_mbps)
+            .collect::<Vec<_>>(),
+    );
     let transfer = median(
         &scenario
             .trials
@@ -276,8 +282,20 @@ fn print_scenario(scenario: &Scenario) {
             .map(|t| t.transfer_mbps)
             .collect::<Vec<_>>(),
     );
-    let peak = median(&scenario.trials.iter().map(|t| t.peak_mbps).collect::<Vec<_>>());
-    let seconds = median(&scenario.trials.iter().map(|t| t.seconds).collect::<Vec<_>>());
+    let peak = median(
+        &scenario
+            .trials
+            .iter()
+            .map(|t| t.peak_mbps)
+            .collect::<Vec<_>>(),
+    );
+    let seconds = median(
+        &scenario
+            .trials
+            .iter()
+            .map(|t| t.seconds)
+            .collect::<Vec<_>>(),
+    );
     let ttfb = median(
         &scenario
             .trials
@@ -285,7 +303,13 @@ fn print_scenario(scenario: &Scenario) {
             .map(|t| t.ttfb_seconds * 1000.0)
             .collect::<Vec<_>>(),
     );
-    let cpu = median(&scenario.trials.iter().map(|t| t.cpu_percent).collect::<Vec<_>>());
+    let cpu = median(
+        &scenario
+            .trials
+            .iter()
+            .map(|t| t.cpu_percent)
+            .collect::<Vec<_>>(),
+    );
     let connections = median(
         &scenario
             .trials
@@ -353,7 +377,11 @@ async fn track_trials(args: &[String]) {
     println!(
         "track: {segments} fragments of {} KB, {connections} connections{}",
         segment_size / 1024,
-        if legacy { ", one client per fragment" } else { "" }
+        if legacy {
+            ", one client per fragment"
+        } else {
+            ""
+        }
     );
     let mut runs = Vec::new();
     for run in 0..trials {
@@ -398,7 +426,9 @@ async fn track_trials(args: &[String]) {
         let length = std::fs::metadata(&dest).map(|meta| meta.len()).unwrap_or(0);
         let error = match outcome {
             Ok(TrackOutcome::Done) if legacy || length == total => None,
-            Ok(TrackOutcome::Done) => Some(format!("the track is {length} bytes, it should be {total}")),
+            Ok(TrackOutcome::Done) => {
+                Some(format!("the track is {length} bytes, it should be {total}"))
+            }
             Ok(TrackOutcome::Cancelled) => Some("the track was cancelled".to_string()),
             Err(error) => Some(error.to_string()),
         };
@@ -441,9 +471,10 @@ async fn track_trials(args: &[String]) {
             "oneClientPerFragment": legacy,
             "runs": runs,
         });
-        if let Err(error) =
-            std::fs::write(&path, serde_json::to_string_pretty(&document).expect("JSON"))
-        {
+        if let Err(error) = std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&document).expect("JSON"),
+        ) {
             eprintln!("the results could not be written: {error}");
         } else {
             println!("written: {path}");

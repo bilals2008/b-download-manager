@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "@/lib/errors";
 import { pageMediaOpen } from "@/lib/ipc-page-media";
 import {
+  audioTracks,
+  captionChoices,
   initialQuality,
   mediaDownload,
   mediaJob,
@@ -53,6 +55,9 @@ export function usePageVideo({
   const [view, setView] = useState<MediaJobView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // The sound and the captions the reader chose; "" is no captions.
+  const [audio, setAudio] = useState<string | null>(null);
+  const [caption, setCaption] = useState("");
   const asked = useRef("");
 
   // A new address is a new page, and a reopened dialog asks again: the last
@@ -62,6 +67,8 @@ export function usePageVideo({
     setView(null);
     setFailure(null);
     setPicked(null);
+    setAudio(null);
+    setCaption("");
     asked.current = "";
   }, [address, open]);
 
@@ -131,6 +138,23 @@ export function usePageVideo({
         ? initialQuality(view)
         : null;
   const error = failure ?? (view?.state === "failed" ? view.error : null);
+  const tracks = useMemo(
+    () => (view && view.state === "ready" ? audioTracks(view) : []),
+    [view],
+  );
+  const captionOptions = useMemo(
+    () => captionChoices(view?.subtitles ?? []),
+    [view],
+  );
+  // The sound of the chosen quality unless the reader named another one; the
+  // chosen one is dropped when a new page no longer offers it.
+  const row = rows.find((entry) => entry.id === choice);
+  const audioChoice =
+    (audio && tracks.some((track) => track.id === audio) ? audio : null) ??
+    row?.audio ??
+    tracks.find((track) => track.isDefault)?.id ??
+    tracks[0]?.id ??
+    null;
 
   async function download() {
     await start(false);
@@ -159,7 +183,8 @@ export function usePageVideo({
     try {
       const request = {
         video: row.id,
-        audio: row.audio,
+        audio: audioChoice ?? row.audio,
+        subtitle: caption || null,
         // The page's own title beats the last segment of its address.
         name: `${view.title || name} ${row.label}`.trim(),
         dest: target,
@@ -178,5 +203,23 @@ export function usePageVideo({
     }
   }
 
-  return { view, rows, choice, error, choose: setPicked, download, queue };
+  return {
+    view,
+    rows,
+    choice,
+    error,
+    choose: setPicked,
+    download,
+    queue,
+    sound: {
+      tracks,
+      choice: audioChoice,
+      choose: (id: string) => setAudio(id),
+    },
+    captions: {
+      options: captionOptions,
+      choice: caption,
+      choose: (id: string) => setCaption(id),
+    },
+  };
 }

@@ -28,6 +28,36 @@ type SampleFor = (
 type SetWorkspace = Dispatch<SetStateAction<WorkspaceState>>;
 
 /**
+ * Whether the rows a poll built say exactly what the list already says.
+ *
+ * A media row is the only account of what its video job is doing, so every
+ * poll has to be allowed to correct it: a Resume the backend refused, or one
+ * still waiting, left the row claiming to download when nothing was moving.
+ * The comparison is what keeps that from costing a render every second — an
+ * unchanged job leaves the state object alone.
+ */
+function sameRows(current: Download[], next: Download[]): boolean {
+  if (current.length !== next.length) {
+    return false;
+  }
+  return next.every((row, index) => {
+    const was = current[index];
+    return (
+      was.id === row.id &&
+      was.status === row.status &&
+      was.downloaded === row.downloaded &&
+      was.size === row.size &&
+      was.speed === row.speed &&
+      was.eta === row.eta &&
+      was.error === row.error &&
+      was.description === row.description &&
+      was.fileName === row.fileName &&
+      was.dest === row.dest
+    );
+  });
+}
+
+/**
  * The media jobs of the video path, shown as rows above the engine ids.
  *
  * They are a coordinator on top of the engine, so they are read as their own
@@ -41,7 +71,6 @@ export function useMediaRows(
 ) {
   /** When each media row first appeared, so it does not jump in the order. */
   const added = useRef(new Map<number, number>());
-  const signature = useRef("");
 
   const toMediaDownload = useCallback(
     (job: MediaJobView, previous?: Download): Download => {
@@ -145,22 +174,31 @@ export function useMediaRows(
             Boolean(job.dest)
           );
         });
-        const next = shown
-          .map(
-            (job) =>
-              `${job.job}:${job.state}:${job.downloaded}:${job.fraction}:${job.error ?? ""}:${job.stage ?? ""}:${job.queued}:${job.plannedName ?? ""}`,
-          )
-          .join("|");
-        const merge = (current: WorkspaceState): WorkspaceState => {
-          const previous = new Map(
-            current.downloads.map((item) => [item.id, item]),
-          );
-          const rows = shown.map((job) =>
-            toMediaDownload(job, previous.get(MEDIA_ROW_BASE + job.job)),
-          );
-          // A media row that is gone is gone; the engine rows are untouched.
-          const normal = current.downloads.filter((item) => !item.mediaJob);
-          const downloads = [...normal, ...rows];
+        setState((current) => {
+          const waiting = new Map(shown.map((job) => [job.job, job]));
+          const downloads: Download[] = [];
+          // The rows already on screen keep their places, so the engine rows
+          // and the order the list settled on are untouched by a poll.
+          for (const item of current.downloads) {
+            if (item.mediaJob === undefined) {
+              downloads.push(item);
+              continue;
+            }
+            const job = waiting.get(item.mediaJob);
+            if (!job) {
+              // The job is gone: so is its row.
+              continue;
+            }
+            waiting.delete(item.mediaJob);
+            downloads.push(toMediaDownload(job, item));
+          }
+          // A job that appeared since the last poll adds its row here.
+          for (const job of waiting.values()) {
+            downloads.push(toMediaDownload(job));
+          }
+          if (sameRows(current.downloads, downloads)) {
+            return current;
+          }
           return {
             ...current,
             downloads,
@@ -168,25 +206,7 @@ export function useMediaRows(
               downloads.some((item) => item.id === id),
             ),
           };
-        };
-        if (next !== signature.current) {
-          signature.current = next;
-          setState(merge);
-        } else {
-          // The engine list reloads beside this poll and replaces the rows
-          // it holds. When that lands after this poll, the media rows are
-          // missing even though nothing about the jobs changed: put them
-          // back instead of waiting for a job to move.
-          setState((current) => {
-            const missing = shown.some(
-              (job) =>
-                !current.downloads.some(
-                  (item) => item.id === MEDIA_ROW_BASE + job.job,
-                ),
-            );
-            return missing ? merge(current) : current;
-          });
-        }
+        });
       } catch {
         // The media job list is a convenience; a failed poll tries again.
       }
@@ -199,7 +219,7 @@ export function useMediaRows(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [setState, toMediaDownload]);
+  }, [setState, toMediaDownload, dismissed]);
 
   return { mediaAdded: added };
 }

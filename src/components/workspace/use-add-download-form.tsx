@@ -359,11 +359,6 @@ export function useAddDownloadForm({
   // HD/SD, YouTube's quality) and the server's name is only the file's last
   // path segment, which drops it.
   const name = browserName ?? servedName ?? listName ?? suggestedName;
-  const category =
-    categoryOverride ?? (name ? detectCategory(name, categories) : "General");
-  const categoryIcon = categories.find(
-    (entry) => entry.name === category,
-  )?.icon;
   const target =
     folder.trim() && name.trim() ? joinPath(folder.trim(), name.trim()) : "";
   const probedSize = probe.kind === "ready" ? probe.total : null;
@@ -407,6 +402,11 @@ export function useAddDownloadForm({
       pageVideo.error !== null &&
       pageVideo.rows.length === 0
     );
+
+  // A page or a list has a title, not a file name, so the category is a video.
+  const media = playlistUrl || videoPage;
+  const category = categoryOverride ?? (name || media ? detectCategory(media ? "video.mp4" : name, categories) : "General");
+  const categoryIcon = categories.find((entry) => entry.name === category)?.icon;
 
   // A category starts the dialog in its own folder: the one set on it, or the
   // folder of that name under the default save folder. General and Other, and a
@@ -783,6 +783,8 @@ export function useAddDownloadForm({
     qualityChoice: pageVideo.choice,
     chooseQuality: pageVideo.choose,
     qualityError: pageVideo.error,
+    sound: pageVideo.sound,
+    captions: pageVideo.captions,
     downloadMediaFiles,
     dialogSize,
     toggleCategoryMenu,

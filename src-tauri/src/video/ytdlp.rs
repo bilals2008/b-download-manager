@@ -225,6 +225,36 @@ struct RawFormat {
     has_drm: bool,
     #[serde(default)]
     http_headers: HashMap<String, String>,
+    /// The language a track speaks. A video published with dubs answers once
+    /// per language, and only one of them is the sound it was made in.
+    #[serde(default)]
+    language: Option<String>,
+    /// The helper's own word for a translated track, `dubbed-auto`.
+    #[serde(default)]
+    format_note: Option<String>,
+}
+
+/// Whether the helper says this track speaks a language the video was not
+/// made in.
+fn is_dubbed(raw: &RawFormat, own: Option<&str>) -> bool {
+    if raw
+        .format_note
+        .as_deref()
+        .is_some_and(|note| note.to_ascii_lowercase().contains("dub"))
+    {
+        return true;
+    }
+    let Some(language) = raw.language.as_deref().map(str::to_ascii_lowercase) else {
+        // A track that names no language is the one the video was published
+        // with; only a named language can contradict it.
+        return false;
+    };
+    own.is_some_and(|own| primary_language(&language) != primary_language(own))
+}
+
+/// The language a code speaks, without its region: `en-US` is `en`.
+fn primary_language(code: &str) -> String {
+    code.split('-').next().unwrap_or(code).to_string()
 }
 
 /// One format of the answer, before the audio duplicates are dropped.
@@ -245,6 +275,11 @@ fn parse(answer: &str, fallback_title: &str) -> Result<(Manifest, SourcePlan), S
 
     let subtitle_renditions = subtitles(&answer);
 
+    let own_language = answer
+        .language
+        .as_deref()
+        .map(str::to_ascii_lowercase)
+        .filter(|language| !language.is_empty());
     let mut candidates: Vec<Candidate> = Vec::new();
     for raw in &answer.formats {
         if raw.has_drm || raw.format_id.ends_with("-drc") {
@@ -290,6 +325,17 @@ fn parse(answer: &str, fallback_title: &str) -> Result<(Manifest, SourcePlan), S
             .filter(|rate| *rate > 0.0)
             .map(|rate| (rate * 1000.0).round() as u64);
         format.size = raw.filesize.or(raw.filesize_approx);
+        if kind == MediaKind::Audio {
+            // The helper names the language of a track and tags a translation;
+            // the sound the video was made in is the default one, so the panel
+            // pairs the picture with it and lists the rest beside it.
+            format.language = raw
+                .language
+                .clone()
+                .map(|language| language.trim().to_string())
+                .filter(|language| !language.is_empty());
+            format.is_default = !is_dubbed(raw, own_language.as_deref());
+        }
 
         let expires_at = Url::parse(url).ok().and_then(|parsed| {
             lease::expiry_from_seconds(
@@ -309,13 +355,13 @@ fn parse(answer: &str, fallback_title: &str) -> Result<(Manifest, SourcePlan), S
         });
     }
 
-    // The panel pairs every picture with the first sound of its container, so
-    // only the best sound of each container is kept; the rest would be rows
-    // nobody can choose.
+    // Only the best sound of each container is kept as a quality row; the rest
+    // would be rows nobody can choose. A translation is not a row at all: it is
+    // offered in the sound picker, beside the original.
     let mut best_audio: HashMap<String, usize> = HashMap::new();
     for (index, candidate) in candidates.iter().enumerate() {
         let format = &candidate.format;
-        if format.kind != MediaKind::Audio {
+        if format.kind != MediaKind::Audio || !format.is_default {
             continue;
         }
         let better = best_audio
@@ -339,7 +385,10 @@ fn parse(answer: &str, fallback_title: &str) -> Result<(Manifest, SourcePlan), S
             expires_at,
             bytes,
         } = candidate;
-        if format.kind == MediaKind::Audio && best_audio.get(&format.container) != Some(&index) {
+        if format.kind == MediaKind::Audio
+            && format.is_default
+            && best_audio.get(&format.container) != Some(&index)
+        {
             continue;
         }
         let representation = RepresentationFingerprint {
@@ -529,6 +578,43 @@ mod tests {
     fn an_answer_with_no_plain_file_says_so() {
         let only_playlist = r#"{"formats":[{"format_id":"233","ext":"mp4","protocol":"m3u8_native","url":"https://x/y.m3u8"}]}"#;
         assert!(parse(only_playlist, "fallback").is_err());
+    }
+
+    #[test]
+    fn the_sound_the_video_was_made_in_is_the_one_paired() {
+        let answer = r#"{
+            "title": "A drama",
+            "language": "ur",
+            "formats": [
+                {"format_id": "137", "ext": "mp4", "protocol": "https", "vcodec": "avc1.640028", "acodec": "none", "height": 1080, "url": "https://rr1.googlevideo.com/videoplayback?itag=137"},
+                {"format_id": "140-1", "ext": "m4a", "protocol": "https", "vcodec": "none", "acodec": "mp4a.40.2", "language": "en-US", "format_note": "dubbed-auto", "tbr": 128.0, "url": "https://rr1.googlevideo.com/videoplayback?itag=140&lang=en"},
+                {"format_id": "140", "ext": "m4a", "protocol": "https", "vcodec": "none", "acodec": "mp4a.40.2", "language": "ur", "tbr": 128.0, "url": "https://rr1.googlevideo.com/videoplayback?itag=140"}
+            ]
+        }"#;
+        let (manifest, _) = parse(answer, "fallback").expect("an answer");
+        let audio: Vec<(&str, bool, Option<&str>)> = manifest
+            .formats
+            .iter()
+            .filter(|format| format.kind == MediaKind::Audio)
+            .map(|format| {
+                (
+                    format.id.as_str(),
+                    format.is_default,
+                    format.language.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            audio,
+            vec![("140-1", false, Some("en-US")), ("140", true, Some("ur"))],
+            "the original is the row, the dub is offered beside it"
+        );
+        let pair = manifest
+            .pairs
+            .iter()
+            .find(|pair| pair.video == "137")
+            .expect("the picture is paired");
+        assert_eq!(pair.audio.as_deref(), Some("140"), "the published sound");
     }
 
     #[test]

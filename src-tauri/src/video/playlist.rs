@@ -258,8 +258,7 @@ pub async fn playlist_list(app: AppHandle, url: String) -> Result<PlaylistList, 
             // explain why below.
             Ok(Err(_)) => break,
             Ok(Ok(Some(line))) => {
-                let Some((entry, count, list_title)) = parse_line(&line, entries.len() + 1)
-                else {
+                let Some((entry, count, list_title)) = parse_line(&line, entries.len() + 1) else {
                     continue;
                 };
                 if title.is_empty() {
@@ -353,6 +352,7 @@ pub async fn playlist_queue(
     videos: Vec<ChosenVideo>,
     folder: String,
     max_height: Option<u32>,
+    start: bool,
 ) -> Result<PlaylistReport, String> {
     if videos.is_empty() {
         return Err("no video was chosen".to_string());
@@ -408,8 +408,12 @@ pub async fn playlist_queue(
     // Choosing videos for the queue is a queue action: the scheduler is
     // switched on, so the rows start up to its limit and Stop Queue has
     // something to hold. Without this the selection would sit waiting for a
-    // button the reader was not told to press.
-    state.queue().set_active(true);
+    // button the reader was not told to press. With auto-start off the rows are
+    // only saved and drawn: the wake below starts nothing while the queue is
+    // inactive.
+    if start {
+        state.queue().set_active(true);
+    }
     super::queued::wake(&app, &state);
     Ok(PlaylistReport { queued })
 }
@@ -442,10 +446,7 @@ fn pick(view: &MediaJobView, max_height: Option<u32>) -> Option<(String, Option<
 /// A page can drop a format between the queued read and the start read; a plan
 /// whose picture is gone falls back to the ceiling instead of refusing to start
 /// a file the reader asked for.
-fn exact(
-    view: &MediaJobView,
-    plan: &PlannedDownload,
-) -> Option<(String, Option<String>)> {
+fn exact(view: &MediaJobView, plan: &PlannedDownload) -> Option<(String, Option<String>)> {
     let video = plan.video.as_deref()?;
     let known = view.formats.iter().any(|format| format.id == video);
     if !known {
@@ -473,7 +474,7 @@ fn consider(
     if max_height.is_some_and(|cap| height > cap) {
         return;
     }
-    if best.as_ref().is_none_or(|(top, _, _)| height > *top) {
+    if best.as_ref().map_or(true, |(top, _, _)| height > *top) {
         *best = Some((height, format.id.clone(), audio));
     }
 }
@@ -483,10 +484,7 @@ fn consider(
 /// The plan is what the dialog registered — the folder, the name and the
 /// quality ceiling — so the file lands where the reader chose even though the
 /// page was only read after the selection was made.
-pub fn start_planned(
-    app: &AppHandle,
-    job: &MediaJob,
-) -> Result<super::download::Started, String> {
+pub fn start_planned(app: &AppHandle, job: &MediaJob) -> Result<super::download::Started, String> {
     if job.state != MediaState::Ready {
         return Err("the manifest has not been read yet".to_string());
     }
@@ -661,6 +659,15 @@ mod tests {
         // A quality the page no longer offers falls back to the ceiling
         // instead of leaving the row unable to start.
         assert_eq!(exact(&job, &planned("720")), None);
-        assert_eq!(exact(&job, &PlannedDownload { video: None, ..planned("360") }), None);
+        assert_eq!(
+            exact(
+                &job,
+                &PlannedDownload {
+                    video: None,
+                    ..planned("360")
+                }
+            ),
+            None
+        );
     }
 }

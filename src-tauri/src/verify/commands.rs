@@ -153,7 +153,10 @@ mod tests {
                 .map(|text| text.trim().to_string())
                 .filter(|text| !text.is_empty())
         };
-        assert_eq!(clean(Some("  C:\\a.bin  ".to_string())), Some("C:\\a.bin".to_string()));
+        assert_eq!(
+            clean(Some("  C:\\a.bin  ".to_string())),
+            Some("C:\\a.bin".to_string())
+        );
         assert_eq!(clean(Some("   ".to_string())), None);
         assert_eq!(clean(None), None);
     }

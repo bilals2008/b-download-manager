@@ -108,10 +108,9 @@ pub fn prepare(
     };
 
     let expected = match expected {
-        Some(text) => Some(
-            checksum::normalise(&text, algorithm)
-                .map_err(|error| explain(error, algorithm))?,
-        ),
+        Some(text) => {
+            Some(checksum::normalise(&text, algorithm).map_err(|error| explain(error, algorithm))?)
+        }
         None => None,
     };
 
@@ -267,8 +266,7 @@ mod tests {
     use super::*;
 
     fn a_file_with(contents: &[u8]) -> PathBuf {
-        static COUNT: std::sync::atomic::AtomicUsize =
-            std::sync::atomic::AtomicUsize::new(0);
+        static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let path = std::env::temp_dir().join(format!(
             "bdm-verify-job-{}-{}",
             std::process::id(),
@@ -283,13 +281,8 @@ mod tests {
     #[test]
     fn a_pasted_hash_decides_the_algorithm() {
         let path = a_file_with(b"The quick brown fox jumps over the lazy dog");
-        let request = prepare(
-            &path.to_string_lossy(),
-            None,
-            Some(FOX_SHA256),
-            None,
-        )
-        .expect("a request");
+        let request =
+            prepare(&path.to_string_lossy(), None, Some(FOX_SHA256), None).expect("a request");
         assert_eq!(request.algorithm, Algorithm::Sha256);
         assert_eq!(request.expected.as_deref(), Some(FOX_SHA256));
         let _ = std::fs::remove_file(path);
@@ -302,8 +295,13 @@ mod tests {
     #[test]
     fn a_named_algorithm_wins_and_measures_the_hash() {
         let path = a_file_with(b"x");
-        let error = prepare(&path.to_string_lossy(), Some("SHA-256"), Some(&"0".repeat(32)), None)
-            .expect_err("the hash is too short");
+        let error = prepare(
+            &path.to_string_lossy(),
+            Some("SHA-256"),
+            Some(&"0".repeat(32)),
+            None,
+        )
+        .expect_err("the hash is too short");
         assert!(error.contains("64"), "{error}");
         assert!(prepare(&path.to_string_lossy(), Some("sha3"), None, None).is_err());
         let _ = std::fs::remove_file(path);
@@ -325,8 +323,7 @@ mod tests {
     #[test]
     fn a_calculation_has_no_expected_hash() {
         let path = a_file_with(b"abc");
-        let request = prepare(&path.to_string_lossy(), None, Some("   "), None)
-            .expect("a request");
+        let request = prepare(&path.to_string_lossy(), None, Some("   "), None).expect("a request");
         assert!(request.expected.is_none());
         assert_eq!(request.algorithm, Algorithm::Sha256, "the safe default");
         assert_eq!(request.total, 3);

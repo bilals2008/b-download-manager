@@ -143,7 +143,18 @@ pub fn finish(formats: &mut [Format], pairs: &mut [Pair], duration: Option<f64>)
 
     for (index, format) in formats.iter_mut().enumerate() {
         format.label = match format.kind {
-            MediaKind::Audio => audio_label(format.bandwidth),
+            MediaKind::Audio => {
+                let rate = audio_label(format.bandwidth);
+                match format
+                    .language
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|language| !language.is_empty())
+                {
+                    Some(language) => format!("{rate} · {language}"),
+                    None => rate,
+                }
+            }
             // A caption row says its own name and language.
             MediaKind::Subtitle => continue,
             _ => visual_label(format, show_container, high[index]),
@@ -176,18 +187,23 @@ pub fn pair_file_formats(formats: &[Format]) -> Vec<Pair> {
             None
         } else {
             let wanted = match video.container.as_str() {
-                "mp4" | "m4s" | "ts" => Some("m4a"),
-                "webm" => Some("webm"),
-                _ => None,
+                "mp4" | "m4s" | "ts" => "m4a",
+                "webm" => "webm",
+                _ => "",
             };
-            wanted
-                .and_then(|wanted| {
-                    audio
-                        .iter()
-                        .find(|audio| audio.container == wanted)
-                        .copied()
-                })
-                .or_else(|| audio.first().copied())
+            // The sound the video was published with wins over a translation:
+            // a page that offers dubs offers them beside the original, never
+            // instead of it.
+            let candidates: Vec<&Format> = audio
+                .iter()
+                .copied()
+                .filter(|audio| wanted.is_empty() || audio.container == wanted)
+                .collect();
+            candidates
+                .iter()
+                .find(|audio| audio.is_default)
+                .or_else(|| candidates.first())
+                .or_else(|| audio.first())
                 .map(|audio| audio.id.clone())
         };
         pairs.push(Pair {

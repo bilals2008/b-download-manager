@@ -7,6 +7,7 @@ import { DialogAction } from "@/components/ui/dialog-action";
 import { ListBox } from "@/components/ui/listbox";
 import { LoaderMark } from "@/components/ui/loader";
 import { SelectBar } from "@/components/ui/select-bar";
+import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
   playlistClock,
@@ -38,7 +39,7 @@ interface PlaylistPickerProps {
   onNone: () => void;
   /** Read the list again after it failed. */
   onRetry: () => void;
-  onDownload: (maxHeight: number | null) => void;
+  onDownload: (maxHeight: number | null, start: boolean) => void;
 }
 
 /**
@@ -67,6 +68,9 @@ export function PlaylistPicker({
   onDownload,
 }: PlaylistPickerProps) {
   const [quality, setQuality] = useState("1080");
+  // The queue is started with the selection unless the reader wants the rows
+  // to wait for Start Queue.
+  const [autoStart, setAutoStart] = useState(true);
   const playable = entries.filter((entry) => !entry.unavailable).length;
   const ceiling = quality === "best" ? null : Number(quality);
   // No entry has arrived yet: the rows are drawn in their place instead of
@@ -187,6 +191,15 @@ export function PlaylistPicker({
             disabled={busy}
           />
         </div>
+        <span className="flex shrink-0 items-center gap-2 text-chrome-micro text-chrome-muted">
+          Auto-start
+          <Switch
+            label="Start the queue automatically"
+            checked={autoStart}
+            onChange={setAutoStart}
+            disabled={busy}
+          />
+        </span>
       </div>
 
       <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 px-3 pb-3">
@@ -204,7 +217,7 @@ export function PlaylistPicker({
           className="shrink-0"
           disabled={busy || working || chosen.length === 0}
           icon={<DownloadGlyph className="size-3.5" />}
-          onClick={() => onDownload(ceiling)}
+          onClick={() => onDownload(ceiling, autoStart)}
         >
           Queue {chosen.length || ""} video{chosen.length === 1 ? "" : "s"}
         </DialogAction>

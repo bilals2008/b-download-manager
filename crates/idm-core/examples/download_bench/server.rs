@@ -36,12 +36,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub async fn start(
-        port: u16,
-        size: u64,
-        rate: u64,
-        latency: u64,
-    ) -> Result<Self, String> {
+    pub async fn start(port: u16, size: u64, rate: u64, latency: u64) -> Result<Self, String> {
         let listener = TcpListener::bind(("127.0.0.1", port))
             .await
             .map_err(|error| format!("the benchmark server could not bind: {error}"))?;
@@ -95,12 +90,7 @@ impl Drop for Server {
 }
 
 /// Serve one connection, keep-alive, until the client closes it.
-async fn serve(
-    mut stream: TcpStream,
-    size: u64,
-    rate: u64,
-    latency: u64,
-) -> std::io::Result<()> {
+async fn serve(mut stream: TcpStream, size: u64, rate: u64, latency: u64) -> std::io::Result<()> {
     let _ = stream.set_nodelay(true);
     // The connection itself costs a round trip: a TCP handshake, and on a real
     // address a TLS one. Charging it here is what makes a reused connection

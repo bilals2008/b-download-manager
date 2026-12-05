@@ -146,6 +146,61 @@ pub fn minimize_window(window: Window) {
     }
 }
 
+/// The maximize button of a window of this application.
+///
+/// The title bar drives every one of its buttons through an application
+/// command rather than the window plugin's own call. The app's commands are
+/// not gated by the capability file, so a capability that drifts can never
+/// leave the title bar dead — a button that silently does nothing reads as a
+/// frozen window.
+#[tauri::command]
+pub fn toggle_maximize_window(window: Window) {
+    let maximized = window.is_maximized().unwrap_or(false);
+    let result = if maximized {
+        window.unmaximize()
+    } else {
+        window.maximize()
+    };
+    if let Err(error) = result {
+        log::write("warn", &format!("the window was not maximized: {error}"));
+    }
+}
+
+/// The close button of a window of this application.
+///
+/// The main window answers this through the close request the backend already
+/// watches, so the tray and the active-download question keep their say.
+#[tauri::command]
+pub fn close_window(window: Window) {
+    if let Err(error) = window.close() {
+        log::write("warn", &format!("the window did not close: {error}"));
+    }
+}
+
+/// Start a native drag of this window, from the title bar the app draws.
+///
+/// The frame is undecorated, so the platform has no caption to grab: without
+/// this, a window whose drag region is not honoured cannot be moved at all.
+/// A drag is a modal loop in the window toolkit, so the command runs off the
+/// main thread: the window must keep answering while it is being pulled.
+#[tauri::command(async)]
+pub async fn start_window_drag(window: Window) {
+    if let Err(error) = window.start_dragging() {
+        log::write(
+            "warn",
+            &format!("the window did not start dragging: {error}"),
+        );
+    }
+}
+
+/// Hide one of the smaller windows, such as the progress window's tray button.
+#[tauri::command]
+pub fn hide_window(window: Window) {
+    if let Err(error) = window.hide() {
+        log::write("warn", &format!("the window did not hide: {error}"));
+    }
+}
+
 /// Hide the main window on request, without touching its downloads.
 #[tauri::command]
 pub fn hide_main_window(app: AppHandle) -> Result<(), String> {

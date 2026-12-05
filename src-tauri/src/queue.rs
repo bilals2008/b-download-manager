@@ -255,9 +255,7 @@ impl Queue {
                 continue;
             }
             let busy = match media_job_of(row) {
-                Some(job) => state
-                    .media_job(job)
-                    .is_some_and(|job| job.downloading),
+                Some(job) => state.media_job(job).is_some_and(|job| job.downloading),
                 None => state.get(row as u64).is_some_and(|download| {
                     download.is_running() || download.status() == Status::Running
                 }),

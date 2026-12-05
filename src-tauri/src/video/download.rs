@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
@@ -77,6 +78,44 @@ fn conversion(
         // conversion either; only a selector that names a container does.
         .map(|selector| selector.is_conversion().then_some(selector))
         .map_err(|error| error.to_string())
+}
+
+/// How long a new run waits for the attempt it replaced to let go of the
+/// track files.
+///
+/// A stopped attempt usually lets go in a moment. One that is stuck — a
+/// connection that never notices the stop — would otherwise leave the next run
+/// waiting behind it with no deadline, while the row says "Downloading" and no
+/// byte moves. The wait has a limit; past it the row says what happened.
+const GATE_WAIT: Duration = Duration::from_secs(30);
+
+/// Take the gate every run of one job shares, or give up and say why.
+///
+async fn hold_gate(
+    app: &AppHandle,
+    id: u64,
+    epoch: u64,
+    gate: Arc<tokio::sync::Mutex<()>>,
+) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+    match tokio::time::timeout(GATE_WAIT, gate.lock_owned()).await {
+        Ok(guard) => Some(guard),
+        Err(_) => {
+            let state = app.state::<AppState>();
+            state.update_media_job_epoch(id, epoch, |job| {
+                job.downloading = false;
+                job.error = Some(
+                    "the stopped attempt is still closing. Try Resume again in a moment."
+                        .to_string(),
+                );
+                job.stage = Some("Failed".to_string());
+            });
+            state.save_media_index();
+            // The slot this run held goes back to the queue, the way a start
+            // that could not begin gives it back.
+            super::queued::finished(app, id, epoch);
+            None
+        }
+    }
 }
 
 /// Start the chosen track(s). The work is done on a task of its own; the
@@ -248,9 +287,11 @@ pub fn start(
     let app = app.clone();
     let dest_clone = dest.clone();
     tauri::async_runtime::spawn(async move {
-        let _held = gate.lock_owned().await;
         // A run that was stopped or replaced while it waited has nothing to do:
         // the newer request owns the files and the row.
+        let Some(_held) = hold_gate(&app, job_id, epoch, gate).await else {
+            return;
+        };
         if app.state::<AppState>().media_epoch(job_id) != Some(epoch) {
             return;
         }
@@ -366,7 +407,6 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
         job.control = Some(control.clone());
     });
     state.save_media_index();
-    drop(state);
 
     show_progress(app, job.id);
 
@@ -374,11 +414,16 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
     let id = job.id;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let _held = gate.lock_owned().await;
+        let Some(_held) = hold_gate(&app, id, epoch, gate).await else {
+            return;
+        };
         if app.state::<AppState>().media_epoch(id) != Some(epoch) {
             return;
         }
-        run(&app, job, request, dest, work_dir, delivery, control, true, epoch).await;
+        run(
+            &app, job, request, dest, work_dir, delivery, control, true, epoch,
+        )
+        .await;
         super::queued::finished(&app, id, epoch);
     });
 

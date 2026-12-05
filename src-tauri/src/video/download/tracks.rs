@@ -403,7 +403,16 @@ pub(super) async fn run_files(
             limits,
             source,
             control,
-            progress_sink(epoch, app.clone(), job.id, "Audio", base, 1, total_segments, None),
+            progress_sink(
+                epoch,
+                app.clone(),
+                job.id,
+                "Audio",
+                base,
+                1,
+                total_segments,
+                None,
+            ),
         )
         .await?;
     }
@@ -419,6 +428,7 @@ struct ProgressBase {
 
 /// A sink that adds the finished tracks to this one and keeps the segment
 /// count over the whole job, so the row's percentage never walks backwards.
+#[allow(clippy::too_many_arguments)]
 fn progress_sink(
     epoch: u64,
     app: AppHandle,

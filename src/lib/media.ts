@@ -23,6 +23,10 @@ export interface MediaFormat {
   bandwidth: number | null;
   size: number | null;
   label: string;
+  /** The language an audio track speaks, when the page said. */
+  language?: string | null;
+  /** Whether the page marked this track as the sound the video was made in. */
+  isDefault?: boolean;
 }
 
 export interface MediaPair {
@@ -162,8 +166,15 @@ export function mediaRows(view: MediaJobView): QualityRow[] {
     });
   }
 
+  // A translation is not a quality row: it is offered in the sound picker,
+  // beside the sound the video was made in.
   const audioRows: QualityRow[] = view.formats
-    .filter((format) => format.kind === "audio" && !pairedAudio.has(format.id))
+    .filter(
+      (format) =>
+        format.kind === "audio" &&
+        !pairedAudio.has(format.id) &&
+        format.isDefault !== false,
+    )
     .map((format) => ({
       id: format.id,
       label: format.label || format.id,
@@ -191,6 +202,31 @@ export function captionChoices(
     { value: "", label: "None" },
     ...subtitles.map((track) => ({ value: track.id, label: trackLabel(track) })),
   ];
+}
+
+/** One audio track the manifest offered, for the sound picker. */
+export interface AudioChoice {
+  id: string;
+  label: string;
+  isDefault: boolean;
+}
+
+/**
+ * The sounds the panel offers: the one the video was made in, then its
+ * translations.
+ *
+ * A video published in several languages answers once per language, and the
+ * page marks one of them as the original. The picture is paired with that one,
+ * so choosing nothing keeps the video's own language.
+ */
+export function audioTracks(view: MediaJobView): AudioChoice[] {
+  return view.formats
+    .filter((format) => format.kind === "audio")
+    .map((format) => ({
+      id: format.id,
+      label: format.language?.trim() || format.label || format.id,
+      isDefault: Boolean(format.isDefault),
+    }));
 }
 
 /** "English (en)", "English (en, default)", or the id when it has no name. */

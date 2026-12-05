@@ -424,9 +424,10 @@ pub fn media_resume(app: AppHandle, job: u64) -> Result<MediaJobView, String> {
         // qualities are there, instead of refusing the click now.
         super::queued::resume_when_ready(&app, &state, job);
     } else {
-        return Err(media.error.clone().unwrap_or_else(|| {
-            "the video could not be read; read the page again".to_string()
-        }));
+        return Err(media
+            .error
+            .clone()
+            .unwrap_or_else(|| "the video could not be read; read the page again".to_string()));
     }
     state
         .media_job(job)

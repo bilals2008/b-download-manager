@@ -175,7 +175,11 @@ export function usePlaylist({
     setAttempt((current) => current + 1);
   }
 
-  async function download(folder: string, maxHeight: number | null) {
+  async function download(
+    folder: string,
+    maxHeight: number | null,
+    start: boolean,
+  ) {
     if (!list || running.current || chosen.length === 0) {
       return;
     }
@@ -195,7 +199,7 @@ export function usePlaylist({
         url,
         title: list.entries.find((entry) => entry.url === url)?.title ?? "",
       }));
-      const answer = await playlistQueue(videos, target, maxHeight);
+      const answer = await playlistQueue(videos, target, maxHeight, start);
       if (answer.queued === 0) {
         setError("No video was chosen.");
         return;

@@ -59,13 +59,7 @@ pub(crate) fn verify_automatically(app: AppHandle, id: u64) {
             app.state::<Verifier>().record(&report);
             // A check that never started has no job number; the window reads
             // the file it is about, not the number.
-            let _ = app.emit(
-                DONE_EVENT,
-                Finished {
-                    job: 0,
-                    report,
-                },
-            );
+            let _ = app.emit(DONE_EVENT, Finished { job: 0, report });
             return;
         }
     };

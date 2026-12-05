@@ -148,10 +148,7 @@ mod tests {
         for algorithm in Algorithm::all() {
             assert_eq!(Algorithm::parse(algorithm.name()), Some(algorithm));
             assert_eq!(algorithm.digits(), algorithm.length() * 2);
-            assert_eq!(
-                algorithm_for_length(algorithm.length()),
-                Some(algorithm)
-            );
+            assert_eq!(algorithm_for_length(algorithm.length()), Some(algorithm));
         }
     }
 }

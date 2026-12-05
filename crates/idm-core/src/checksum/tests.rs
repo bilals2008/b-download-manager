@@ -96,12 +96,9 @@ fn a_file_bigger_than_one_chunk_hashes_the_same_as_the_whole_of_it() {
     };
 
     let seen = Mutex::new(Vec::new());
-    let hash = hash_file_reported(
-        &path,
-        Algorithm::Sha256,
-        &|| false,
-        &mut |progress| seen.lock().expect("progress lock").push(progress),
-    )
+    let hash = hash_file_reported(&path, Algorithm::Sha256, &|| false, &mut |progress| {
+        seen.lock().expect("progress lock").push(progress)
+    })
     .expect("the file is read");
 
     assert_eq!(hash, expected);
@@ -127,24 +124,19 @@ fn a_file_that_grows_mid_read_is_refused() {
     let path = a_mutable_file(&vec![1u8; 512 * 1024]);
     let target = path.clone();
     let once = Mutex::new(false);
-    let error = hash_file_reported(
-        &path,
-        Algorithm::Sha256,
-        &|| false,
-        &mut |progress| {
-            if progress.bytes > 0 {
-                let mut guard = once.lock().expect("guard");
-                if !*guard {
-                    *guard = true;
-                    let mut file = std::fs::OpenOptions::new()
-                        .append(true)
-                        .open(&target)
-                        .expect("the file opens");
-                    file.write_all(b"more").expect("the file is written");
-                }
+    let error = hash_file_reported(&path, Algorithm::Sha256, &|| false, &mut |progress| {
+        if progress.bytes > 0 {
+            let mut guard = once.lock().expect("guard");
+            if !*guard {
+                *guard = true;
+                let mut file = std::fs::OpenOptions::new()
+                    .append(true)
+                    .open(&target)
+                    .expect("the file opens");
+                file.write_all(b"more").expect("the file is written");
             }
-        },
-    )
+        }
+    })
     .expect_err("the file changed");
     assert!(matches!(error, Error::Changed), "{error}");
     let _ = std::fs::remove_file(path);
@@ -177,8 +169,8 @@ fn a_file_that_is_not_there_is_an_error() {
 
 #[test]
 fn a_folder_is_not_a_file() {
-    let error = hash_file(&std::env::temp_dir(), Algorithm::Md5)
-        .expect_err("a folder is not a file");
+    let error =
+        hash_file(&std::env::temp_dir(), Algorithm::Md5).expect_err("a folder is not a file");
     assert!(matches!(error, Error::NotAFile), "{error}");
 }
 

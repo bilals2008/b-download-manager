@@ -68,10 +68,12 @@ export function playlistQueue(
   videos: ChosenVideo[],
   folder: string,
   maxHeight: number | null,
+  start: boolean,
 ): Promise<PlaylistReport> {
   return invoke<PlaylistReport>("playlist_queue", {
     videos,
     folder,
     maxHeight,
+    start,
   });
 }

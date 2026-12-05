@@ -285,11 +285,7 @@ fn delivery_error(error: mux::MuxError) -> DeliverError {
 }
 
 /// A callback that writes the job's stage, for the blocking delivery step.
-pub(super) fn stage_sink(
-    app: &AppHandle,
-    id: u64,
-    epoch: u64,
-) -> Arc<dyn Fn(&str) + Send + Sync> {
+pub(super) fn stage_sink(app: &AppHandle, id: u64, epoch: u64) -> Arc<dyn Fn(&str) + Send + Sync> {
     let app = app.clone();
     Arc::new(move |text: &str| {
         app.state::<AppState>()

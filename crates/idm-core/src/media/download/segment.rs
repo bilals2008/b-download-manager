@@ -19,11 +19,7 @@ pub(super) struct SharedClients {
 }
 
 impl SharedClients {
-    fn key(
-        proxy: Option<&str>,
-        referer: Option<&str>,
-        headers: &[(String, String)],
-    ) -> String {
+    fn key(proxy: Option<&str>, referer: Option<&str>, headers: &[(String, String)]) -> String {
         let mut key = String::with_capacity(64);
         key.push_str(proxy.unwrap_or_default());
         key.push('|');

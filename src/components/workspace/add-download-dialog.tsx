@@ -134,6 +134,8 @@ export function AddDownloadDialog({
     qualityChoice,
     chooseQuality,
     qualityError,
+    sound,
+    captions,
     downloadMediaFiles,
     dialogSize,
     toggleCategoryMenu,
@@ -416,7 +418,9 @@ export function AddDownloadDialog({
             onAll={playlist.selectAll}
             onNone={playlist.selectNone}
             onRetry={playlist.retry}
-            onDownload={(height) => void playlist.download(folder, height)}
+            onDownload={(height, start) =>
+              void playlist.download(folder, height, start)
+            }
           />
         ) : null}
 
@@ -501,6 +505,40 @@ export function AddDownloadDialog({
                 />
               </div>
             ) : null}
+            {/* A video published in several languages offers its dubs
+                beside the sound it was made in; the original is chosen until
+                the reader picks another one. */}
+            {sound.tracks.length > 1 ? (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-chrome-micro text-chrome-muted">
+                  Sound
+                </span>
+                <ListBox
+                  label="Sound"
+                  value={sound.choice ?? ""}
+                  onChange={sound.choose}
+                  options={sound.tracks.map((track) => ({
+                    value: track.id,
+                    label: track.label,
+                  }))}
+                  disabled={busy}
+                />
+              </div>
+            ) : null}
+            {captions.options.length > 1 ? (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-chrome-micro text-chrome-muted">
+                  Captions
+                </span>
+                <ListBox
+                  label="Captions"
+                  value={captions.choice}
+                  onChange={captions.choose}
+                  options={captions.options}
+                  disabled={busy}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -574,115 +612,118 @@ export function AddDownloadDialog({
         ) : null}
 
         {/* The category is detected from the name, and the picker beside it is
-            only there to overrule that. It sits above the folder because the
-            category decides which folder the form starts on. */}
-        <div>
-          <span className={LABEL}>Category</span>
-          <button
-            ref={categoryButton}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={categoryAt !== null}
-            aria-label={`Category: ${category}`}
-            onClick={toggleCategoryMenu}
-            // Keep the menu's own outside-pointer close from firing first, so
-            // a second click on this button sees the open state and closes it.
-            onPointerDown={(event) => event.stopPropagation()}
-            disabled={busy}
-            className="inline-flex h-9 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
-          >
-            <CategoryFileIcon
-              category={category}
-              icon={categoryIcon}
-              className="size-4 shrink-0"
-            />
-            <span className="min-w-0 truncate">{category}</span>
-            <ChevronDown className="size-3.5 shrink-0 text-chrome-muted" />
-          </button>
-
-          {categoryAt ? (
-            <MenuPopup
-              id="add-url-category"
-              label="Choose a category"
-              rows={categoryRows}
-              level={0}
-              focus="first"
-              at={categoryAt}
-              checked={{ [category]: true }}
-              onChoose={(row) => {
-                setCategoryOverride(row.command);
-                setCategoryAt(null);
-                categoryButton.current?.focus();
-              }}
-              onClose={(reason) => {
-                setCategoryAt(null);
-                // A click elsewhere moves the focus where the user clicked.
-                if (reason !== "pointer") {
-                  categoryButton.current?.focus();
-                }
-              }}
-            />
-          ) : null}
-        </div>
-
-        <div>
-          <span className={LABEL}>Save to</span>
-          <Tooltip
-            content={folder || "Choose a folder"}
-            side="top"
-            className="block w-full min-w-0"
-          >
+            only there to overrule that. It sits beside the folder because the
+            category decides which folder the form starts on; one row for both
+            keeps the dialog short. */}
+        <div className="grid min-w-0 grid-cols-[9.5rem_minmax(0,1fr)] items-start gap-3">
+          <div className="min-w-0">
+            <span className={LABEL}>Category</span>
             <button
-              ref={folderButton}
+              ref={categoryButton}
               type="button"
-              onClick={() => void pickFolder()}
+              aria-haspopup="menu"
+              aria-expanded={categoryAt !== null}
+              aria-label={`Category: ${category}`}
+              onClick={toggleCategoryMenu}
+              // Keep the menu's own outside-pointer close from firing first, so
+              // a second click on this button sees the open state and closes it.
+              onPointerDown={(event) => event.stopPropagation()}
               disabled={busy}
-              aria-label={
-                folder
-                  ? `Change the save folder, currently ${folder}`
-                  : "Choose a save folder"
-              }
-              className={FOLDER_ROW}
+              className="inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
             >
-              <FolderGlyph className="size-3.5 shrink-0 text-chrome-muted" />
-              <span className="min-w-0 flex-1 truncate font-mono text-chrome-micro text-chrome-menu-text">
-                {folder || "Choose a folder"}
-              </span>
-              <span className="shrink-0 text-chrome-micro text-chrome-muted transition-colors group-hover:text-chrome-menu-text">
-                Change
-              </span>
+              <CategoryFileIcon
+                category={category}
+                icon={categoryIcon}
+                className="size-4 shrink-0"
+              />
+              <span className="min-w-0 flex-1 truncate">{category}</span>
+              <ChevronDown className="size-3.5 shrink-0 text-chrome-muted" />
             </button>
-          </Tooltip>
-          {ruleAction?.folder && !videoPage ? (
-            <p className="mt-1.5 break-all text-chrome-micro text-chrome-muted">
-              The smart rule saves it in{" "}
-              <span className="font-mono">{ruleAction.folder}</span> instead of
-              this folder.
-            </p>
-          ) : null}
-          {destination && !destination.folderExists ? (
-            <p className="mt-1.5 text-chrome-micro text-chrome-muted">
-              This folder does not exist yet. It will be created.
-            </p>
-          ) : null}
-          {destination?.fileExists || destination?.active ? (
-            <p className="mt-1.5 flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text">
-              <WarningMark tone="amber" className="mt-px size-3.5 shrink-0" />
-              <span className="min-w-0 break-words">
-                {destination.active ? (
-                  <>
-                    Another download is already using{` `}
-                    <span className="font-mono">{name}</span>.
-                  </>
-                ) : (
-                  <>
-                    A file named <span className="font-mono">{name}</span> is
-                    already there. You will be asked what to do.
-                  </>
-                )}
-              </span>
-            </p>
-          ) : null}
+
+            {categoryAt ? (
+              <MenuPopup
+                id="add-url-category"
+                label="Choose a category"
+                rows={categoryRows}
+                level={0}
+                focus="first"
+                at={categoryAt}
+                checked={{ [category]: true }}
+                onChoose={(row) => {
+                  setCategoryOverride(row.command);
+                  setCategoryAt(null);
+                  categoryButton.current?.focus();
+                }}
+                onClose={(reason) => {
+                  setCategoryAt(null);
+                  // A click elsewhere moves the focus where the user clicked.
+                  if (reason !== "pointer") {
+                    categoryButton.current?.focus();
+                  }
+                }}
+              />
+            ) : null}
+          </div>
+
+          <div className="min-w-0">
+            <span className={LABEL}>Save to</span>
+            <Tooltip
+              content={folder || "Choose a folder"}
+              side="top"
+              className="block w-full min-w-0"
+            >
+              <button
+                ref={folderButton}
+                type="button"
+                onClick={() => void pickFolder()}
+                disabled={busy}
+                aria-label={
+                  folder
+                    ? `Change the save folder, currently ${folder}`
+                    : "Choose a save folder"
+                }
+                className={FOLDER_ROW}
+              >
+                <FolderGlyph className="size-3.5 shrink-0 text-chrome-muted" />
+                <span className="min-w-0 flex-1 truncate font-mono text-chrome-micro text-chrome-menu-text">
+                  {folder || "Choose a folder"}
+                </span>
+                <span className="shrink-0 text-chrome-micro text-chrome-muted transition-colors group-hover:text-chrome-menu-text">
+                  Change
+                </span>
+              </button>
+            </Tooltip>
+            {ruleAction?.folder && !videoPage ? (
+              <p className="mt-1.5 break-all text-chrome-micro text-chrome-muted">
+                The smart rule saves it in{" "}
+                <span className="font-mono">{ruleAction.folder}</span> instead
+                of this folder.
+              </p>
+            ) : null}
+            {destination && !destination.folderExists ? (
+              <p className="mt-1.5 text-chrome-micro text-chrome-muted">
+                This folder does not exist yet. It will be created.
+              </p>
+            ) : null}
+            {destination?.fileExists || destination?.active ? (
+              <p className="mt-1.5 flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text">
+                <WarningMark tone="amber" className="mt-px size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">
+                  {destination.active ? (
+                    <>
+                      Another download is already using{` `}
+                      <span className="font-mono">{name}</span>.
+                    </>
+                  ) : (
+                    <>
+                      A file named <span className="font-mono">{name}</span> is
+                      already there. You will be asked what to do.
+                    </>
+                  )}
+                </span>
+              </p>
+            ) : null}
+          </div>
         </div>
 
         {valid && !playlistUrl && !torrent ? (
