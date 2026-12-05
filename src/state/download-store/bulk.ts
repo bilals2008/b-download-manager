@@ -5,6 +5,7 @@ import {
   type SetStateAction,
 } from "react";
 
+import { canStartVideo } from "@/lib/downloads";
 import { cancelDownload, pauseDownload, resumeDownload } from "@/lib/ipc";
 import { torrentPause, torrentResume } from "@/lib/ipc-torrent";
 import {
@@ -55,24 +56,25 @@ export function useBulkActions({ latest, setState, run }: BulkDeps) {
   }, [latest, run, setState]);
 
   const resumeAll = useCallback(() => {
-    // The mirror of Pause All: everything that is holding. A media job has no
-    // pause, but a stopped one continues from the bytes it kept.
-    const items = latest.current.downloads.filter(
-      (item) =>
-        (item.mediaJob === undefined || item.mediaCanResume === true) &&
-        (item.status === "paused" ||
+    // The mirror of Pause All: everything that is holding. A video row has
+    // no pause, and a queued one has no bytes to continue — but it is still
+    // a row Resume starts, so a whole list queued into the queue was left
+    // out of Resume All.
+    const items = latest.current.downloads.filter((item) =>
+      item.mediaJob !== undefined
+        ? canStartVideo(item)
+        : item.status === "paused" ||
           item.status === "stopped" ||
-          item.status === "error"),
+          item.status === "error",
     );
     if (items.length === 0) {
       return;
     }
+    const starting = new Set(items.map((item) => item.id));
     setState((current) => ({
       ...current,
       downloads: current.downloads.map((item) =>
-        item.status === "paused" ||
-        item.status === "stopped" ||
-        item.status === "error"
+        starting.has(item.id)
           ? { ...item, status: "downloading", speed: 0, eta: 0, error: null }
           : item,
       ),

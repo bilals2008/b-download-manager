@@ -112,6 +112,23 @@ export function PlayGlyph({ className }: GlyphProps) {
   );
 }
 
+/**
+ * A list of videos: a playing frame with the next row waiting under it.
+ *
+ * A playlist is not a document, and the plain page it used to be drawn as
+ * read as a text file that could not be played. The frame and the row below
+ * it say what the address is before its name is read.
+ */
+export function PlaylistGlyph({ className }: GlyphProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="1.8" y="2.4" width="12.4" height="8.2" rx="1.9" />
+      <path d="M6.9 4.9v3.2l3-1.6z" />
+      <path d="M4.4 13.1h7.2" />
+    </Glyph>
+  );
+}
+
 export function CloseGlyph({ className }: GlyphProps) {
   return (
     <Glyph className={className}>

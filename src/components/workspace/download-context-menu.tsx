@@ -15,6 +15,7 @@ import { MenuPopup, type MenuRow } from "@/components/shell/menu-popup";
 import { copyText } from "@/lib/clipboard";
 import {
   canDeleteFile,
+  canStartVideo,
   splitPath,
   type CategoryDefinition,
   type Download,
@@ -280,12 +281,11 @@ function rowsFor(
       item.torrent === undefined &&
       item.status === "queued",
   );
+  // A queued video has no bytes to continue, but Resume still starts it:
+  // the menu greyed it out, which is the click that did nothing.
   const canResume = items.some((item) =>
     item.mediaJob !== undefined
-      ? item.mediaCanResume === true &&
-        (item.status === "stopped" ||
-          item.status === "paused" ||
-          item.status === "error")
+      ? canStartVideo(item)
       : item.status === "paused" ||
         item.status === "stopped" ||
         item.status === "error",

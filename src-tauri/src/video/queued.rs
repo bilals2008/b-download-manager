@@ -48,6 +48,24 @@ pub fn enqueue_quiet(state: &AppState, job: u64) {
     state.queue().enqueue(media_row(job));
 }
 
+/// Start a row by hand while its page is still being read.
+///
+/// A queued video waits its turn in the order with its page still being
+/// read, and Resume on that row used to be refused with "the manifest has not
+/// been read yet": the click did nothing, while Start Queue on the same row
+/// worked because it waits. A resume by hand leaves the order and begins the
+/// moment the qualities arrive, which is what the button promises.
+pub fn resume_when_ready(app: &AppHandle, state: &AppState, job: u64) {
+    state.update_media_job(job, |job| {
+        // The row says so at once, so Resume does not read as a button that
+        // silently did nothing while the page is still being read.
+        job.stage = Some("Starting".to_string());
+    });
+    state.save_media_index();
+    start(app, state, job);
+    state.queue().announce(app);
+}
+
 /// Wake the scheduler after a batch of `enqueue_quiet` calls.
 pub fn wake(app: &AppHandle, state: &AppState) {
     state.save_queue();
@@ -210,6 +228,12 @@ pub fn finished(app: &AppHandle, job: u64, epoch: u64) {
         return;
     }
     if !state.queue().on_finished(media_row(job)) {
+        // A row the reader started by hand holds no slot, but the rows it left
+        // in the order still wait: the next one takes the free room now
+        // instead of at the next queue-managed run.
+        state.save_media_index();
+        state.queue().announce(app);
+        Queue::try_start_next(app, &state);
         return;
     }
     let leave = match state.media_job(job) {

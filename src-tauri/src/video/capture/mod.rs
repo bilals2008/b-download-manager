@@ -387,10 +387,15 @@ pub fn media_cancel(app: AppHandle, job: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// Continue a stopped or failed media download from the bytes on disk.
+/// Continue a stopped, failed or queued media download.
 ///
 /// A row that was waiting in the queue leaves it: a resume by hand starts the
 /// row now, instead of leaving it in the order for Start Queue to start again.
+///
+/// A queued video that was just added has its page still being read, and
+/// Resume on it used to be refused with "the manifest has not been read yet" —
+/// a click that did nothing, while Start Queue on the same row worked because
+/// it waits. Every way of starting a row now waits for the same page.
 #[tauri::command]
 pub fn media_resume(app: AppHandle, job: u64) -> Result<MediaJobView, String> {
     let state = app.state::<AppState>();
@@ -403,16 +408,25 @@ pub fn media_resume(app: AppHandle, job: u64) -> Result<MediaJobView, String> {
     let media = state
         .media_job(job)
         .ok_or_else(|| "unknown media job".to_string())?;
-    let continues = media.request.is_some()
+    let continues = media.state == MediaState::Ready
+        && media.request.is_some()
         && media.dest.is_some()
         && media.work_dir.is_some()
         && media.delivery.is_some();
     if continues {
         super::download::resume(&app, &media)?;
-    } else {
+    } else if media.state == MediaState::Ready {
         // A row that never started has no file to continue: it begins from
         // the quality its plan names.
         super::playlist::start_planned(&app, &media)?;
+    } else if media.state == MediaState::Parsing {
+        // The page is still being read: the row begins the moment its
+        // qualities are there, instead of refusing the click now.
+        super::queued::resume_when_ready(&app, &state, job);
+    } else {
+        return Err(media.error.clone().unwrap_or_else(|| {
+            "the video could not be read; read the page again".to_string()
+        }));
     }
     state
         .media_job(job)

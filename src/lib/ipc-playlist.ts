@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 /** One video a playlist page lists. */
 export interface PlaylistEntry {
@@ -27,6 +28,33 @@ export interface PlaylistReport {
 /** Read a playlist without downloading any of it. */
 export function playlistList(url: string): Promise<PlaylistList> {
   return invoke<PlaylistList>("playlist_list", { url });
+}
+
+/** What the dialog is told while a list is still being read. */
+export interface PlaylistProgress {
+  /** The address the list was asked for, so two lists do not mix. */
+  url: string;
+  title: string;
+  entries: PlaylistEntry[];
+  total: number | null;
+  truncated: boolean;
+  /** The helper has printed its last entry, or stopped answering. */
+  done: boolean;
+}
+
+/**
+ * Follow a list as the helper prints it, entry by entry.
+ *
+ * A channel of a thousand videos prints its first entries after the first
+ * page, so the list is drawn as it grows instead of showing an empty panel
+ * until the last video has been read.
+ */
+export function onPlaylistProgress(
+  handler: (progress: PlaylistProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<PlaylistProgress>("playlist://progress", (event) =>
+    handler(event.payload),
+  );
 }
 
 /** One chosen video: its page, and the title its row shows at once. */

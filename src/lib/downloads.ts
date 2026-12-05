@@ -111,6 +111,23 @@ export interface SortState {
   dir: "asc" | "desc";
 }
 
+/**
+ * Whether Resume can start a video row.
+ *
+ * A queued video has no bytes to continue from, so its `mediaCanResume` is
+ * false, and Resume on it did nothing at all — greyed out in the menu, and
+ * dropped by the list — while Start Queue on the same row worked. Every video
+ * row that is not running or finished can be started: the engine leaves the
+ * queue and waits for the page when it is still being read.
+ */
+export function canStartVideo(item: Download): boolean {
+  return (
+    item.mediaJob !== undefined &&
+    item.status !== "downloading" &&
+    item.status !== "completed"
+  );
+}
+
 export const STATUS_LABELS: Record<DownloadStatus, string> = {
   downloading: "Downloading",
   queued: "Queued",

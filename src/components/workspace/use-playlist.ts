@@ -4,6 +4,7 @@ import { describeError, isDesktop } from "@/lib/errors";
 import { joinPath, safeFileName } from "@/lib/downloads";
 import { loadSettings } from "@/lib/settings";
 import {
+  onPlaylistProgress,
   playlistList,
   playlistQueue,
   type PlaylistEntry,
@@ -69,25 +70,56 @@ export function usePlaylist({
   const [chosen, setChosen] = useState<string[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  // How many times the reader asked for the list again after it failed.
+  const [attempt, setAttempt] = useState(0);
 
-  // A new address is a new list: the last one's ticks are not it.
+  // A new address is a new list: the last one's ticks are not it. Closing
+  // and reopening the dialog on the same address keeps the list, so it is not
+  // read again from its first video.
   useEffect(() => {
     setList(null);
     setChosen([]);
     setFailure(null);
     setWorking(false);
-  }, [address, open]);
+    setAttempt(0);
+  }, [address]);
 
   useEffect(() => {
     if (!open || !isList || !isDesktop() || !address) {
       return;
     }
+    const asked = address.trim();
     let active = true;
+    let stop: (() => void) | undefined;
     // The address is still being typed: wait for it to settle before starting
     // the helper, the same pause the page inspection uses.
     const timer = setTimeout(() => {
       setWorking(true);
-      playlistList(address.trim())
+      setFailure(null);
+      // Entries arrive one at a time, so the first videos of a channel are
+      // readable long before the last one: the list fills as it is printed.
+      void onPlaylistProgress((progress) => {
+        if (!active || progress.url !== asked) {
+          return;
+        }
+        setList({
+          title: progress.title,
+          entries: progress.entries,
+          total: progress.total,
+          truncated: progress.truncated,
+        });
+      })
+        .then((unlisten) => {
+          if (active) {
+            stop = unlisten;
+          } else {
+            unlisten();
+          }
+        })
+        .catch(() => {
+          // A list without its live updates is still read to the end.
+        });
+      playlistList(asked)
         .then((answer) => {
           if (active) {
             setList(answer);
@@ -108,8 +140,9 @@ export function usePlaylist({
     return () => {
       active = false;
       clearTimeout(timer);
+      stop?.();
     };
-  }, [open, isList, address]);
+  }, [open, isList, address, attempt]);
 
   function toggle(url: string) {
     setChosen((current) =>
@@ -129,6 +162,17 @@ export function usePlaylist({
 
   function selectNone() {
     setChosen([]);
+  }
+
+  /** Read the list again after it failed, rather than reopening the dialog. */
+  function retry() {
+    if (working) {
+      return;
+    }
+    setList(null);
+    setChosen([]);
+    setFailure(null);
+    setAttempt((current) => current + 1);
   }
 
   async function download(folder: string, maxHeight: number | null) {
@@ -176,6 +220,7 @@ export function usePlaylist({
     toggle,
     selectAll,
     selectNone,
+    retry,
     download,
   };
 }

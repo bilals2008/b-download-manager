@@ -11,12 +11,14 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use idm_core::media::Format;
 use idm_core::media::MediaKind;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt};
 
 use super::capture::DownloadRequest;
 use super::{MediaJob, MediaJobView, MediaState, PlannedDownload};
@@ -28,6 +30,44 @@ pub const MAX_ENTRIES: usize = 500;
 /// One more entry tells us the list was cut short.
 const ASK_ENTRIES: usize = MAX_ENTRIES + 1;
 const TIMEOUT: Duration = Duration::from_secs(90);
+
+/// The event a growing list is announced on.
+///
+/// A channel of a thousand videos prints its first entries after the first
+/// page, so the dialog fills as the helper prints instead of showing an empty
+/// panel until the last video of the list has been read.
+pub const PROGRESS_EVENT: &str = "playlist://progress";
+
+/// How long a list read is answered from memory.
+const CACHE_FOR: Duration = Duration::from_secs(300);
+
+/// A list read a moment ago.
+struct Cached {
+    url: String,
+    at: Instant,
+    list: PlaylistList,
+}
+
+/// The last list, so closing the dialog and opening it again on the same
+/// address shows the list at once instead of reading it a second time.
+static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
+
+/// The list that was read for this address a moment ago, when it is fresh.
+fn cached(url: &str) -> Option<PlaylistList> {
+    let cache = CACHE.lock().ok()?;
+    let entry = cache.as_ref()?;
+    (entry.url == url && entry.at.elapsed() < CACHE_FOR).then(|| entry.list.clone())
+}
+
+fn remember(url: &str, list: &PlaylistList) {
+    if let Ok(mut cache) = CACHE.lock() {
+        *cache = Some(Cached {
+            url: url.to_string(),
+            at: Instant::now(),
+            list: list.clone(),
+        });
+    }
+}
 
 /// One video of a list.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -57,6 +97,21 @@ pub struct PlaylistList {
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistReport {
     pub queued: usize,
+}
+
+/// What the dialog is told while a list is still being read.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistProgress {
+    /// The address the list was asked for, so a second dialog does not mix
+    /// its entries into this one.
+    pub url: String,
+    pub title: String,
+    pub entries: Vec<PlaylistEntry>,
+    pub total: Option<u64>,
+    pub truncated: bool,
+    /// The helper has printed its last entry, or stopped answering.
+    pub done: bool,
 }
 
 /// One chosen video, as the dialog holds it.
@@ -117,11 +172,20 @@ fn parse_line(line: &str, index: usize) -> Option<(PlaylistEntry, Option<u64>, O
 }
 
 /// Ask the helper for the flat list of a playlist page.
+///
+/// The list is read as the helper prints it, not after it has finished: the
+/// first videos of a long channel are in the dialog within a second, and each
+/// one arrives on [`PROGRESS_EVENT`] as it is parsed. A list that times out
+/// or ends halfway is answered with the videos it did print, because half a
+/// list is what the reader clicked for and a refusal is not.
 #[tauri::command]
 pub async fn playlist_list(app: AppHandle, url: String) -> Result<PlaylistList, String> {
-    let url = url.trim();
+    let url = url.trim().to_string();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("the address must start with http:// or https://".to_string());
+    }
+    if let Some(list) = cached(&url) {
+        return Ok(list);
     }
     let helper = super::tools::ytdlp(&app).ok_or_else(|| {
         "the video helper is not installed, so the list cannot be read".to_string()
@@ -129,17 +193,27 @@ pub async fn playlist_list(app: AppHandle, url: String) -> Result<PlaylistList, 
     let mut command = tokio::process::Command::new(helper);
     command
         .arg("--flat-playlist")
+        // Entries are handled as they are received, so the first page of a
+        // long channel is printed without waiting for its last one.
+        .arg("--lazy-playlist")
         .arg("-j")
         .arg("--playlist-end")
         .arg(ASK_ENTRIES.to_string())
         .arg("--no-warnings")
         .arg("--ignore-config")
-        .arg("--no-progress");
+        .arg("--no-progress")
+        // The helper's defaults are ten retries of twenty seconds each: one
+        // link that will not answer would hold the dialog for minutes, which
+        // is what a list that "never loads" really is.
+        .arg("--socket-timeout")
+        .arg("10")
+        .arg("--retries")
+        .arg("2");
     if let Some(proxy) = super::tools::proxy(&app) {
         command.arg("--proxy").arg(proxy);
     }
     command
-        .arg(url)
+        .arg(&url)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
@@ -147,48 +221,123 @@ pub async fn playlist_list(app: AppHandle, url: String) -> Result<PlaylistList, 
     #[cfg(windows)]
     command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 
-    let output = tokio::time::timeout(TIMEOUT, command.output())
-        .await
-        .map_err(|_| "the video helper took too long to list the videos".to_string())?
+    let mut child = command
+        .spawn()
         .map_err(|error| format!("the video helper could not be started: {error}"))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let reason = stderr
-            .lines()
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .unwrap_or("the playlist could not be listed");
-        return Err(reason.to_string());
-    }
+    let Some(stdout) = child.stdout.take() else {
+        return Err("the video helper gave no list".to_string());
+    };
+    // The helper's complaints are read on a task of their own: a pipe that is
+    // full stops the helper, and a helper that is stopped mid-list is the list
+    // with no reason beside it.
+    let mut stderr = child.stderr.take();
+    let complaints = tauri::async_runtime::spawn(async move {
+        let mut text = String::new();
+        if let Some(stderr) = stderr.as_mut() {
+            let _ = stderr.read_to_string(&mut text).await;
+        }
+        text
+    });
 
+    let deadline = tokio::time::Instant::now() + TIMEOUT;
     let mut entries: Vec<PlaylistEntry> = Vec::new();
     let mut title = String::new();
     let mut total = None;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    for line in stdout.lines() {
-        let Some((entry, count, list_title)) = parse_line(line, entries.len() + 1) else {
-            continue;
-        };
-        if title.is_empty() {
-            title = list_title.unwrap_or_default();
-        }
-        if total.is_none() {
-            total = count;
-        }
-        if entries.len() == MAX_ENTRIES {
+    let mut timed_out = false;
+    let mut lines = tokio::io::BufReader::new(stdout).lines();
+    loop {
+        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if left.is_zero() {
+            timed_out = true;
             break;
         }
-        entries.push(entry);
+        match tokio::time::timeout(left, lines.next_line()).await {
+            // The helper has printed its last entry.
+            Ok(Ok(None)) => break,
+            // Its output could not be read: the end status and its words
+            // explain why below.
+            Ok(Err(_)) => break,
+            Ok(Ok(Some(line))) => {
+                let Some((entry, count, list_title)) = parse_line(&line, entries.len() + 1)
+                else {
+                    continue;
+                };
+                if title.is_empty() {
+                    title = list_title.unwrap_or_default();
+                }
+                if total.is_none() {
+                    total = count;
+                }
+                if entries.len() < MAX_ENTRIES {
+                    entries.push(entry);
+                }
+                let _ = app.emit(
+                    PROGRESS_EVENT,
+                    PlaylistProgress {
+                        url: url.clone(),
+                        title: title.clone(),
+                        entries: entries.clone(),
+                        total,
+                        truncated: false,
+                        done: false,
+                    },
+                );
+            }
+            Err(_) => {
+                timed_out = true;
+                break;
+            }
+        }
     }
-    // A longer list was cut at the cap: say so rather than looking complete.
-    let truncated = total.is_some_and(|count| count as usize > entries.len())
-        || entries.len() == MAX_ENTRIES && total.is_none();
-    Ok(PlaylistList {
+
+    // A helper that ran past the deadline is stopped here; a list it had
+    // already printed is still the list the reader asked for.
+    if timed_out {
+        let _ = child.kill().await;
+    }
+    let _ = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+    let complaints = complaints.await.unwrap_or_default();
+
+    if entries.is_empty() {
+        let reason = complaints
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| {
+                if timed_out {
+                    "the video helper took too long to list the videos".to_string()
+                } else {
+                    "the playlist could not be listed".to_string()
+                }
+            });
+        return Err(reason);
+    }
+
+    // A longer list was cut at the cap, or at the deadline: say so rather
+    // than looking complete.
+    let truncated = timed_out
+        || total.is_some_and(|count| count as usize > entries.len())
+        || entries.len() >= MAX_ENTRIES;
+    let list = PlaylistList {
         title,
         entries,
         total,
         truncated,
-    })
+    };
+    remember(&url, &list);
+    let _ = app.emit(
+        PROGRESS_EVENT,
+        PlaylistProgress {
+            url,
+            title: list.title.clone(),
+            entries: list.entries.clone(),
+            total: list.total,
+            truncated,
+            done: true,
+        },
+    );
+    Ok(list)
 }
 
 /// Register the chosen videos and put every one of them in the queue.

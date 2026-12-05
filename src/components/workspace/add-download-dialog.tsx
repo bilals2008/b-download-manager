@@ -7,6 +7,7 @@ import {
 import {
   ChevronDown,
   DownloadGlyph,
+  PlaylistGlyph,
   SpinnerGlyph,
 } from "@/components/icons/ui-icons";
 import { MenuPopup } from "@/components/shell/menu-popup";
@@ -335,15 +336,23 @@ export function AddDownloadDialog({
 
         {valid ? (
           <div className="flex min-w-0 items-center gap-2.5">
-            <FileTypeIcon
-              category={category}
-              icon={categoryIcon}
-              name={name}
-              // The row names a page, not a file: its address has no extension,
-              // so the picture is the one a video has.
-              kind={videoPage ? "video" : undefined}
-              className="size-7 shrink-0"
-            />
+            {playlistUrl ? (
+              // A list is not a document: the page it used to be drawn as
+              // read as a text file nothing could play.
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-chrome bg-chrome-row-alt text-chrome-menu-text">
+                <PlaylistGlyph className="size-4" />
+              </span>
+            ) : (
+              <FileTypeIcon
+                category={category}
+                icon={categoryIcon}
+                name={name}
+                // The row names a page, not a file: its address has no
+                // extension, so the picture is the one a video has.
+                kind={videoPage ? "video" : undefined}
+                className="size-7 shrink-0"
+              />
+            )}
             <div className="min-w-0 flex-1" aria-live="polite">
               <Tooltip content={name} side="top" className="block w-full min-w-0">
                 <p className="truncate text-xs text-chrome-title-text">
@@ -406,6 +415,7 @@ export function AddDownloadDialog({
             onToggle={playlist.toggle}
             onAll={playlist.selectAll}
             onNone={playlist.selectNone}
+            onRetry={playlist.retry}
             onDownload={(height) => void playlist.download(folder, height)}
           />
         ) : null}

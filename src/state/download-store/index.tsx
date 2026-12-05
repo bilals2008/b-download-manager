@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import type { BatchAsking } from "@/lib/conflict";
-import { isFinished } from "@/lib/downloads";
+import { canStartVideo, isFinished } from "@/lib/downloads";
 import { describeError, isDesktop } from "@/lib/errors";
 import { nextMatch } from "@/lib/find";
 import {
@@ -524,7 +524,9 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
             if (action === "stop") {
               return { ...item, status: "stopped", speed: 0, eta: 0 };
             }
-            if (action === "resume" && item.mediaCanResume) {
+            // A queued video has no bytes to continue, but it is still a
+            // row Resume can start: the engine waits for its page.
+            if (action === "resume" && canStartVideo(item)) {
               return {
                 ...item,
                 status: "downloading",
@@ -552,7 +554,7 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
         if (item.mediaJob) {
           if (action === "stop") {
             run(cancelMedia(item.mediaJob));
-          } else if (action === "resume" && item.mediaCanResume) {
+          } else if (action === "resume" && canStartVideo(item)) {
             run(resumeMedia(item.mediaJob));
           }
           continue;

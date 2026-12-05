@@ -350,10 +350,15 @@ export function useAddDownloadForm({
   const servedName =
     probe.kind === "ready" && probe.name ? safeFileName(probe.name) : null;
   const browserName = handed?.name ? safeFileName(handed.name) : null;
+  // A list's own title names the folder its videos land in, so the row says
+  // it instead of the last part of its address, which is just "playlist".
+  const listName = playlist.list?.title
+    ? safeFileName(playlist.list.title)
+    : null;
   // The browser's name wins: the extension saw the page's own label (Facebook
   // HD/SD, YouTube's quality) and the server's name is only the file's last
   // path segment, which drops it.
-  const name = browserName ?? servedName ?? suggestedName;
+  const name = browserName ?? servedName ?? listName ?? suggestedName;
   const category =
     categoryOverride ?? (name ? detectCategory(name, categories) : "General");
   const categoryIcon = categories.find(
@@ -685,8 +690,14 @@ export function useAddDownloadForm({
         ? "Resumable"
         : "Not resumable"
       : null;
+  // A list is read by its own panel and is never probed as one file, so the
+  // row does not claim to be checking a link it will not download.
   const details = [
-    probe.kind === "checking" ? "Checking link…" : sizeLabel,
+    playlistUrl
+      ? null
+      : probe.kind === "checking"
+        ? "Checking link…"
+        : sizeLabel,
     resumeLabel,
     duplicate ? "Already in your list" : null,
   ]
