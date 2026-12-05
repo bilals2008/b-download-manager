@@ -290,9 +290,9 @@ fn pick(view: &MediaJobView, max_height: Option<u32>) -> Option<(String, Option<
 
 /// The picture and sound the plan names, when the manifest still carries them.
 ///
-/// A list entry is resolved again at start time and a page can drop a format
-/// between the two reads; a plan whose picture is gone falls back to the
-/// ceiling instead of refusing to start a file the reader asked for.
+/// A page can drop a format between the queued read and the start read; a plan
+/// whose picture is gone falls back to the ceiling instead of refusing to start
+/// a file the reader asked for.
 fn exact(
     view: &MediaJobView,
     plan: &PlannedDownload,
@@ -343,9 +343,8 @@ pub fn start_planned(
     }
     let planned = job.planned.clone();
     let view = job.view();
-    // A quality the reader picked in the list is the one the queue starts: the
-    // ceiling is only the answer for a row that was queued before its page was
-    // read, when there was nothing to pick from yet.
+    // A quality the reader picked in the list is the one the queue starts.
+    // The ceiling is only used for a row queued before its page was read.
     let (video, audio) = planned
         .as_ref()
         .and_then(|plan| exact(&view, plan))
@@ -477,8 +476,8 @@ mod tests {
         );
     }
 
-    /// A row queued with a quality the reader picked keeps that exact one; the
-    /// ceiling is only for a row that was queued before its page was read.
+    /// A planned quality the reader picked is the one the queue starts; the
+    /// ceiling is only for a row queued before its page was read.
     #[test]
     fn a_planned_quality_is_the_one_the_queue_starts() {
         let mut low = Format::new("360", MediaKind::Video, "mp4");

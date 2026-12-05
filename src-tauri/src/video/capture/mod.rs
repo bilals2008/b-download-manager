@@ -508,11 +508,6 @@ pub fn open_video_window(app: AppHandle, job: u64) -> Result<(), String> {
 }
 
 /// Put this video in the download queue instead of starting it now.
-///
-/// The Add URL dialog has the quality list in front of it, so a row the reader
-/// picked is the one the queue starts in its turn: the page is not read again
-/// and no window opens, because the reader has already answered the only
-/// question a window would ask.
 #[tauri::command]
 pub fn media_queue(
     app: AppHandle,
@@ -565,14 +560,7 @@ pub fn media_queue(
         .ok_or_else(|| "unknown media job".to_string())
 }
 
-/// Whether the app's own quality window belongs to a job that just became
-/// ready.
-///
-/// A job the reader is not choosing a quality for has no window of its own: an
-/// inline job draws its list where it was asked (the Add URL dialog, or the
-/// extension's panel), and a queued job is started by the queue with the
-/// quality its plan names. What is left is a job the reader is about to pick
-/// from, and only when the options ask for that window.
+/// Whether a job that just became ready belongs to the quality window.
 pub(crate) fn window_belongs_to(job: &MediaJob, asked_for: bool) -> bool {
     asked_for && !job.inline && !job.queued
 }
@@ -609,9 +597,9 @@ mod tests {
 
     use idm_core::media::{youtube, Format, MediaError, MediaKind};
 
-    /// The quality window is a question, and only a job the reader is about to
-    /// answer it for gets one: an inline list is drawn where it was asked, and
-    /// a queued row is started by the queue with the quality it already has.
+    /// Only a job that asks the question gets the quality window: an inline
+    /// list is drawn where it was asked, and a queued row is started by the
+    /// queue with the quality it already has.
     #[test]
     fn the_quality_window_is_only_for_a_job_that_asks_the_question() {
         let job = MediaJob::new(

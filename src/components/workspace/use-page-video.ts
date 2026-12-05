@@ -137,8 +137,7 @@ export function usePageVideo({
   }
 
   /**
-   * The same quality, put in the queue: the row is not started here, so
-   * nothing opens and nothing runs until the queue reaches it.
+   * The same quality, put in the queue instead of started now.
    */
   async function queue() {
     await start(true);

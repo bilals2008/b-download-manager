@@ -475,10 +475,8 @@ export function useAddDownloadForm({
       urlField.current?.focus();
       return;
     }
-    // A page that plays a video is never downloaded as a file: the address is
-    // a player, and the only download from it is a quality the list shows. A
-    // reader who asked for the queue gets the quality of the row they picked
-    // put in the queue, so nothing starts and no window opens.
+    // A player page is not downloaded as a file: the only download from it is
+    // the quality the list shows.
     if (videoPage) {
       if (pageVideo.rows.length > 0 && pageVideo.choice) {
         await (downloadLater ? pageVideo.queue() : pageVideo.download());
@@ -773,7 +771,8 @@ export function useAddDownloadForm({
     qualities: pageVideo.rows,
     qualityChoice: pageVideo.choice,
     chooseQuality: pageVideo.choose,
-    qualityError: pageVideo.error,    downloadMediaFiles,
+    qualityError: pageVideo.error,
+    downloadMediaFiles,
     dialogSize,
     toggleCategoryMenu,
     categoryRows,

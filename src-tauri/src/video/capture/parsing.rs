@@ -79,8 +79,6 @@ pub(super) async fn parse_job(app: AppHandle, id: u64) {
                         job.manifest = Some(manifest);
                         job.source = Some(source);
                     });
-                    // A queued row is started by the queue with the quality
-                    // its plan names, so it never asks for one in a window.
                     let asked_for = app
                         .state::<crate::state::AppState>()
                         .show_video_window_on_start();
