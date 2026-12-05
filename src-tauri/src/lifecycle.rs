@@ -180,6 +180,15 @@ pub fn shutdown(app: &AppHandle) {
         }
     }
 
+    // A video is a media job and has no row with a status here. Holding it
+    // stops its tracks where they are, so the process leaves with nothing
+    // still fetching, and the next start continues from the bytes on disk.
+    for job in state.media_jobs_snapshot() {
+        if job.downloading {
+            crate::video::queued::hold(app, &state, job.id);
+        }
+    }
+
     state.save_manifests();
     state.save_index();
     state.save_media_index();

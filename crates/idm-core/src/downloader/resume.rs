@@ -122,13 +122,57 @@ pub(super) fn restore(
 pub(super) fn read_manifest(download: &Arc<Download>) -> Option<Manifest> {
     let text = std::fs::read_to_string(&download.manifest).ok()?;
     let manifest: Manifest = serde_json::from_str(&text).ok()?;
-    if manifest.url != crate::transfer::redacted(&download.url)
+    if !same_resource(&manifest.url, &crate::transfer::redacted(&download.url))
         || manifest.segments.is_empty()
         || !manifest.is_consistent()
     {
         return None;
     }
     Some(manifest)
+}
+
+/// Whether two addresses name the same resource.
+///
+/// A provider signs its addresses: the query carries a deadline and a
+/// signature, and a stream is served by whichever CDN node answers, so the
+/// host can change between two reads of the same page. The plan on disk was
+/// written for the address of the run that made it, and comparing the whole
+/// string threw every byte of a resumed stream away the moment the page was
+/// read again — which is exactly what a video download does after its signed
+/// address expires. The path is the part that names the resource; the probe
+/// still proves the bytes are the same file (`can_resume` compares the size
+/// and, when both sides name one, the validator).
+fn same_resource(old: &str, new: &str) -> bool {
+    if old == new {
+        return true;
+    }
+    match (reqwest::Url::parse(old), reqwest::Url::parse(new)) {
+        (Ok(old), Ok(new)) => !old.path().is_empty() && old.path() == new.path(),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_resource;
+
+    #[test]
+    fn a_renewed_signature_is_the_same_resource() {
+        assert!(same_resource(
+            "https://rr1.googlevideo.com/videoplayback?expire=1&sig=a",
+            "https://rr4.googlevideo.com/videoplayback?expire=2&sig=b"
+        ));
+    }
+
+    #[test]
+    fn another_file_is_not_the_same_resource() {
+        assert!(!same_resource(
+            "https://example.org/a/film.mp4",
+            "https://example.org/b/film.mp4"
+        ));
+        assert!(same_resource("not a url", "not a url"));
+        assert!(!same_resource("not a url", "still not a url"));
+    }
 }
 
 pub fn save_manifest(download: &Download) {

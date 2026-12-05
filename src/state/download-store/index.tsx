@@ -521,7 +521,10 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
             return item;
           }
           if (item.mediaJob) {
-            if (action === "stop") {
+            // A video has no pause: Stop keeps its bytes and Resume continues
+            // them. Ignoring the command left the row downloading behind a
+            // menu that looked like it had held it.
+            if (action === "stop" || action === "pause") {
               return { ...item, status: "stopped", speed: 0, eta: 0 };
             }
             // A queued video has no bytes to continue, but it is still a
@@ -552,7 +555,7 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
           continue;
         }
         if (item.mediaJob) {
-          if (action === "stop") {
+          if (action === "stop" || action === "pause") {
             run(cancelMedia(item.mediaJob));
           } else if (action === "resume" && canStartVideo(item)) {
             run(resumeMedia(item.mediaJob));

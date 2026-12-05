@@ -32,8 +32,12 @@ interface BulkDeps {
  */
 export function useBulkActions({ latest, setState, run }: BulkDeps) {
   const pauseAll = useCallback(() => {
+    // A video row is held by its media job, which has no pause of its own:
+    // its Stop keeps the bytes and Resume continues them. Leaving those rows
+    // out here is what let a video keep fetching bytes after Pause All said
+    // the list was held.
     const items = latest.current.downloads.filter(
-      (item) => item.status === "downloading" && !item.mediaJob,
+      (item) => item.status === "downloading",
     );
     if (items.length === 0) {
       return;
@@ -41,15 +45,21 @@ export function useBulkActions({ latest, setState, run }: BulkDeps) {
     setState((current) => ({
       ...current,
       downloads: current.downloads.map((item) =>
-        item.status === "downloading" && !item.mediaJob
-          ? { ...item, status: "paused", speed: 0, eta: 0 }
+        item.status === "downloading"
+          ? item.mediaJob !== undefined
+            ? { ...item, status: "stopped", speed: 0, eta: 0 }
+            : { ...item, status: "paused", speed: 0, eta: 0 }
           : item,
       ),
     }));
     run(
       Promise.all(
         items.map((item) =>
-          item.torrent ? torrentPause(item.torrent) : pauseDownload(item.id),
+          item.torrent
+            ? torrentPause(item.torrent)
+            : item.mediaJob !== undefined
+              ? cancelMedia(item.mediaJob)
+              : pauseDownload(item.id),
         ),
       ),
     );

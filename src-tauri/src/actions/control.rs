@@ -150,6 +150,18 @@ pub fn cancel(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> 
     // user just stopped would read as a failure of a row that is now stopped.
     download.clear_error();
     download.set_status(Status::Cancelled);
+    // The row leaves the order. Its Stop was the reader's word, and a queue
+    // that is still running saw a stopped row as one waiting to start: the
+    // next tick began the very download that had just been stopped. Start
+    // Queue is the second chance for the rows that are still waiting, not
+    // for one the reader took out.
+    if state.queue().snapshot().order.contains(&(id as i64)) {
+        state.queue().dequeue(id as i64);
+        state.save_queue();
+        state.queue().announce(app);
+        // The slot this row freed is a slot the next waiting row can use.
+        crate::queue::Queue::try_start_next(app, state);
+    }
     // The ranges hold the bytes they received; record them before the task
     // winds down, so a resume continues from the right place.
     download.save_manifest();

@@ -381,7 +381,26 @@ fn pause_all(app: &AppHandle) {
             }
         }
     }
-    log::write("info", &format!("the tray held back {held} download(s)"));
+    // A video is a media job, not an engine download. Without this the tray
+    // said the list was held while every running video kept fetching bytes
+    // with no window open to show it.
+    let mut held_videos = 0usize;
+    for job in state.media_jobs_snapshot() {
+        if !job.downloading {
+            continue;
+        }
+        match crate::video::capture::media_cancel(app.clone(), job.id) {
+            Ok(()) => held_videos += 1,
+            Err(error) => log::write(
+                "warn",
+                &format!("the tray could not hold video {}: {error}", job.id),
+            ),
+        }
+    }
+    log::write(
+        "info",
+        &format!("the tray held back {held} download(s) and {held_videos} video(s)"),
+    );
     refresh(app);
 }
 
@@ -403,9 +422,27 @@ fn resume_all(app: &AppHandle) {
             }
         }
     }
+    // The videos the tray held back, and the ones the last run left stopped:
+    // a row with a request and a folder continues from its bytes. A video
+    // that never started is left alone, so Resume All does not begin a page
+    // nobody asked to download.
+    let mut started_videos = 0usize;
+    for job in state.media_jobs_snapshot() {
+        let continues = job.request.is_some() && job.dest.is_some() && !job.done;
+        if job.downloading || !continues {
+            continue;
+        }
+        match crate::video::capture::media_resume(app.clone(), job.id) {
+            Ok(_) => started_videos += 1,
+            Err(error) => log::write(
+                "warn",
+                &format!("the tray could not resume video {}: {error}", job.id),
+            ),
+        }
+    }
     log::write(
         "info",
-        &format!("the tray started {started} paused download(s)"),
+        &format!("the tray started {started} paused download(s) and {started_videos} video(s)"),
     );
     refresh(app);
 }

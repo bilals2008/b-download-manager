@@ -77,6 +77,13 @@ impl AppState {
     /// it was running stay in the order and Start Queue picks them up again.
     pub fn queue_on_finished(&self, app: &tauri::AppHandle, id: u64) {
         if !self.queue().on_finished(id as i64) {
+            // A row the reader started by hand holds no slot of the queue,
+            // but the rows it left in the order still wait: the next one
+            // takes the free room now instead of at the next queue-managed
+            // run.
+            self.save_index();
+            self.queue().announce(app);
+            crate::queue::Queue::try_start_next(app, self);
             return;
         }
         let leave_order = match self.get(id).map(|download| download.status()) {
