@@ -158,55 +158,90 @@ impl Source {
             return Self::parse_ftp(rest);
         }
         if url.starts_with("http://") || url.starts_with("https://") {
-            // A URL without a host is not a file anywhere. The request would
-            // fail later with a message about the transport instead of the
-            // address the user can fix.
-            let parsed = reqwest::Url::parse(url)
-                .map_err(|_| "the URL is not a valid address".to_string())?;
-            if parsed.host_str().is_none() {
-                return Err("the URL has no host".to_string());
-            }
-            let mut builder = crate::net::client_builder(parsed.host_str(), proxy, None)?
-                .user_agent(http::USER_AGENT)
-                .redirect(reqwest::redirect::Policy::limited(10))
-                // A confirmation page sets a cookie and the download of the
-                // file itself carries it; the jar stays in the client, so it
-                // travels with the range requests of this download too.
-                .cookie_store(true)
-                // A server that stops answering must not hold a connection
-                // slot for ever. The slot belongs to the whole application,
-                // so one dead server would hold every other download back.
-                .connect_timeout(Duration::from_secs(30))
-                .read_timeout(Duration::from_secs(120));
-
-            let mut defaults = reqwest::header::HeaderMap::new();
-            // The referer comes from the browser, so it is untrusted input.
-            // `from_str` refuses a value that would start a new header line.
-            if let Some(referer) = referer.map(str::trim).filter(|r| !r.is_empty()) {
-                let value = reqwest::header::HeaderValue::from_str(referer)
-                    .map_err(|_| "the referer is not a usable header".to_string())?;
-                defaults.insert(reqwest::header::REFERER, value);
-            }
-            for (name, value) in headers {
-                let Ok(name) = reqwest::header::HeaderName::from_bytes(name.as_bytes()) else {
-                    continue;
-                };
-                let Ok(value) = reqwest::header::HeaderValue::from_str(value) else {
-                    continue;
-                };
-                defaults.insert(name, value);
-            }
-            if !defaults.is_empty() {
-                builder = builder.default_headers(defaults);
-            }
-
-            let client = builder.build().map_err(|e| e.to_string())?;
-            return Ok(Source::Http {
-                url: url.to_string(),
-                clients: std::sync::Arc::new(crate::net::Clients::new(client)?),
-            });
+            let clients = Self::http_clients(url, proxy, referer, headers)?;
+            return Self::http_with(url, clients);
         }
         Err("the URL must start with http://, https:// or ftp://".to_string())
+    }
+
+    /// The client an HTTP source is built on: the reader's network choices,
+    /// the page's headers, and the browser identity this address expects.
+    ///
+    /// It is separate from [`Source::http_with`] so a media track can build
+    /// one client and use it for every fragment. A client owns the connection
+    /// pool: a client per fragment means a TCP connection and a TLS handshake
+    /// per fragment, which is what made a segmented video crawl.
+    pub fn http_clients(
+        url: &str,
+        proxy: Option<&str>,
+        referer: Option<&str>,
+        headers: &[(String, String)],
+    ) -> Result<std::sync::Arc<crate::net::Clients>, String> {
+        // A URL without a host is not a file anywhere. The request would fail
+        // later with a message about the transport instead of the address the
+        // reader can fix.
+        let parsed =
+            reqwest::Url::parse(url).map_err(|_| "the URL is not a valid address".to_string())?;
+        if parsed.host_str().is_none() {
+            return Err("the URL has no host".to_string());
+        }
+        let mut builder = crate::net::client_builder(parsed.host_str(), proxy, None)?
+            .user_agent(http::USER_AGENT)
+            .redirect(reqwest::redirect::Policy::limited(10))
+            // A confirmation page sets a cookie and the download of the file
+            // itself carries it; the jar stays in the client, so it travels
+            // with the range requests of this download too.
+            .cookie_store(true)
+            // A server that stops answering must not hold a connection slot
+            // for ever. The slot belongs to the whole application, so one
+            // dead server would hold every other download back.
+            .connect_timeout(Duration::from_secs(30))
+            .read_timeout(Duration::from_secs(120));
+
+        let mut defaults = reqwest::header::HeaderMap::new();
+        // The referer comes from the browser, so it is untrusted input.
+        // `from_str` refuses a value that would start a new header line.
+        if let Some(referer) = referer.map(str::trim).filter(|r| !r.is_empty()) {
+            let value = reqwest::header::HeaderValue::from_str(referer)
+                .map_err(|_| "the referer is not a usable header".to_string())?;
+            defaults.insert(reqwest::header::REFERER, value);
+        }
+        for (name, value) in headers {
+            let Ok(name) = reqwest::header::HeaderName::from_bytes(name.as_bytes()) else {
+                continue;
+            };
+            let Ok(value) = reqwest::header::HeaderValue::from_str(value) else {
+                continue;
+            };
+            defaults.insert(name, value);
+        }
+        if !defaults.is_empty() {
+            builder = builder.default_headers(defaults);
+        }
+
+        let client = builder.build().map_err(|e| e.to_string())?;
+        Ok(std::sync::Arc::new(crate::net::Clients::new(client)?))
+    }
+
+    /// An HTTP source over a client that is already built.
+    ///
+    /// The fragments of one media track are many addresses for one
+    /// representation, so they share a client: the connections the first
+    /// fragment opened are reused by the ones after it instead of a handshake
+    /// being paid for each of them.
+    pub fn http_with(
+        url: &str,
+        clients: std::sync::Arc<crate::net::Clients>,
+    ) -> Result<Self, String> {
+        let parsed =
+            reqwest::Url::parse(url).map_err(|_| "the URL is not a valid address".to_string())?;
+        if parsed.host_str().is_none() {
+            return Err("the URL has no host".to_string());
+        }
+        Ok(Source::Http {
+            url: url.to_string(),
+            clients,
+        })
     }
 
     /// `ftp://[user[:password]@]host[:port]/path`

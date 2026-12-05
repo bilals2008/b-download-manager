@@ -5,25 +5,53 @@ function runningInTauri(): boolean {
 }
 
 /**
+ * The command each window action runs.
+ *
+ * The chrome is drawn by the app, and every button of it — minimize, maximize,
+ * close, hide — plus the drag of its title bar is an application command. Those
+ * are not gated by the capability file the way the window plugin's own calls
+ * are, so a capability that drifts can never leave the title bar dead. Each
+ * command also has a meaning the window alone cannot know: minimizing may mean
+ * disappearing into the tray, and closing asks about active downloads.
+ */
+const ACTIONS: Record<WindowAction, string> = {
+  minimize: "minimize_window",
+  toggleMaximize: "toggle_maximize_window",
+  hide: "hide_window",
+  close: "close_window",
+};
+
+async function call(command: string, args?: Record<string, unknown>): Promise<void> {
+  if (!runningInTauri()) {
+    return;
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke(command, args);
+  } catch (failure) {
+    // A control that cannot act says so in the log instead of reading as a
+    // frozen window nobody can explain.
+    console.error(`${command} failed`, failure);
+  }
+}
+
+/**
  * Window chrome is drawn by the app, so the title-bar buttons drive the Tauri
  * window directly. In a plain browser preview there is no native window to act
  * on, so the call is a no-op.
  */
-export async function windowAction(action: WindowAction): Promise<void> {
-  if (!runningInTauri()) {
-    return;
-  }
-  // Minimizing has a meaning the window itself cannot know: the user may
-  // have asked the window to disappear into the tray, and only the backend
-  // holds that choice and the tray icon it depends on.
-  if (action === "minimize") {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("minimize_window");
-    return;
-  }
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  const current = getCurrentWindow();
-  await current[action]();
+export function windowAction(action: WindowAction): Promise<void> {
+  return call(ACTIONS[action]);
+}
+
+/**
+ * Start dragging this window from the bar the app draws.
+ *
+ * The frame is undecorated, so there is no caption for the platform to grab on
+ * its own: the press on the title bar has to ask for the drag.
+ */
+export function startWindowDrag(): Promise<void> {
+  return call("start_window_drag");
 }
 
 export function toggleMaximize(): Promise<void> {

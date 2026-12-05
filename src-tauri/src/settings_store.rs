@@ -66,6 +66,10 @@ pub struct EngineSettings {
     pub default_folder: String,
     /// The folder each category saves to, in the order a file name is matched.
     pub categories: Vec<CategoryRule>,
+    /// The reader's smart rules. Each one decides the folder, queue, category
+    /// and speed of a new download whose type, site and size it matches. An
+    /// older file has no field here, which is the old behaviour: no rules.
+    pub smart_rules: Vec<crate::rules::SmartRule>,
     /// Connections a browser hand-over gets, since it has no dialog to ask.
     pub default_connections: u32,
     /// Connections the whole application may hold open at once.
@@ -96,6 +100,11 @@ pub struct EngineSettings {
     pub extract_after_done: bool,
     /// Whether the archive is removed once it was unpacked cleanly.
     pub delete_archive_after_extract: bool,
+    /// Whether a finished file is hashed automatically. When the reader gave
+    /// an expected hash for the download, the file is compared against it;
+    /// otherwise the hash is only calculated. Off by default: reading every
+    /// finished file again is real disk work.
+    pub verify_after_done: bool,
     /// Which DNS answers names, and whether the system's may answer when
     /// the chosen one cannot be reached. The engine applies it to every
     /// client it builds — downloads, the grabber, video tracks, the update
@@ -113,6 +122,12 @@ pub struct EngineSettings {
     /// Whether the computer may be powered off when the queue's window
     /// closes. Off by default: powering off is a separate, explicit choice.
     pub power_off_after_queue: bool,
+    /// Whether the queue starts itself when the application opens.
+    pub start_queue_on_startup: bool,
+    /// How many times one segment may fail before a download gives up.
+    pub retries: u32,
+    /// A file to open when the queue has finished, empty for none.
+    pub open_when_done: String,
     /// Whether every host link a signed-in debrid service can take is
     /// unlocked before the download starts, without being asked.
     pub debrid_auto_unlock: bool,
@@ -162,6 +177,7 @@ impl Default for EngineSettings {
             version: VERSION,
             default_folder: String::new(),
             categories: Vec::new(),
+            smart_rules: Vec::new(),
             default_connections: 8,
             max_connections: 32,
             speed_limit_enabled: false,
@@ -175,11 +191,15 @@ impl Default for EngineSettings {
             clipboard_capture: false,
             extract_after_done: false,
             delete_archive_after_extract: false,
+            verify_after_done: false,
             dns: idm_core::net::DnsSettings::default(),
             proxy_script: String::new(),
             network_adapter: String::new(),
             schedule: idm_core::schedule::Schedule::default(),
             power_off_after_queue: false,
+            start_queue_on_startup: false,
+            retries: 8,
+            open_when_done: String::new(),
             debrid_auto_unlock: false,
             mcp_enabled: false,
 
@@ -270,6 +290,9 @@ pub fn sanitize(mut settings: EngineSettings) -> EngineSettings {
     settings.proxy_script = settings.proxy_script.trim().to_string();
     clean_dns(&mut settings.dns);
     settings.schedule = settings.schedule.clone().sanitized();
+    settings.retries = settings.retries.clamp(1, 50);
+    settings.open_when_done = settings.open_when_done.trim().to_string();
+    settings.smart_rules = crate::rules::normalize(settings.smart_rules);
     settings.torrent_upload_kbps = settings.torrent_upload_kbps.min(MAX_TORRENT_UPLOAD_KBPS);
     // A ratio that is not a number would make the comparison that stops a
     // job false forever, which is the trap a hand-edited file sets: it reads

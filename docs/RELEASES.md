@@ -187,7 +187,7 @@ Verified locally (November 2026, CI/CD audit):
   274 application tests pass from one workspace.
 - The release profile survived the workspace move: a `--release` build carries
   `lto`, `opt-level=s`, `codegen-units=1`, `panic=abort` and `strip`.
-- `pnpm test` (120 frontend tests), `pnpm check:all` (all 20 self-checks) and
+- `pnpm test` (120 frontend tests), `pnpm check:all` (all 22 self-checks) and
   `pnpm exec tsc --noEmit` pass, and the release-integrity gate rejects a
   mismatched tag or version.
 - The v0.3.1 NSIS installer was built locally with the branded header, sidebar

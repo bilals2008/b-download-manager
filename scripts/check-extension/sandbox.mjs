@@ -59,6 +59,8 @@ function mockBrowser() {
       onCreated: { addListener: add("created") },
       cancel: async (id) => calls.cancelled.push(id),
       erase: async (query) => calls.erased.push(query),
+      // A cancelled copy is settled at once, so the erase can go ahead.
+      search: async ({ id }) => [{ id, state: "interrupted" }],
       pause: async (id) => {
         calls.paused.push(id);
         const left = downloadBehaviour.refusedPause.get(id) || 0;

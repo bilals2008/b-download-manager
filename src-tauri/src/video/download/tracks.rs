@@ -50,6 +50,7 @@ pub(super) async fn run_hls(
     limits: &idm_core::limits::Limits,
     connections: u32,
     control: &Arc<TrackControl>,
+    epoch: u64,
 ) -> Result<(), Outcome> {
     let playlist = if request.video == "media" {
         stored
@@ -141,6 +142,7 @@ pub(super) async fn run_hls(
         track,
         control,
         progress_sink(
+            epoch,
             app.clone(),
             job.id,
             "Video",
@@ -178,6 +180,7 @@ pub(super) async fn run_hls(
             audio,
             control,
             progress_sink(
+                epoch,
                 app.clone(),
                 job.id,
                 "Audio",
@@ -218,6 +221,7 @@ pub(super) async fn run_dash(
     limits: &idm_core::limits::Limits,
     connections: u32,
     control: &Arc<TrackControl>,
+    epoch: u64,
 ) -> Result<(), Outcome> {
     let track = tracks
         .iter()
@@ -256,6 +260,7 @@ pub(super) async fn run_dash(
         source,
         control,
         progress_sink(
+            epoch,
             app.clone(),
             job.id,
             "Video",
@@ -293,6 +298,7 @@ pub(super) async fn run_dash(
             source,
             control,
             progress_sink(
+                epoch,
                 app.clone(),
                 job.id,
                 "Audio",
@@ -318,6 +324,7 @@ pub(super) async fn run_files(
     limits: &idm_core::limits::Limits,
     connections: u32,
     control: &Arc<TrackControl>,
+    epoch: u64,
 ) -> Result<(), Outcome> {
     let chosen = tracks
         .iter()
@@ -356,6 +363,7 @@ pub(super) async fn run_files(
         track,
         control,
         progress_sink(
+            epoch,
             app.clone(),
             job.id,
             "Video",
@@ -395,7 +403,16 @@ pub(super) async fn run_files(
             limits,
             source,
             control,
-            progress_sink(app.clone(), job.id, "Audio", base, 1, total_segments, None),
+            progress_sink(
+                epoch,
+                app.clone(),
+                job.id,
+                "Audio",
+                base,
+                1,
+                total_segments,
+                None,
+            ),
         )
         .await?;
     }
@@ -411,7 +428,9 @@ struct ProgressBase {
 
 /// A sink that adds the finished tracks to this one and keeps the segment
 /// count over the whole job, so the row's percentage never walks backwards.
+#[allow(clippy::too_many_arguments)]
 fn progress_sink(
+    epoch: u64,
     app: AppHandle,
     id: u64,
     stage: &'static str,
@@ -448,7 +467,7 @@ fn progress_sink(
             0.0
         };
         let state = app.state::<AppState>();
-        state.update_media_job(id, |job| {
+        state.update_media_job_epoch(id, epoch, |job| {
             job.stage = Some(stage.to_string());
             job.progress = combined;
             // A resumed track can report the bytes it already had first; the
@@ -460,8 +479,14 @@ fn progress_sink(
 
 /// Mark a job saved. `notice` says what was asked for and not delivered (a
 /// caption the site refused); the file itself is there either way.
-pub(super) fn finish_saved(state: &AppState, id: u64, dest: PathBuf, notice: Option<String>) {
-    state.update_media_job(id, |job| {
+pub(super) fn finish_saved(
+    state: &AppState,
+    id: u64,
+    epoch: u64,
+    dest: PathBuf,
+    notice: Option<String>,
+) {
+    state.update_media_job_epoch(id, epoch, |job| {
         job.downloading = false;
         job.done = true;
         job.error = None;
@@ -473,8 +498,8 @@ pub(super) fn finish_saved(state: &AppState, id: u64, dest: PathBuf, notice: Opt
     state.save_media_index();
 }
 
-pub(super) fn finish_failed(state: &AppState, id: u64, error: String) {
-    state.update_media_job(id, |job| {
+pub(super) fn finish_failed(state: &AppState, id: u64, epoch: u64, error: String) {
+    state.update_media_job_epoch(id, epoch, |job| {
         job.downloading = false;
         job.error = Some(error);
         job.stage = Some("Failed".to_string());

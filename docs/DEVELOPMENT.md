@@ -25,6 +25,7 @@ pnpm check:release       # the release contract: versions, updater, bridge, note
 pnpm clean               # empty target/ and dist/, and say what it freed
 cargo test --workspace   # the app and the engine crate together
 cargo test -p idm-core   # the engine only, without a window
+node scripts/bench-download.mjs run   # the engine benchmark (docs/BENCHMARKS.md)
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm site:dev            # Astro docs site (site/)
 ```
@@ -79,6 +80,12 @@ src-tauri/src/
     http.rs        the HTTP/1.1 reader and writer
     dest.rs        safe, unique file names for hand-overs
     batch.rs       the Download all links batch: offered folders, per-link answer
+  verify/        File verification: the window, the jobs, the history
+    mod.rs         the history store and the running jobs
+    job.rs         one read: prepare, stream, progress, stop
+    commands.rs    the calls the window makes
+    auto.rs        the check of a finished download
+    window.rs      the `verify` window and its one-shot hand-off
   video/         the media layer around the engine
     capture.rs     the bridge handlers, job parsing, the panel commands
     probe.rs       the manifest GET: redirect and size caps, origin headers
@@ -89,8 +96,8 @@ src-tauri/src/
     window.rs      the quality panel window (`video`)
   grabber/       the Site Grabber
     mod.rs         the one run, its commands, and the hand-over to the engine
-    crawl.rs       the walk: scope, limits, robots, redirects, cancellation
-    policy.rs      addresses, private ranges, exclusions, file types, names
+    crawl/         the walk: scope, limits, robots, redirects, cancellation
+    policy/        addresses, private ranges, exclusions, file types, names
     robots.rs      robots.txt groups, rules and crawl delay
     extract.rs     the tolerant link scanner
     window.rs      the grabber window
@@ -182,12 +189,22 @@ in `src/components/shell/title-bar.tsx`, labelled "B Download Manager". The
 window `title` in `tauri.conf.json` carries the same string for the taskbar. Turning decorations back on, or renaming one of the two, brings the
 duplicate bar back. Title-bar buttons call `windowAction` in `src/lib/window.ts`.
 
-`core:default` does **not** include window dragging or the control buttons. The
-capability in `src-tauri/capabilities/default.json` must keep
+Every control of the title bar — minimize, toggle maximize, close, and the drag
+of the bar itself — is an **application command** (`minimize_window`,
+`toggle_maximize_window`, `close_window`, `start_window_drag`, in
+`src-tauri/src/lifecycle.rs`). The application's own commands are not gated by
+the capability file, so the buttons and the drag keep working whatever the
+capability says; a bar whose controls did nothing at all was the one failure
+mode this closes. `core:default` does **not** include the window plugin's own
+dragging or control calls, and the capability still keeps
 `core:window:allow-start-dragging`, `allow-minimize`, `allow-toggle-maximize`,
-`allow-hide` and `allow-close`, or the title bar silently stops dragging and
-the buttons do nothing. Double-click maximize is handled by the drag region; do
-not add a second `onDoubleClick` toggler, it cancels itself out.
+`allow-hide` and `allow-close` for the smaller windows that use that API
+directly.
+
+The drag is a press on the title strip (`onPointerDown`) and the maximize is
+one `onDoubleClick` on the bar. Do **not** put `data-tauri-drag-region` back on
+the bar: its own double-click toggler and this one cancel each other out, and
+the window then cannot be pulled around at all.
 
 With decorations off the window has square corners, so
 `src-tauri/src/window_style.rs::round_corners` asks the compositor for rounded
@@ -214,32 +231,37 @@ Windows 10, where the API is a no-op, all four corners are square together.
 
 Single source of truth: `src/index.css` for the base tokens, the `@theme inline`
 mapping and the fonts, plus one file per appearance under `src/styles/themes/`,
-read by `scripts/check-palette.mjs`. Nine appearances: the deep green-black Dark
-base, the neutral Light, the warm Bloom, and six fixed looks - Cyberpunk
-(near-black with a cyan accent), Volt (ink-black with a teal cast and lime
-accent), Soft Black (one warm neutral black, off-white text and a monochrome
-action), Ayu Dark (blue-black with Ayu's warm gold accent), Graphite
-(monochrome chalk on slate, squared corners, no elevation) and Hive (honey on
-charcoal with soft corners). Green only for finished work and red only for
-destruction in every appearance, except that Graphite and Hive use their own
-ink for finished work. Changing a colour means changing it in its theme file
-and re-running `pnpm check:palette`, which merges the base block with each
-`:root[data-theme="…"]` block and checks the WCAG pairs in all nine.
+read by `scripts/check-palette.mjs`. Eighteen appearances: the deep green-black
+Dark base in `src/index.css`, the neutral Light, Arke Orange and Arke Orange
+Dark (Arke's gray-and-orange palettes), the warm Bloom, Bloom Dark,
+Cyberpunk (near-black with a cyan accent), Volt (ink-black with a teal cast and
+lime accent), Soft Black (one warm neutral black, off-white text and a
+monochrome action), Ayu Dark (blue-black with Ayu's warm gold accent), Graphite
+(monochrome chalk on slate, squared corners, no elevation), Hive (honey on
+charcoal with soft corners), Porcelain Ember, Arctic Breeze, Sage & Linen,
+Obsidian Ember, Midnight Pine and Midnight Harbor. Green only for finished work
+and red only for destruction in every appearance, except that Graphite and Hive
+use their own ink for finished work. Changing a colour means changing it in its
+theme file and re-running `pnpm check:palette`, which merges the base block with
+each `:root[data-theme="…"]` block and checks the WCAG pairs in all eighteen.
 
-Adding an appearance takes five places, or it will silently fall back to the
+Adding an appearance takes six places, or it will silently fall back to the
 system light/dark look:
 
 - `src/styles/themes/`: a new file with a `:root[data-theme="…"]` block holding
   the full token set, imported from `src/styles/themes.css`.
 - `src/lib/settings.ts`: the `ThemePreference` union and the `THEME_PREFERENCES`
   list the loader validates against.
+- `src/components/settings/theme-picker.tsx`: the `LIGHT_THEMES` or
+  `DARK_THEMES` card list, with a swatch colour taken from the theme's tokens.
 - `src/lib/theme.ts`: `isLightTheme` when the new canvas is pale, so the tray
   icon picks the right inks.
 - `index.html`: the pre-paint `fixed` list, which mirrors the saved ids.
 - `scripts/check-palette.mjs`: the `APPEARANCES` list, so the gate fails when a
   block or one of its pairs is missing.
 
-The Appearance page lists the appearances in `appearance-settings.tsx`.
+The Appearance page renders that picker from `appearance-settings.tsx`; keep the
+card list there in step with the CSS block.
 
 Surfaces are borderless: panes, bars and rows separate by surface colour and
 spacing, not by divider lines. Radii are `rounded-lg` (12px) for panes and
@@ -298,6 +320,38 @@ the app.
   one line per change. No cards, tags, rules or developer vocabulary. The
   self-check rejects markdown marks, developer words and overly long lines.
 
+## File verification
+
+`crates/idm-core/src/checksum/` reads the file, `src-tauri/src/verify/` gives it
+a window and a history. Keep these invariants when changing it:
+
+- The file is read in pieces of 256 KB (`checksum/hash.rs`); never load a file
+  whole. The read reports every piece and stops between two of them, and the
+  app throttles the reports to ten a second.
+- The four outcomes stay apart: `verified` only when a hash was expected **and**
+  matched, `mismatch` when one was expected and differs, `calculated` when no
+  hash was expected, `failed` when the read could not finish. A calculated
+  hash is never drawn as a pass, in the window or in the completion line.
+- The file is measured before and after the read. A file that changed while it
+  was read fails with `Changed` instead of producing a hash of neither
+  version. A folder is refused before it is opened, which is what makes the
+  answer "that is a folder" rather than the platform's "path not found".
+- The expected hash is normalised in the engine: spaces, colons, dashes, a
+  `sha256:` prefix and a file name after it are all the same hash. A hash of
+  the wrong length is refused with the length it should have, never compared.
+- A check runs on `spawn_blocking`; the commands return a job number at once
+  and the result arrives as `verify://done`. Stop is `verify_cancel`.
+- The window is labelled `verify` and must stay in
+  `src-tauri/capabilities/default.json`, or it cannot be dragged or closed.
+- `VerificationReport`s are kept in `<app data>/verification.json`, newest
+  first, one per file and algorithm. The window and the completion line both
+  read the same events, so there is one result, not two.
+- The expected hash of a download is metadata on the download
+  (`expectedChecksum`, saved in `downloads.json`). It is what the automatic
+  check compares against; verifying never changes it, and clearing the field
+  in the verification window means "calculate only", never "use the saved
+  one".
+
 ## Download progress window
 
 - `src-tauri/src/progress.rs` owns the window: its label, its fixed size and
@@ -318,6 +372,45 @@ the app.
   hidden — it is the way back — and remove it only when the window is really
   destroyed. The application's own tray icon in `lib.rs` stays a separate
   thing; do not rebuild it for progress windows.
+
+## Download queue
+
+The queue is the engine's, not the window's. Keep these invariants when
+changing it:
+
+- `src-tauri/src/queue.rs` owns the waiting order, the running set, the
+  simultaneous limit and the active flag. `src-tauri/src/schedule.rs` is the
+  clock that starts and stops it; `idm_core::schedule` is the rule itself.
+- A queued download is a row with status `Queued` **and** an id in the order.
+  A start with `queue: true` must call `queue().enqueue` and `save_queue`;
+  `actions::queue` does the same for a row already in the list. Without the
+  order entry Start Queue can never find it.
+- `queue://update` announces every change to the order, the running set or the
+  limit. `src/components/queue/use-queue.ts` reads the snapshot and sends the
+  commands; the panel keeps no order of its own, so it cannot disagree with
+  what will start.
+- A queue-managed run that ends while the queue is active leaves the order —
+  finished, failed or stopped. That is what keeps a failure a row with a
+  message instead of a retry loop. `Stop Queue` holds its rows with
+  `actions::hold` and keeps them in the order; a pause by hand uses
+  `actions::pause`, which removes them.
+- The order and the limit are `desktop.json`'s `queue_order` and
+  `queue_max_simultaneous`. `set_preferences_path` must stay **before**
+  `restore_queue` in `lib.rs`, or the restore reads the defaults.
+- `useScheduleStatus` (`src/components/workspace/use-schedule.ts`) is the one
+  read of the schedule for the window; the status bar and the queue panel must
+  both use it rather than reading `queue_schedule` on their own.
+- Downloads > Scheduler... opens `ScheduleDialog`
+  (`src/components/queue/schedule-dialog.tsx`), a window of its own, the way a
+  download manager's scheduler is: the Main download queue and Download limits
+  tabs along the top, the Schedule and Files in the queue tabs under them, and
+  Start now / Stop along the bottom. It and Settings > Downloads
+  draw the same `ScheduleFields`
+  (`src/components/settings/schedule-settings.tsx`), which is the only reader
+  and writer of `queue_schedule`; a change is sent as it is made, so there is
+  no Apply to press. Do not add a second copy of the fields, and keep the
+  literal `settingId="setting-queue-*"` anchors inside a `*-settings.tsx` file:
+  `settings-search-data.test.ts` only looks for them there.
 
 ## Tray icon
 
@@ -344,7 +437,13 @@ these invariants when changing it:
   (from `src/lib/appearance.ts`, so every window keeps the icon in step). The
   backend ignores the report unless `trayDarkMode` is on; the default drawing is
   the dark one, which is what the icon has always used.
-- The clipboard watch matches a copied address against `urlProtocols`. The
+- The clipboard watch matches a copied address against `urlProtocols`, and
+  reports one with `clipboard://url`; the window draws it as the corner notice
+  (`src/components/workspace/clipboard-notice.tsx`), never as a window of its
+  own. A link the list already holds is dropped in `App.tsx` by
+  `alreadyInList`, so the same file is not offered twice, and the notice's
+  "Stop watching the clipboard" writes the same `set_clipboard_capture` the
+  General page does. The
   cleaning rules are written twice on purpose — `clean_url_protocols` in
   `prefs.rs` and `normalizeUrlProtocols` in `src/lib/tray.ts` — and
   `scripts/check-tray.mjs` (`pnpm run check:tray`) fails when the two drift
@@ -358,7 +457,7 @@ handed. Keep these invariants when changing it:
 
 - Every page and every redirect goes through `policy::check_public`, which
   checks the spelling **and** resolves the host. Do not add a path that
-  requests a URL without it. The loopback allowance in `crawl.rs` is
+  requests a URL without it. The loopback allowance in `crawl/` is
   `#[cfg(test)]` only and covers loopback exclusively.
 - The crawl only offers candidates. It never fetches a file; the hand-over in
   `grabber/mod.rs` calls `actions::start` with `Choice::Rename`, so a grabber
@@ -366,7 +465,7 @@ handed. Keep these invariants when changing it:
 - Scope is the start host plus its `www.` twin. Subdomains and other hosts are
   not crawled. `robots.txt` is fetched per origin, obeyed, and a failure to
   read it blocks the origin rather than allowing it.
-- The limits are constants in `policy.rs` (depth, pages, page size, file count,
+- The limits are constants in `policy/` (depth, pages, page size, file count,
   interval, redirects, robots size). Do not let the window raise them past
   those.
 - No cookies, credentials, sign-in, paywall or DRM logic belongs here. A page
@@ -374,7 +473,7 @@ handed. Keep these invariants when changing it:
 - The window must not tick files by default. Reading a site and downloading a
   site are separate actions on purpose.
 - The client is built with `redirect(Policy::none())`; redirects are followed
-  by `crawl.rs` so each hop can be checked. Turning on automatic redirects
+  by `crawl/` so each hop can be checked. Turning on automatic redirects
   would skip the SSRF checks.
 
 `docs/SITE-GRABBER.md` is the user-facing contract; update it with any rule or
@@ -555,6 +654,5 @@ live swarm; it does not prove anything about CI, and it is deliberately not
 part of `pnpm verify`. Read the output honestly: exit 0 with zero bytes means
 the swarm was empty or unreachable from this network (a valid result, not a
 pass), and exit 1 means the code or the job itself failed. The probe builds
-only the `magnet_probe` example (never shipped in the app), runs it with
-`CARGO_INCREMENTAL=0`, and removes the job and its temp folder on every exit
-path.
+only the `magnet_probe` example (never shipped in the app) and removes the job
+and its temp folder on every exit path.

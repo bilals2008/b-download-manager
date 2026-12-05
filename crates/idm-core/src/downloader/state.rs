@@ -44,6 +44,24 @@ impl Download {
         referer: Option<&str>,
         headers: &[(String, String)],
     ) -> Result<Arc<Download>, String> {
+        let source = Source::parse_with_headers(&url, proxy, referer, headers)?;
+        Self::new_in_with_source(id, url, dest, unfinished, connections, source, referer)
+    }
+
+    /// Create a download over a source that is already built.
+    ///
+    /// This is what a media track uses: every fragment of one representation
+    /// shares a source, and therefore its connection pool, instead of building
+    /// a client (and opening a connection) per fragment.
+    pub fn new_in_with_source(
+        id: u64,
+        url: String,
+        dest: PathBuf,
+        unfinished: Option<&Path>,
+        connections: u32,
+        source: Source,
+        referer: Option<&str>,
+    ) -> Result<Arc<Download>, String> {
         let finish = dest
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -67,7 +85,6 @@ impl Download {
             .unwrap_or_else(|| format!("download{id}"));
         let manifest = dir.join(format!("{stem}.idm.json"));
 
-        let source = Source::parse_with_headers(&url, proxy, referer, headers)?;
         let referer = referer
             .map(|r| r.trim().to_string())
             .filter(|r| !r.is_empty());
@@ -99,7 +116,7 @@ impl Download {
             driver: AsyncMutex::new(()),
             head: Mutex::new(Vec::new()),
             degraded: AtomicBool::new(false),
-            max_attempts: AtomicU32::new(MAX_ATTEMPTS),
+            max_attempts: AtomicU32::new(default_attempts()),
             epoch: AtomicU64::new(0),
             cancelled_epoch: AtomicU64::new(0),
             stopped_epoch: AtomicU64::new(0),
@@ -110,6 +127,7 @@ impl Download {
             allow_replace: AtomicBool::new(false),
             category: Mutex::new(None),
             description: Mutex::new(None),
+            expected_checksum: Mutex::new(None),
             last_emit: Mutex::new(last_emit),
             pace: Mutex::new(crate::pace::Watch::new()),
             learned_connections: Mutex::new(None),
@@ -196,6 +214,11 @@ impl Download {
                 .lock()
                 .expect("description lock poisoned")
                 .clone(),
+            expected_checksum: self
+                .expected_checksum
+                .lock()
+                .expect("expected checksum lock poisoned")
+                .clone(),
             learned_connections: *self
                 .learned_connections
                 .lock()
@@ -240,6 +263,26 @@ impl Download {
     /// Record the note alone, leaving the category as it is.
     pub fn set_description(&self, description: Option<String>) {
         *self.description.lock().expect("description lock poisoned") = clean_meta(description, 500);
+    }
+
+    /// Record the hash the reader expects the finished file to have.
+    ///
+    /// It is metadata: nothing is read and nothing on disk changes. An empty
+    /// value forgets the expectation, which is how a reader takes back a hash
+    /// they pasted by mistake.
+    pub fn set_expected_checksum(&self, expected: Option<String>) {
+        *self
+            .expected_checksum
+            .lock()
+            .expect("expected checksum lock poisoned") = clean_meta(expected, 200);
+    }
+
+    /// The hash the reader expects the finished file to have.
+    pub fn expected_checksum(&self) -> Option<String> {
+        self.expected_checksum
+            .lock()
+            .expect("expected checksum lock poisoned")
+            .clone()
     }
 
     /// The bandwidth cap of this download, in bytes per second. Zero means no
@@ -469,6 +512,7 @@ impl Download {
         }
         download.set_speed_limit(known.speed_limit);
         download.set_meta(known.category.clone(), known.description.clone());
+        download.set_expected_checksum(known.expected_checksum.clone());
         // The Replace answer outlives the process: the file it replaces is
         // still there, and the finished download has to be allowed to put
         // itself over it.
@@ -478,6 +522,10 @@ impl Download {
         download.set_status(match known.status {
             Status::Completed => Status::Completed,
             Status::Failed => Status::Failed,
+            // A row parked in the queue comes back waiting, so the saved
+            // order has something to restore. Nothing starts by itself: the
+            // queue only moves when the reader or the schedule starts it.
+            Status::Queued => Status::Queued,
             _ => Status::Paused,
         });
         *download.error.lock().expect("error lock poisoned") = known.error.clone();
@@ -506,6 +554,7 @@ impl Download {
             speed_limit: self.speed_limit(),
             category: info.category,
             description: info.description,
+            expected_checksum: info.expected_checksum,
             replace: self.allow_replace.load(Ordering::SeqCst),
             unfinished_dir: Some(self.dir.to_string_lossy().to_string()),
         }

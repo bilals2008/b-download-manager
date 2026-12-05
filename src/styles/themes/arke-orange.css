@@ -1,0 +1,98 @@
+/*
+  Arke Orange. Arke's light palette: soft gray paper, near-black ink and the
+  clean orange (Tailwind orange-700) it uses for selection, focus and progress.
+*/
+:root[data-theme="arke-orange"],
+[data-theme="arke-orange"]:not(:root) {
+  color-scheme: light;
+
+  --background: #f3f3f3;
+  --foreground: #1b1b1b;
+  --card: #fbfbfb;
+  --card-foreground: #1b1b1b;
+  --popover: #ffffff;
+  --popover-foreground: #1b1b1b;
+
+  --primary: #c2410c;
+  --primary-foreground: #ffffff;
+  --progress: #c2410c;
+
+  --progress-track: rgb(27 27 27 / 0.1);
+  --progress-active-from: #047857;
+  --progress-active-via: #0e7490;
+  --progress-active-to: #2563eb;
+  --progress-complete-from: #047857;
+  --progress-complete-to: #15803d;
+  --progress-paused-from: #5872a8;
+  --progress-paused-to: #445c88;
+  --progress-failed-from: #dc2626;
+  --progress-failed-to: #b91c1c;
+
+  --secondary: #e9e9e9;
+  --secondary-foreground: #1b1b1b;
+
+  --muted: #e9e9e9;
+  --muted-foreground: #4c4c4c;
+
+  /* A wash of the signal over paper, not a second accent hue. */
+  --accent: #f7e8e1;
+  --accent-foreground: #1b1b1b;
+
+  --success: #107c10;
+  --success-foreground: #ffffff;
+
+  --destructive: #c4314b;
+  --destructive-foreground: #ffffff;
+
+  --border: #d6d6d6;
+  --input: #6b6b6b;
+  --ring: #c2410c;
+
+  --float-shadow:
+    0 18px 40px -22px rgb(27 27 27 / 0.25), 0 4px 12px -8px rgb(27 27 27 / 0.14);
+
+  --chrome-title: #e9e9e9;
+  --chrome-title-text: #1b1b1b;
+  --chrome-menu: #f3f3f3;
+  --chrome-menu-text: #1b1b1b;
+  --chrome-menu-hover: #e9e9e9;
+  --chrome-menu-active: #f0e1d9;
+  --chrome-toolbar: #f3f3f3;
+  --chrome-toolbar-text: #1b1b1b;
+  --chrome-toolbar-hover: #e9e9e9;
+  --chrome-toolbar-active: #f0e1d9;
+  --chrome-popup: #ffffff;
+  --chrome-popup-hover: #f7e8e1;
+  --chrome-row-alt: #f7f7f7;
+  --chrome-muted: #4c4c4c;
+  --chrome-canvas: #f3f3f3;
+  --chrome-panel: #e9e9e9;
+  --chrome-line: #d6d6d6;
+  --chrome-focus: #c2410c;
+  --chrome-danger: #c4314b;
+  --chrome-danger-text: #ffffff;
+  --chrome-error: #a3223b;
+
+  --icon-green: #107c10;
+  --icon-green-bright: #0f7b0f;
+  --icon-green-deep: #0b5a0b;
+  --icon-red: #c4314b;
+  --icon-red-bright: #b0243d;
+  --icon-red-deep: #7a1a2b;
+  --icon-silver: #5f6668;
+  --icon-silver-bright: #8c9496;
+  --icon-silver-deep: #3f4648;
+  --icon-purple: #6b3fa0;
+  --icon-purple-bright: #5b3490;
+  --icon-purple-deep: #3e2563;
+  --icon-blue: #0a5aa4;
+  --icon-blue-bright: #0a5aa4;
+  --icon-blue-deep: #083f73;
+  --icon-amber: #875000;
+  --icon-amber-bright: #a36200;
+  --icon-amber-deep: #5c3700;
+
+  --file-paper: #ffffff;
+  --file-paper-edge: #8a8a8a;
+  --file-mark: #ffffff;
+}

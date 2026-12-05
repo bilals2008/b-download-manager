@@ -78,6 +78,8 @@ function job(overrides: Partial<MediaJobView> = {}): MediaJobView {
     cookieConsent: false,
     downloading: false,
     done: false,
+    queued: false,
+    plannedName: null,
     dest: null,
     stage: null,
     downloaded: 0,

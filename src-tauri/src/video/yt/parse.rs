@@ -121,6 +121,12 @@ pub(super) fn plan_from(
             raw.extend(items.iter());
         }
     }
+    // A video published in several audio languages answers with one entry per
+    // language and marks exactly one of them the default: the sound it was
+    // published with. Every entry is kept, so the panel can offer the dubs
+    // beside the original, and the default one is what the picture is paired
+    // with; pairing took whichever entry came first, which handed a Pakistani
+    // drama its English dub.
 
     let mut formats = Vec::new();
     let mut tracks = Vec::new();
@@ -139,11 +145,34 @@ pub(super) fn plan_from(
         let container = described
             .map(|entry| entry.container.to_string())
             .unwrap_or_else(|| container_of(mime));
-        let id = if itag > 0 {
+        let mut id = if itag > 0 {
             itag.to_string()
         } else {
             format!("format-{index}")
         };
+        // Every audio language answers under the same itag, so a translation
+        // needs a name of its own; the published sound keeps the plain itag.
+        let published = item
+            .pointer("/audioTrack/audioIsDefault")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        let language = item
+            .pointer("/audioTrack/displayName")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string);
+        if !published {
+            if let Some(code) = item
+                .pointer("/audioTrack/id")
+                .and_then(Value::as_str)
+                .and_then(|code| code.split('.').next())
+                .map(|code| code.to_ascii_lowercase())
+                .filter(|code| !code.is_empty() && code.len() <= 12)
+            {
+                id = format!("{id}-{code}");
+            }
+        }
         let mut format = Format::new(id.clone(), kind, container.clone());
         format.height = described
             .and_then(|entry| entry.height)
@@ -155,6 +184,10 @@ pub(super) fn plan_from(
             .and_then(Value::as_str)
             .and_then(|size| size.parse().ok());
         format.codec = codec_of(mime);
+        if kind == MediaKind::Audio {
+            format.language = language;
+            format.is_default = published;
+        }
         formats.push(format.clone());
 
         let needs_transform = challenge::throttled(url);

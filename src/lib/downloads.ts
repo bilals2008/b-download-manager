@@ -72,6 +72,8 @@ export interface Download {
   resumable: boolean | null;
   /** A note kept with the download. */
   description: string | null;
+  /** The hash the reader expects the finished file to have, when they gave one. */
+  expectedChecksum?: string | null;
   /** The media job this row came from, when it did not come from the engine. */
   mediaJob?: number;
   /** The info hash of the torrent this row stands for, when it is one. */
@@ -107,6 +109,23 @@ export type SortKey =
 export interface SortState {
   key: SortKey;
   dir: "asc" | "desc";
+}
+
+/**
+ * Whether Resume can start a video row.
+ *
+ * A queued video has no bytes to continue from, so its `mediaCanResume` is
+ * false, and Resume on it did nothing at all — greyed out in the menu, and
+ * dropped by the list — while Start Queue on the same row worked. Every video
+ * row that is not running or finished can be started: the engine leaves the
+ * queue and waits for the page when it is still being read.
+ */
+export function canStartVideo(item: Download): boolean {
+  return (
+    item.mediaJob !== undefined &&
+    item.status !== "downloading" &&
+    item.status !== "completed"
+  );
 }
 
 export const STATUS_LABELS: Record<DownloadStatus, string> = {
@@ -295,6 +314,27 @@ export function joinPath(dir: string, fileName: string): string {
   }
   const separator = folder.includes("\\") || !folder.includes("/") ? "\\" : "/";
   return `${folder}${separator}${fileName}`;
+}
+
+/**
+ * Join `name` onto `folder`, unless the folder already ends with it.
+ *
+ * A playlist or a gallery folder is named after the list, and the folder the
+ * reader picked may already be that folder - the last download left it in the
+ * field, or it was chosen by hand. Joining again would nest the folder inside
+ * itself and make a new one on every download.
+ */
+export function joinOnce(folder: string, name: string): string {
+  const base = folder.trim();
+  const wanted = name.trim();
+  if (!wanted) {
+    return base;
+  }
+  const last = base.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+  if (last.toLowerCase() === wanted.toLowerCase()) {
+    return base;
+  }
+  return joinPath(base, wanted);
 }
 
 /**

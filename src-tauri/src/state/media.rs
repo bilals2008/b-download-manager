@@ -151,6 +151,47 @@ impl AppState {
             .max()
     }
 
+    /// The generation of the run holding this job, when it is there.
+    pub fn media_epoch(&self, id: u64) -> Option<u64> {
+        self.media_job(id).map(|job| job.epoch)
+    }
+
+    /// Start a new run of a job: move its epoch on, hand back the gate every
+    /// run of this job shares, and apply the change in one step.
+    ///
+    /// The gate is what keeps two runs from writing the same track files: a
+    /// Resume that lands while a stopped run is still closing waits for it.
+    pub fn begin_media_run(
+        &self,
+        id: u64,
+        change: impl FnOnce(&mut MediaJob),
+    ) -> (u64, std::sync::Arc<tokio::sync::Mutex<()>>) {
+        let mut begun: Option<(u64, std::sync::Arc<tokio::sync::Mutex<()>>)> = None;
+        self.update_media_job(id, |job| {
+            job.epoch += 1;
+            let gate = job
+                .gate
+                .get_or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
+                .clone();
+            begun = Some((job.epoch, gate));
+            change(job);
+        });
+        begun.unwrap_or_else(|| (0, std::sync::Arc::new(tokio::sync::Mutex::new(()))))
+    }
+
+    /// Change a job only when the run that asks still owns it.
+    ///
+    /// A stopped or replaced run writes nothing: without this, the last words
+    /// of a run the reader stopped would land on the row of the run that
+    /// replaced it, and a resumed download would read as paused again.
+    pub fn update_media_job_epoch(&self, id: u64, epoch: u64, change: impl FnOnce(&mut MediaJob)) {
+        self.update_media_job(id, |job| {
+            if job.epoch == epoch {
+                change(job);
+            }
+        });
+    }
+
     /// Change one job under the lock, so two updates cannot overwrite each
     /// other. A job that is gone is not an error: the window may have been
     /// closed while its parsing task was still running.

@@ -23,6 +23,10 @@ export interface MediaFormat {
   bandwidth: number | null;
   size: number | null;
   label: string;
+  /** The language an audio track speaks, when the page said. */
+  language?: string | null;
+  /** Whether the page marked this track as the sound the video was made in. */
+  isDefault?: boolean;
 }
 
 export interface MediaPair {
@@ -62,6 +66,11 @@ export interface MediaJobView {
   cookieConsent: boolean;
   downloading: boolean;
   done: boolean;
+  /** The row is in the download queue, waiting or running. */
+  queued: boolean;
+  /** The name a playlist entry was registered under, before its page was
+   * read; null for a job the panel opened. */
+  plannedName: string | null;
   dest: string | null;
   stage: string | null;
   downloaded: number;
@@ -77,7 +86,7 @@ export interface MediaJobView {
   resumeAudio: string | null;
 }
 
-export type QualityKind = "video" | "audio";
+export type QualityKind = "video" | "audio" | "image";
 
 /** One row of the quality list. */
 export interface QualityRow {
@@ -93,6 +102,8 @@ export interface QualityRow {
   kind: QualityKind;
   height: number | null;
   bandwidth: number | null;
+  /** A small picture drawn before the label, when the row is a picture. */
+  preview?: string | null;
 }
 
 /**
@@ -155,8 +166,15 @@ export function mediaRows(view: MediaJobView): QualityRow[] {
     });
   }
 
+  // A translation is not a quality row: it is offered in the sound picker,
+  // beside the sound the video was made in.
   const audioRows: QualityRow[] = view.formats
-    .filter((format) => format.kind === "audio" && !pairedAudio.has(format.id))
+    .filter(
+      (format) =>
+        format.kind === "audio" &&
+        !pairedAudio.has(format.id) &&
+        format.isDefault !== false,
+    )
     .map((format) => ({
       id: format.id,
       label: format.label || format.id,
@@ -184,6 +202,31 @@ export function captionChoices(
     { value: "", label: "None" },
     ...subtitles.map((track) => ({ value: track.id, label: trackLabel(track) })),
   ];
+}
+
+/** One audio track the manifest offered, for the sound picker. */
+export interface AudioChoice {
+  id: string;
+  label: string;
+  isDefault: boolean;
+}
+
+/**
+ * The sounds the panel offers: the one the video was made in, then its
+ * translations.
+ *
+ * A video published in several languages answers once per language, and the
+ * page marks one of them as the original. The picture is paired with that one,
+ * so choosing nothing keeps the video's own language.
+ */
+export function audioTracks(view: MediaJobView): AudioChoice[] {
+  return view.formats
+    .filter((format) => format.kind === "audio")
+    .map((format) => ({
+      id: format.id,
+      label: format.language?.trim() || format.label || format.id,
+      isDefault: Boolean(format.isDefault),
+    }));
 }
 
 /** "English (en)", "English (en, default)", or the id when it has no name. */
@@ -301,6 +344,19 @@ export function mediaDownload(
   request: MediaDownloadRequest,
 ): Promise<MediaJobView> {
   return invoke<MediaJobView>("media_download", { job, request });
+}
+
+/**
+ * Put the chosen quality in the download queue instead of starting it now.
+ *
+ * The quality list is already in front of the reader, so the queue keeps the
+ * row they picked; nothing starts and no window opens.
+ */
+export function mediaQueue(
+  job: number,
+  request: MediaDownloadRequest,
+): Promise<MediaJobView> {
+  return invoke<MediaJobView>("media_queue", { job, request });
 }
 
 /** Every media job the app knows, for the home list. */

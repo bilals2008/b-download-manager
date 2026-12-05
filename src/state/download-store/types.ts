@@ -178,6 +178,8 @@ export interface NewDownload {
   fileName: string;
   category: CategoryName;
   savePath: string;
+  /** The size the probe found, when it found one. A smart rule reads it. */
+  size?: number;
   /** The page the link was on, when the browser knew it. */
   referer?: string;
   /** Start the row in the queue instead of starting it now. */

@@ -224,6 +224,70 @@ fn a_learned_transform_is_applied_only_to_its_own_player() {
 }
 
 #[test]
+fn a_dub_is_offered_beside_the_published_sound() {
+    // A drama published in Urdu and shipped with an English dub: every audio
+    // language answers under the same itag, and only one of them is the sound
+    // the video was made in.
+    let mut data = answer();
+    data["streamingData"]["adaptiveFormats"][1]["audioTrack"] = json!({
+        "displayName": "Urdu (PK)",
+        "id": "ur-PK.2",
+        "audioIsDefault": true
+    });
+    data["streamingData"]["adaptiveFormats"]
+        .as_array_mut()
+        .expect("the entries")
+        .push(json!({
+            "itag": 140,
+            "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+            "bitrate": 128000,
+            "contentLength": "3400000",
+            "audioTrack": {
+                "displayName": "English (US)",
+                "id": "en-US.4",
+                "audioIsDefault": false
+            },
+            "url": "https://rr3.googlevideo.com/videoplayback?itag=140&expire=1893456000&sig=dub"
+        }));
+
+    let planned = plan_from(&data, "x", &ios_profile("v")).expect("a plan");
+    let audio: Vec<&idm_core::media::Format> = planned
+        .manifest
+        .formats
+        .iter()
+        .filter(|format| format.kind == idm_core::media::MediaKind::Audio)
+        .collect();
+    assert_eq!(audio.len(), 2, "the dub is offered beside the original");
+    assert_eq!(audio[0].id, "140");
+    assert!(audio[0].is_default);
+    assert_eq!(audio[0].language.as_deref(), Some("Urdu (PK)"));
+    assert_eq!(audio[1].id, "140-en-us", "a translation needs its own name");
+    assert!(!audio[1].is_default);
+    assert_eq!(audio[1].language.as_deref(), Some("English (US)"));
+    assert_eq!(
+        planned.manifest.pairs[0].audio.as_deref(),
+        Some("140"),
+        "the picture is paired with the published sound"
+    );
+}
+
+#[test]
+fn a_video_whose_only_audio_is_dubbed_keeps_it() {
+    let mut data = answer();
+    data["streamingData"]["adaptiveFormats"][1]["audioTrack"] = json!({
+        "displayName": "English (US)",
+        "id": "en-US.4",
+        "audioIsDefault": false
+    });
+    let planned = plan_from(&data, "x", &ios_profile("v")).expect("a plan");
+    assert_eq!(
+        planned.manifest.pairs[0].audio.as_deref(),
+        Some("140-en-us"),
+        "a silent copy would be worse than a translated one"
+    );
+}
+
+#[test]
 fn the_codec_is_read_out_of_the_mime_type() {
     assert_eq!(
         codec_of("video/mp4; codecs=\"avc1.640028\"").as_deref(),

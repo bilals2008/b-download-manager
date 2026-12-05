@@ -7,6 +7,7 @@ import {
 import {
   ChevronDown,
   DownloadGlyph,
+  PlaylistGlyph,
   SpinnerGlyph,
 } from "@/components/icons/ui-icons";
 import { MenuPopup } from "@/components/shell/menu-popup";
@@ -16,9 +17,12 @@ import { DialogAction } from "@/components/ui/dialog-action";
 import { Switch } from "@/components/ui/switch";
 import { FIELD } from "@/components/ui/field";
 import { FormatCheckList, FormatList } from "@/components/ui/quality-list";
+import { SelectBar } from "@/components/ui/select-bar";
+import { PlaylistPicker } from "@/components/workspace/playlist-picker";
 import { Tooltip } from "@/components/ui/tooltip";
 import { driveExports } from "@/lib/drive";
 import { formatDuration, type QualityRow } from "@/lib/media";
+import type { DialogSize } from "@/lib/settings";
 import { useAddDownloadForm } from "@/components/workspace/use-add-download-form";
 
 interface AddDownloadDialogProps {
@@ -41,6 +45,14 @@ const MEDIA_KIND: Record<string, string> = {
 
 const FOLDER_ROW =
   "group flex h-9 w-full min-w-0 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line";
+
+/** The dialog's four widths, from the setting on the appearance page. */
+const DIALOG_WIDTH: Record<DialogSize, string> = {
+  sm: "w-[min(30rem,calc(100vw-2rem))]",
+  medium: "w-[min(38rem,calc(100vw-2rem))]",
+  lg: "w-[min(48rem,calc(100vw-2rem))]",
+  xlg: "w-[min(60rem,calc(100vw-2rem))]",
+};
 
 /**
  * "Add URL" - the compact way to take a link without a browser.
@@ -72,6 +84,8 @@ export function AddDownloadDialog({
   const {
     url,
     setUrl,
+    downloadLater,
+    setDownloadLater,
     folder,
     setCategoryOverride,
     categoryAt,
@@ -105,6 +119,12 @@ export function AddDownloadDialog({
     pickFolder,
     submit,
     downloadGallery,
+    galleryChoice,
+    toggleGalleryImage,
+    selectAllGallery,
+    selectNoneGallery,
+    playlistUrl,
+    playlist,
     media,
     mediaChoice,
     toggleMedia,
@@ -114,11 +134,18 @@ export function AddDownloadDialog({
     qualityChoice,
     chooseQuality,
     qualityError,
+    sound,
+    captions,
     downloadMediaFiles,
+    dialogSize,
     toggleCategoryMenu,
     categoryRows,
     showProblem,
     details,
+    ruleMatch,
+    ruleAction,
+    ruleQueue,
+    ruleActions,
   } = useAddDownloadForm({ open, onClose, seedUrl });
 
   // The files a page names, drawn as the same rows as its qualities.
@@ -132,6 +159,31 @@ export function AddDownloadDialog({
     height: null,
     bandwidth: null,
   }));
+
+  // The page's pictures, in the same list: the thumbnail is the preview.
+  const galleryRows: QualityRow[] = (gallery?.images ?? []).map((image) => ({
+    id: image.url,
+    label: image.name,
+    note: null,
+    size: null,
+    audio: null,
+    kind: "image",
+    height: null,
+    bandwidth: null,
+    preview: image.url,
+  }));
+
+  // A page that offers a list is a window of its own: the dialog keeps its
+  // height, and only the rows inside the list scroll. Short forms keep their
+  // natural height and scroll as one document when they grow tall.
+  const listMode = Boolean(
+    playlistUrl ||
+      (valid &&
+        !playlistUrl &&
+        (gallery?.isGallery ||
+          (!gallery?.isGallery && media && fileRows.length > 0 &&
+            (!videoPage || qualityError)))),
+  );
 
   // The page is being read until its job answers: no list yet and no reason
   // it failed. The row below says so with a wheel instead of a still line.
@@ -161,13 +213,20 @@ export function AddDownloadDialog({
       title="Add URL"
       onClose={close}
       dismissible={!busy}
-      className="w-[min(30rem,calc(100vw-2rem))]"
+      className={`${DIALOG_WIDTH[dialogSize]} ${
+        listMode
+          ? "h-[min(44rem,calc(100vh-1.5rem))]"
+          : "max-h-[calc(100vh-1.5rem)]"
+      }`}
+      bodyClassName={
+        listMode ? "overflow-hidden" : "overflow-y-auto overflow-x-hidden"
+      }
       footer={
         <>
           <DialogAction onClick={close} disabled={busy}>
             Cancel
           </DialogAction>
-          {torrent ? (
+          {playlistUrl ? null : torrent ? (
             <DialogAction
               tone="primary"
               disabled={busy}
@@ -189,7 +248,11 @@ export function AddDownloadDialog({
                 )
               }
             >
-              {busy ? "Starting…" : "Download"}
+              {busy
+                ? "Starting…"
+                : downloadLater
+                  ? "Add to queue"
+                  : "Download"}
             </DialogAction>
           )}
         </>
@@ -208,7 +271,9 @@ export function AddDownloadDialog({
           void submit();
         }}
         aria-busy={busy}
-        className="flex flex-col gap-3.5"
+        className={`flex min-w-0 flex-col gap-3.5 ${
+          listMode ? "h-full min-h-0 overflow-hidden" : ""
+        }`}
         noValidate
       >
         {/* The one first-run sentence: where the files land while no save
@@ -273,15 +338,23 @@ export function AddDownloadDialog({
 
         {valid ? (
           <div className="flex min-w-0 items-center gap-2.5">
-            <FileTypeIcon
-              category={category}
-              icon={categoryIcon}
-              name={name}
-              // The row names a page, not a file: its address has no extension,
-              // so the picture is the one a video has.
-              kind={videoPage ? "video" : undefined}
-              className="size-7 shrink-0"
-            />
+            {playlistUrl ? (
+              // A list is not a document: the page it used to be drawn as
+              // read as a text file nothing could play.
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-chrome bg-chrome-row-alt text-chrome-menu-text">
+                <PlaylistGlyph className="size-4" />
+              </span>
+            ) : (
+              <FileTypeIcon
+                category={category}
+                icon={categoryIcon}
+                name={name}
+                // The row names a page, not a file: its address has no
+                // extension, so the picture is the one a video has.
+                kind={videoPage ? "video" : undefined}
+                className="size-7 shrink-0"
+              />
+            )}
             <div className="min-w-0 flex-1" aria-live="polite">
               <Tooltip content={name} side="top" className="block w-full min-w-0">
                 <p className="truncate text-xs text-chrome-title-text">
@@ -297,7 +370,32 @@ export function AddDownloadDialog({
           </div>
         ) : null}
 
-        {valid && probe.kind === "failed" && !videoPage ? (
+        {/* What the saved smart rules would do with this link, said before
+            anything starts. The engine makes the same decision when the start
+            arrives; this is the preview, not a second opinion. */}
+        {valid && !videoPage && ruleMatch?.ruleId ? (
+          <div
+            role="status"
+            className="rounded-chrome bg-chrome-canvas px-3 py-2.5"
+          >
+            <p className="flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text">
+              <FolderGlyph className="mt-px size-3.5 shrink-0 text-chrome-muted" />
+              <span className="min-w-0 break-words">
+                <span className="font-medium">
+                  Smart rule “{ruleMatch.ruleName}” applies.
+                </span>{" "}
+                {ruleActions.length > 0
+                  ? `${ruleActions.join(" · ")}.`
+                  : "It matches, but changes nothing."}
+              </span>
+            </p>
+            <p className="mt-1 text-chrome-micro text-chrome-muted">
+              Existing downloads are not moved.
+            </p>
+          </div>
+        ) : null}
+
+        {valid && !playlistUrl && probe.kind === "failed" && !videoPage ? (
           <p
             role="status"
             className="flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text"
@@ -307,20 +405,59 @@ export function AddDownloadDialog({
           </p>
         ) : null}
 
-        {valid && gallery?.isGallery ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-chrome bg-chrome-canvas px-3 py-2.5">
-            <p className="min-w-0 text-chrome-micro text-chrome-menu-text">
-              This page looks like a gallery of{" "}
-              <span className="tabular-nums">{gallery.count}</span> images.
-              {gallery.truncated ? " Only the first images are offered." : null}
+        {playlistUrl ? (
+          <PlaylistPicker
+            title={playlist.list?.title || name}
+            entries={playlist.entries}
+            chosen={playlist.chosen}
+            working={playlist.working}
+            failure={playlist.failure}
+            truncated={playlist.list?.truncated ?? false}
+            busy={busy}
+            onToggle={playlist.toggle}
+            onAll={playlist.selectAll}
+            onNone={playlist.selectNone}
+            onRetry={playlist.retry}
+            onDownload={(height, start) =>
+              void playlist.download(folder, height, start)
+            }
+          />
+        ) : null}
+
+        {valid && !playlistUrl && gallery?.isGallery ? (
+          <div className="flex min-h-0 flex-1 flex-col rounded-chrome bg-chrome-canvas px-3 py-2.5">
+            <p className="text-chrome-micro text-chrome-menu-text">
+              {gallery.count === 1
+                ? "This page offers one image."
+                : `This page offers ${gallery.count} images.`}
+              {gallery.truncated ? " Only the first images are shown." : null}
             </p>
-            <DialogAction
-              tone="quiet"
-              disabled={busy}
-              onClick={() => void downloadGallery()}
-            >
-              Download gallery
-            </DialogAction>
+            <div className="mt-1.5 flex min-h-0 flex-1 flex-col">
+              <FormatCheckList
+                label="Images"
+                rows={galleryRows}
+                values={galleryChoice}
+                onToggle={toggleGalleryImage}
+                disabled={busy}
+              />
+            </div>
+            <div className="mt-2 flex shrink-0 items-center gap-2">
+              <SelectBar
+                chosen={galleryChoice.length}
+                total={galleryRows.length}
+                onAll={selectAllGallery}
+                onNone={selectNoneGallery}
+                disabled={busy}
+              />
+              <DialogAction
+                tone="secondary"
+                className="ml-auto shrink-0"
+                disabled={busy || galleryChoice.length === 0}
+                onClick={() => void downloadGallery()}
+              >
+                Download selected
+              </DialogAction>
+            </div>
           </div>
         ) : null}
 
@@ -368,18 +505,52 @@ export function AddDownloadDialog({
                 />
               </div>
             ) : null}
+            {/* A video published in several languages offers its dubs
+                beside the sound it was made in; the original is chosen until
+                the reader picks another one. */}
+            {sound.tracks.length > 1 ? (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-chrome-micro text-chrome-muted">
+                  Sound
+                </span>
+                <ListBox
+                  label="Sound"
+                  value={sound.choice ?? ""}
+                  onChange={sound.choose}
+                  options={sound.tracks.map((track) => ({
+                    value: track.id,
+                    label: track.label,
+                  }))}
+                  disabled={busy}
+                />
+              </div>
+            ) : null}
+            {captions.options.length > 1 ? (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-chrome-micro text-chrome-muted">
+                  Captions
+                </span>
+                <ListBox
+                  label="Captions"
+                  value={captions.choice}
+                  onChange={captions.choose}
+                  options={captions.options}
+                  disabled={busy}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 
-        {valid && media && fileRows.length > 0 && (!videoPage || qualityError) ? (
-          <div className="rounded-chrome bg-chrome-canvas px-3 py-2.5">
+        {valid && !playlistUrl && !gallery?.isGallery && media && fileRows.length > 0 && (!videoPage || qualityError) ? (
+          <div className="flex min-h-0 flex-1 flex-col rounded-chrome bg-chrome-canvas px-3 py-2.5">
             <p className="text-chrome-micro text-chrome-menu-text">
               {fileRows.length === 1
                 ? "This page offers one media file."
                 : `This page offers ${fileRows.length} media files.`}
               {media.truncated ? " Only the first ones are shown." : null}
             </p>
-            <div className="mt-1.5 flex max-h-56 flex-col">
+            <div className="mt-1.5 flex min-h-0 flex-1 flex-col">
               <FormatCheckList
                 label="Media files"
                 rows={fileRows}
@@ -388,7 +559,7 @@ export function AddDownloadDialog({
                 disabled={busy}
               />
             </div>
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2 flex shrink-0 justify-end">
               <DialogAction
                 tone="quiet"
                 disabled={busy || mediaChoice.length === 0}
@@ -441,109 +612,140 @@ export function AddDownloadDialog({
         ) : null}
 
         {/* The category is detected from the name, and the picker beside it is
-            only there to overrule that. It sits above the folder because the
-            category decides which folder the form starts on. */}
-        <div>
-          <span className={LABEL}>Category</span>
-          <button
-            ref={categoryButton}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={categoryAt !== null}
-            aria-label={`Category: ${category}`}
-            onClick={toggleCategoryMenu}
-            // Keep the menu's own outside-pointer close from firing first, so
-            // a second click on this button sees the open state and closes it.
-            onPointerDown={(event) => event.stopPropagation()}
-            disabled={busy}
-            className="inline-flex h-9 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
-          >
-            <CategoryFileIcon
-              category={category}
-              icon={categoryIcon}
-              className="size-4 shrink-0"
-            />
-            <span className="min-w-0 truncate">{category}</span>
-            <ChevronDown className="size-3.5 shrink-0 text-chrome-muted" />
-          </button>
-
-          {categoryAt ? (
-            <MenuPopup
-              id="add-url-category"
-              label="Choose a category"
-              rows={categoryRows}
-              level={0}
-              focus="first"
-              at={categoryAt}
-              checked={{ [category]: true }}
-              onChoose={(row) => {
-                setCategoryOverride(row.command);
-                setCategoryAt(null);
-                categoryButton.current?.focus();
-              }}
-              onClose={(reason) => {
-                setCategoryAt(null);
-                // A click elsewhere moves the focus where the user clicked.
-                if (reason !== "pointer") {
-                  categoryButton.current?.focus();
-                }
-              }}
-            />
-          ) : null}
-        </div>
-
-        <div>
-          <span className={LABEL}>Save to</span>
-          <Tooltip
-            content={folder || "Choose a folder"}
-            side="top"
-            className="block w-full min-w-0"
-          >
+            only there to overrule that. It sits beside the folder because the
+            category decides which folder the form starts on; one row for both
+            keeps the dialog short. */}
+        <div className="grid min-w-0 grid-cols-[9.5rem_minmax(0,1fr)] items-start gap-3">
+          <div className="min-w-0">
+            <span className={LABEL}>Category</span>
             <button
-              ref={folderButton}
+              ref={categoryButton}
               type="button"
-              onClick={() => void pickFolder()}
+              aria-haspopup="menu"
+              aria-expanded={categoryAt !== null}
+              aria-label={`Category: ${category}`}
+              onClick={toggleCategoryMenu}
+              // Keep the menu's own outside-pointer close from firing first, so
+              // a second click on this button sees the open state and closes it.
+              onPointerDown={(event) => event.stopPropagation()}
               disabled={busy}
-              aria-label={
-                folder
-                  ? `Change the save folder, currently ${folder}`
-                  : "Choose a save folder"
-              }
-              className={FOLDER_ROW}
+              className="inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-chrome border border-chrome-line bg-chrome-canvas px-2.5 text-left text-xs text-chrome-menu-text transition-colors hover:border-chrome-muted focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none disabled:cursor-default disabled:opacity-60 disabled:hover:border-chrome-line"
             >
-              <FolderGlyph className="size-3.5 shrink-0 text-chrome-muted" />
-              <span className="min-w-0 flex-1 truncate font-mono text-chrome-micro text-chrome-menu-text">
-                {folder || "Choose a folder"}
-              </span>
-              <span className="shrink-0 text-chrome-micro text-chrome-muted transition-colors group-hover:text-chrome-menu-text">
-                Change
-              </span>
+              <CategoryFileIcon
+                category={category}
+                icon={categoryIcon}
+                className="size-4 shrink-0"
+              />
+              <span className="min-w-0 flex-1 truncate">{category}</span>
+              <ChevronDown className="size-3.5 shrink-0 text-chrome-muted" />
             </button>
-          </Tooltip>
-          {destination && !destination.folderExists ? (
-            <p className="mt-1.5 text-chrome-micro text-chrome-muted">
-              This folder does not exist yet. It will be created.
-            </p>
-          ) : null}
-          {destination?.fileExists || destination?.active ? (
-            <p className="mt-1.5 flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text">
-              <WarningMark tone="amber" className="mt-px size-3.5 shrink-0" />
-              <span className="min-w-0 break-words">
-                {destination.active ? (
-                  <>
-                    Another download is already using{` `}
-                    <span className="font-mono">{name}</span>.
-                  </>
-                ) : (
-                  <>
-                    A file named <span className="font-mono">{name}</span> is
-                    already there. You will be asked what to do.
-                  </>
-                )}
-              </span>
-            </p>
-          ) : null}
+
+            {categoryAt ? (
+              <MenuPopup
+                id="add-url-category"
+                label="Choose a category"
+                rows={categoryRows}
+                level={0}
+                focus="first"
+                at={categoryAt}
+                checked={{ [category]: true }}
+                onChoose={(row) => {
+                  setCategoryOverride(row.command);
+                  setCategoryAt(null);
+                  categoryButton.current?.focus();
+                }}
+                onClose={(reason) => {
+                  setCategoryAt(null);
+                  // A click elsewhere moves the focus where the user clicked.
+                  if (reason !== "pointer") {
+                    categoryButton.current?.focus();
+                  }
+                }}
+              />
+            ) : null}
+          </div>
+
+          <div className="min-w-0">
+            <span className={LABEL}>Save to</span>
+            <Tooltip
+              content={folder || "Choose a folder"}
+              side="top"
+              className="block w-full min-w-0"
+            >
+              <button
+                ref={folderButton}
+                type="button"
+                onClick={() => void pickFolder()}
+                disabled={busy}
+                aria-label={
+                  folder
+                    ? `Change the save folder, currently ${folder}`
+                    : "Choose a save folder"
+                }
+                className={FOLDER_ROW}
+              >
+                <FolderGlyph className="size-3.5 shrink-0 text-chrome-muted" />
+                <span className="min-w-0 flex-1 truncate font-mono text-chrome-micro text-chrome-menu-text">
+                  {folder || "Choose a folder"}
+                </span>
+                <span className="shrink-0 text-chrome-micro text-chrome-muted transition-colors group-hover:text-chrome-menu-text">
+                  Change
+                </span>
+              </button>
+            </Tooltip>
+            {ruleAction?.folder && !videoPage ? (
+              <p className="mt-1.5 break-all text-chrome-micro text-chrome-muted">
+                The smart rule saves it in{" "}
+                <span className="font-mono">{ruleAction.folder}</span> instead
+                of this folder.
+              </p>
+            ) : null}
+            {destination && !destination.folderExists ? (
+              <p className="mt-1.5 text-chrome-micro text-chrome-muted">
+                This folder does not exist yet. It will be created.
+              </p>
+            ) : null}
+            {destination?.fileExists || destination?.active ? (
+              <p className="mt-1.5 flex items-start gap-1.5 text-chrome-micro text-chrome-menu-text">
+                <WarningMark tone="amber" className="mt-px size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">
+                  {destination.active ? (
+                    <>
+                      Another download is already using{` `}
+                      <span className="font-mono">{name}</span>.
+                    </>
+                  ) : (
+                    <>
+                      A file named <span className="font-mono">{name}</span> is
+                      already there. You will be asked what to do.
+                    </>
+                  )}
+                </span>
+              </p>
+            ) : null}
+          </div>
         </div>
+
+        {valid && !playlistUrl && !torrent ? (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-chrome-micro text-chrome-menu-text">
+                Download later
+              </p>
+              <p className="text-chrome-micro text-chrome-muted">
+                {ruleQueue && !videoPage
+                  ? "A smart rule adds it to the queue."
+                  : "Add it to the queue instead of starting it now."}
+              </p>
+            </div>
+            <Switch
+              label="Download later"
+              checked={downloadLater}
+              onChange={setDownloadLater}
+              disabled={ruleQueue && !videoPage}
+            />
+          </div>
+        ) : null}
 
         {error ? (
           <p

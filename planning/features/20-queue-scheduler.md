@@ -1,8 +1,12 @@
 # Queue scheduler
 
-> **Nov 2026:** implemented (days, start and stop, end action, next run in the status bar). See REMAINING-FEATURES.md for the current proof.
+> **Nov 2026:** implemented and audited. The queue panel
+> (`src/components/queue/`) shows the running and waiting rows, Start/Stop, the
+> simultaneous limit, per-row start/pause/stop/reorder/remove, and the next
+> schedule. The order and the limit survive a restart; a failed run leaves the
+> order instead of retrying forever. See REMAINING-FEATURES.md.
 
-**Wave 6 · Status:** ❌ not written (the reference build has `app/src/queue.rs`)
+**Wave 6 · Status:** ✅ written
 
 ## Goal
 
@@ -12,8 +16,26 @@ empty.
 
 ## Where it stands
 
-The queue exists (`src-tauri/src/queue.rs`, Start queue / Stop queue, a maximum
-of simultaneous downloads), but it is manual: no times, no days, no shutdown.
+Everything here is done:
+
+- `src-tauri/src/queue.rs` holds the order, the running set, the simultaneous
+  limit and the active flag. `start_queue` / `stop_queue` and per-row
+  pause/resume all go through `crate::actions`, so the queue never duplicates
+  the engine's start logic.
+- Download Later (`queue: true` on a start) parks a row in the order without
+  spawning a task; Add to queue does the same for a row already in the list.
+- `src/components/queue/` draws the panel: running rows with live progress,
+  waiting rows with their place, start-now / move / remove, the limit and the
+  schedule sentence. It reads the backend snapshot and keeps no order of its
+  own.
+- The order and the limit are saved in `desktop.json` and read before the
+  downloads are restored, so a restart brings the same queue back waiting.
+- The rule is `idm_core::schedule`; `src-tauri/src/schedule.rs` is the clock,
+  `useScheduleStatus` is the window's one read of it.
+- A queue-managed run that ends while the queue is active leaves the order
+  (finished, failed or stopped), so a failure is a message and the next row
+  starts; `Stop Queue` holds its rows with `actions::hold` and keeps them
+  waiting for the next Start.
 
 ## Steps
 

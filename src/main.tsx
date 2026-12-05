@@ -2,8 +2,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import App from "./App";
+import { MiniPanel } from "./components/mini/mini-panel";
 import { DownloadCompleteWindow } from "./components/windows/download-complete-window";
 import { GrabberWindow } from "./components/windows/grabber-window";
+import { VerifyWindow } from "./components/windows/verify/verify-window";
 import { VideoPanel } from "./components/windows/video/video-panel";
 import { TorrentWindow } from "./components/windows/torrent/torrent-window";
 import { DownloadProgressWindow } from "./components/windows/progress/download-progress-window";
@@ -35,17 +37,31 @@ const completed = (
 ).__BDM_COMPLETE__;
 const grabber = (window as Window & { __BDM_GRABBER__?: boolean })
   .__BDM_GRABBER__;
+const verify = (window as Window & { __BDM_VERIFY__?: boolean }).__BDM_VERIFY__;
 const video = (window as Window & { __BDM_VIDEO__?: { job: number } })
   .__BDM_VIDEO__;
 const torrentParam = new URLSearchParams(window.location.search).get("window") === "torrent";
 const torrent =
   (window as Window & { __BDM_TORRENT__?: { id: string } }).__BDM_TORRENT__ ??
   (torrentParam ? { id: "" } : undefined);
+const mini = (window as Window & { __BDM_MINI__?: boolean }).__BDM_MINI__;
+const miniQuiet = (
+  window as Window & { __BDM_MINI_QUIET__?: boolean }
+).__BDM_MINI_QUIET__;
 
 // The small windows round their own corners. The page behind them has to
 // be the same surface, or the curve shows a sliver of the app canvas outside
 // it. The token is overridden here, before the first paint.
-if (progress || progressMedia || completed || grabber || video || torrent) {
+if (
+  progress ||
+  progressMedia ||
+  completed ||
+  grabber ||
+  verify ||
+  video ||
+  torrent ||
+  mini
+) {
   document.documentElement.style.setProperty(
     "--background",
     "var(--chrome-popup)",
@@ -58,10 +74,14 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {progress || progressMedia ? (
       <DownloadProgressWindow initial={progress} mediaJob={progressMedia?.job} />
+    ) : mini ? (
+      <MiniPanel quiet={miniQuiet} />
     ) : completed ? (
       <DownloadCompleteWindow info={completed} />
     ) : grabber ? (
       <GrabberWindow />
+    ) : verify ? (
+      <VerifyWindow />
     ) : video ? (
       <VideoPanel initialJob={video.job} />
     ) : torrent ? (

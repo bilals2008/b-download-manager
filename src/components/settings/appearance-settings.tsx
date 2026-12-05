@@ -84,6 +84,7 @@ export function AppearanceSettings({
           </ChoiceGroup>
         </div>
       </Section>
+
     </SettingsPage>
   );
 }

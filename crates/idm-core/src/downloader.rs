@@ -64,6 +64,22 @@ pub const CHUNK_MEM_LIMIT: u64 = 0x600000;
 /// How many times one segment may fail before the download is failed.
 const MAX_ATTEMPTS: u32 = 8;
 
+/// The attempt count new downloads start with, from the reader's settings.
+static DEFAULT_ATTEMPTS: AtomicU32 = AtomicU32::new(MAX_ATTEMPTS);
+
+/// Set how many times a segment may fail before a download gives up.
+///
+/// A download already running keeps the count it started with; the next one
+/// reads this. The range keeps a typo from turning into an endless retry.
+pub fn set_default_attempts(attempts: u32) {
+    DEFAULT_ATTEMPTS.store(attempts.clamp(1, 50), Ordering::SeqCst);
+}
+
+/// The attempt count a new download starts with.
+pub fn default_attempts() -> u32 {
+    DEFAULT_ATTEMPTS.load(Ordering::SeqCst)
+}
+
 /// Minimum interval between two progress events pushed to the UI.
 const EMIT_INTERVAL: Duration = Duration::from_millis(120);
 
@@ -137,6 +153,9 @@ pub struct DownloadInfo {
     pub category: Option<String>,
     /// The note the user typed for this download, when they typed one.
     pub description: Option<String>,
+    /// The hash the reader expects this file to have, when they gave one.
+    /// It is what an automatic check after the download compares against.
+    pub expected_checksum: Option<String>,
     /// The number of connections this host allowed the last time it was
     /// asked, when it was asked before.
     pub learned_connections: Option<u32>,
@@ -319,6 +338,10 @@ pub struct Download {
     /// with the index, so the list looks the same after a restart.
     category: Mutex<Option<String>>,
     description: Mutex<Option<String>>,
+    /// The hash the reader expects the finished file to have. It is the
+    /// download's own metadata, kept with the index, so a restart still knows
+    /// what to check the file against.
+    expected_checksum: Mutex<Option<String>>,
     last_emit: Mutex<Instant>,
     /// What each connection has taken, and when, for the pacing rules.
     pace: Mutex<crate::pace::Watch>,

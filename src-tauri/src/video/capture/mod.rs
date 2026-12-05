@@ -222,7 +222,7 @@ pub async fn download(app: &AppHandle, id: u64, body: &[u8]) -> (u16, Value) {
         .or_else(|| dest::sanitize(&job.title))
         .unwrap_or_else(|| "video".to_string());
 
-    match super::download::start(app, &job, &request, folder, name) {
+    match super::download::start(app, &job, &request, folder, name, true) {
         Ok(started) => (
             200,
             ok(json!({
@@ -238,20 +238,12 @@ pub async fn download(app: &AppHandle, id: u64, body: &[u8]) -> (u16, Value) {
 /// `POST /v1/media/{job}/cancel`
 pub fn cancel(app: &AppHandle, id: u64) -> (u16, Value) {
     let state = app.state::<AppState>();
-    let Some(job) = state.media_job(id) else {
+    if state.media_job(id).is_none() {
         return (404, error_body("not_found", "unknown media job"));
-    };
-    if let Some(control) = &job.control {
-        control.cancel();
     }
-    if let Some(dest) = job.dest.as_deref() {
-        super::mux::cancel(Path::new(dest));
-    }
-    state.update_media_job(id, |job| {
-        job.stage = Some("Stopped".to_string());
-        job.downloading = false;
-    });
-    state.save_media_index();
+    // A stop by hand also takes the row out of the queue; a Stop Queue uses
+    // `queued::hold` and keeps it waiting.
+    super::queued::cancel(app, &state, id);
     (200, ok(json!({ "job": id, "state": "stopped" })))
 }
 
@@ -283,7 +275,11 @@ pub fn media_download(
         .filter(|name| !name.contains("open the failure details"))
         .or_else(|| dest::sanitize(&media.title))
         .unwrap_or_else(|| "video".to_string());
-    super::download::start(&app, &media, &request, folder, name)?;
+    // A start from the panel begins now: the row is not waiting for its turn.
+    if media.queued {
+        super::queued::dequeue(&app, &state, job);
+    }
+    super::download::start(&app, &media, &request, folder, name, true)?;
     state
         .media_job(job)
         .map(|job| job.view())
@@ -340,6 +336,8 @@ pub fn media_forget(app: AppHandle, job: u64, delete_file: bool) -> Result<(), S
             let _ = std::fs::remove_dir_all(work_dir);
         }
     }
+    // A row that leaves the list leaves the queue too.
+    super::queued::forget(&app, &state, job);
     state.remove_media_job(job);
     // A removed row's folder is gone, and so is any older one no live job
     // claims: the media tree and the list agree again.
@@ -382,31 +380,55 @@ pub fn media_allow_cookies(app: AppHandle, job: u64) -> Result<MediaJobView, Str
 #[tauri::command]
 pub fn media_cancel(app: AppHandle, job: u64) -> Result<(), String> {
     let state = app.state::<AppState>();
-    let media = state
-        .media_job(job)
-        .ok_or_else(|| "unknown media job".to_string())?;
-    if let Some(control) = &media.control {
-        control.cancel();
+    if state.media_job(job).is_none() {
+        return Err("unknown media job".to_string());
     }
-    if let Some(dest) = media.dest.as_deref() {
-        super::mux::cancel(Path::new(dest));
-    }
-    state.update_media_job(job, |job| {
-        job.stage = Some("Stopped".to_string());
-        job.downloading = false;
-    });
-    state.save_media_index();
+    super::queued::cancel(&app, &state, job);
     Ok(())
 }
 
-/// Continue a stopped or failed media download from the bytes on disk.
+/// Continue a stopped, failed or queued media download.
+///
+/// A row that was waiting in the queue leaves it: a resume by hand starts the
+/// row now, instead of leaving it in the order for Start Queue to start again.
+///
+/// A queued video that was just added has its page still being read, and
+/// Resume on it used to be refused with "the manifest has not been read yet" —
+/// a click that did nothing, while Start Queue on the same row worked because
+/// it waits. Every way of starting a row now waits for the same page.
 #[tauri::command]
 pub fn media_resume(app: AppHandle, job: u64) -> Result<MediaJobView, String> {
     let state = app.state::<AppState>();
     let media = state
         .media_job(job)
         .ok_or_else(|| "unknown media job".to_string())?;
-    super::download::resume(&app, &media)?;
+    if media.queued {
+        super::queued::dequeue(&app, &state, job);
+    }
+    let media = state
+        .media_job(job)
+        .ok_or_else(|| "unknown media job".to_string())?;
+    let continues = media.state == MediaState::Ready
+        && media.request.is_some()
+        && media.dest.is_some()
+        && media.work_dir.is_some()
+        && media.delivery.is_some();
+    if continues {
+        super::download::resume(&app, &media)?;
+    } else if media.state == MediaState::Ready {
+        // A row that never started has no file to continue: it begins from
+        // the quality its plan names.
+        super::playlist::start_planned(&app, &media)?;
+    } else if media.state == MediaState::Parsing {
+        // The page is still being read: the row begins the moment its
+        // qualities are there, instead of refusing the click now.
+        super::queued::resume_when_ready(&app, &state, job);
+    } else {
+        return Err(media
+            .error
+            .clone()
+            .unwrap_or_else(|| "the video could not be read; read the page again".to_string()));
+    }
     state
         .media_job(job)
         .map(|job| job.view())
@@ -476,7 +498,7 @@ pub fn media_redownload(app: AppHandle, job: u64) -> Result<MediaJobView, String
     // choice is routed by category again, like a fresh start.
     let folder = picked_folder(&request.dest);
     let name = dest::sanitize(&media.title).unwrap_or_else(|| "video".to_string());
-    crate::video::download::start(&app, &media, &request, folder, name)?;
+    crate::video::download::start(&app, &media, &request, folder, name, true)?;
     state
         .media_job(job)
         .map(|job| job.view())
@@ -498,6 +520,64 @@ pub fn open_video_window(app: AppHandle, job: u64) -> Result<(), String> {
     }
     super::window::show(&app, job);
     Ok(())
+}
+
+/// Put this video in the download queue instead of starting it now.
+#[tauri::command]
+pub fn media_queue(
+    app: AppHandle,
+    job: u64,
+    request: DownloadRequest,
+) -> Result<MediaJobView, String> {
+    let state = app.state::<AppState>();
+    let media = state
+        .media_job(job)
+        .ok_or_else(|| "unknown media job".to_string())?;
+    if media.state != MediaState::Ready {
+        return Err("the manifest has not been read yet".to_string());
+    }
+    if media.downloading {
+        return Err("this video is already being downloaded".to_string());
+    }
+    if media.done {
+        return Err("this video has already been downloaded".to_string());
+    }
+    let Some(manifest) = media.manifest.as_ref() else {
+        return Err("the manifest has not been read yet".to_string());
+    };
+    let quality = manifest
+        .formats
+        .iter()
+        .find(|format| format.id == request.video)
+        .ok_or_else(|| "that quality is not in the manifest".to_string())?;
+    let height = quality.height;
+    let name = dest::sanitize(&request.name)
+        .filter(|name| !name.is_empty())
+        .or_else(|| dest::sanitize(&media.title))
+        .unwrap_or_else(|| "video".to_string());
+    let folder = picked_folder(&request.dest)
+        .map(|folder| folder.to_string_lossy().to_string())
+        .unwrap_or_default();
+    state.update_media_job(job, |job| {
+        job.planned = Some(super::PlannedDownload {
+            folder,
+            name,
+            max_height: height,
+            video: Some(request.video.clone()),
+            audio: request.audio.clone(),
+        });
+        job.stage = Some("Queued".to_string());
+    });
+    super::queued::enqueue(&app, &state, job);
+    state
+        .media_job(job)
+        .map(|job| job.view())
+        .ok_or_else(|| "unknown media job".to_string())
+}
+
+/// Whether a job that just became ready belongs to the quality window.
+pub(crate) fn window_belongs_to(job: &MediaJob, asked_for: bool) -> bool {
+    asked_for && !job.inline && !job.queued
 }
 
 /// Which video helpers are installed.
@@ -531,6 +611,31 @@ mod tests {
     use super::*;
 
     use idm_core::media::{youtube, Format, MediaError, MediaKind};
+
+    /// Only a job that asks the question gets the quality window: an inline
+    /// list is drawn where it was asked, and a queued row is started by the
+    /// queue with the quality it already has.
+    #[test]
+    fn the_quality_window_is_only_for_a_job_that_asks_the_question() {
+        let job = MediaJob::new(
+            3,
+            "https://example.org/watch".to_string(),
+            "https://example.org/watch".to_string(),
+            MediaKindHint::Page,
+            String::new(),
+            String::new(),
+            Vec::new(),
+            None,
+        );
+        assert!(window_belongs_to(&job, true));
+        assert!(!window_belongs_to(&job, false));
+        let mut inline = job.clone();
+        inline.inline = true;
+        assert!(!window_belongs_to(&inline, true));
+        let mut queued = job.clone();
+        queued.queued = true;
+        assert!(!window_belongs_to(&queued, true));
+    }
 
     #[test]
     fn a_manifest_address_is_recognised_by_its_path() {

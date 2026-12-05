@@ -436,6 +436,7 @@ function qualityRows(view) {
   const used = new Set(
     (view.pairs || []).map((pair) => pair.audio).filter(Boolean),
   );
+  const paired = new Set((view.pairs || []).map((pair) => pair.video));
   for (const format of view.formats || []) {
     if (format.kind === "audio" && !used.has(format.id)) {
       audios.push({
@@ -447,6 +448,19 @@ function qualityRows(view) {
         height: -1,
       });
     }
+  }
+  // A picture that no pair names would otherwise have no row at all, and a
+  // ready view would read as if it found nothing.
+  for (const format of view.formats || []) {
+    if (format.kind === "audio" || paired.has(format.id)) continue;
+    videos.push({
+      id: format.id,
+      audio: null,
+      label: format.label || format.id,
+      size: format.size ?? null,
+      note: "",
+      height: Number.isFinite(format.height) ? format.height : -1,
+    });
   }
   videos.sort(
     (left, right) =>
@@ -491,7 +505,12 @@ function renderQualities(view) {
 
   const rows = qualityRows(view);
   if (!rows.length) {
-    refs.mediaList.append(messageRow("No qualities were found."));
+    // A view that is still being read has nothing to show yet: saying it found
+    // no qualities would read as a failure while the app is still working.
+    const reading = view.state !== "ready";
+    refs.mediaList.append(
+      messageRow(reading ? "Reading the qualities…" : "No qualities were found."),
+    );
     return;
   }
 
@@ -674,8 +693,8 @@ async function beginMediaQuality(item, items, referer) {
   refs.mediaList.textContent = "";
   refs.mediaList.append(messageRow("Reading the qualities…"));
 
-  const multipleManifests = targets.length > 1 && targets.every((target) => bdmIsManifestUrl(target));
   const jobs = [];
+  let failure = null;
   for (const target of targets) {
     const answer = await message({
       type: "bdm:media",
@@ -688,20 +707,25 @@ async function beginMediaQuality(item, items, referer) {
         presentation: "inline",
       },
     });
+    // One address that cannot be opened does not sink the rest: a stream that
+    // expired is one target, and the page's other qualities may still answer.
     if (!answer?.ok) {
-      refs.mediaList.textContent = "";
-      refs.mediaList.append(messageRow(actionText(answer?.error)));
-      return;
+      failure = failure || answer?.error;
+      continue;
     }
     const job = Number(answer.result?.job);
     if (Number.isInteger(job) && job > 0) jobs.push(job);
   }
   if (!jobs.length) {
     refs.mediaList.textContent = "";
-    refs.mediaList.append(messageRow("The app did not name the media job."));
+    refs.mediaList.append(
+      messageRow(failure ? actionText(failure) : "The app did not name the media job."),
+    );
     return;
   }
-  mediaQuality.jobs = multipleManifests ? jobs : [jobs[0]];
+  // Every job is polled: the app merges the addresses of one page into one
+  // job, so any of them may hold the list, not only the first.
+  mediaQuality.jobs = jobs;
   mediaQuality.job = mediaQuality.jobs[0];
   void pollQuality();
 }

@@ -55,6 +55,8 @@ const overrides = new Map(
 const APPEARANCES = [
   "dark",
   "light",
+  "arke-orange",
+  "arke-orange-dark",
   "bloom",
   "bloom-dark",
   "cyberpunk",

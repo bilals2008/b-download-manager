@@ -88,7 +88,7 @@ export function ListBox({
       const next: Placement = {
         left: rect.left,
         width: rect.width,
-        maxHeight: Math.min(224, Math.max(80, flip ? above : below)),
+        maxHeight: Math.min(320, Math.max(80, flip ? above : below)),
         ...(flip
           ? { bottom: window.innerHeight - rect.top + gap }
           : { top: rect.bottom + gap }),
@@ -262,7 +262,7 @@ export function ListBox({
                 top: placement.top,
                 bottom: placement.bottom,
               }}
-              className="fixed z-50 overflow-auto rounded-lg bg-chrome-popup p-1 shadow-float"
+              className="fixed z-50 overflow-auto rounded-lg bg-chrome-popup p-1 shadow-float scrollbar-thin"
             >
               {options.map((option, index) => {
                 const isSelected = option.value === value;

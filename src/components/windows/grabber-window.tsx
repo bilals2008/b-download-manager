@@ -157,10 +157,10 @@ export function GrabberWindow() {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden rounded-lg bg-chrome-popup text-chrome-menu-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-chrome-popup text-chrome-menu-text">
       <div
         data-tauri-drag-region
-        className="flex shrink-0 items-center justify-between gap-4 border-b border-chrome-line py-2 pr-2 pl-4"
+        className="flex shrink-0 items-center justify-between gap-4 py-2 pr-2 pl-4"
       >
         <div
           data-tauri-drag-region
