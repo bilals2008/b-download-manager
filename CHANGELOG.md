@@ -10,6 +10,53 @@ edit one before its release ships if a bullet needs better words.
 
 ---
 
+## [2.2.0] - 6 December 2026
+
+### Added
+
+- **categories:** Rebuild the sidebar and category dialog around Windows 11 folders
+- **settings:** Default the add URL dialog to medium and bump the extensions
+- Finish the add URL dialog, video pipeline and window controls
+- **downloads:** Let the tray and bulk actions hold and resume videos
+- **playlist:** Rebuild the picker and start queued videos on resume
+- **video:** Add playlist parsing and capture helpers
+- **rules:** Add smart download rules with a manager and preview
+- **verify:** Verify downloaded files against a checksum
+- **mini-panel:** Size the floating panel to its list
+- **mini-panel:** Add the floating panel UI and settings
+- **mini-panel:** Add the floating panel window backend
+- **clipboard:** Offer copied links in a corner notice instead of a window
+- **queue:** Add queue panel and scheduler window
+- **queue:** Add engine queue and scheduler
+- **themes:** Add Arke Orange appearances
+- **settings:** Add dialog size and multi-item folder options
+- **gallery:** Show page images in a paged picker
+- **add-url:** Add playlist queueing and image picker
+
+### Changed
+
+- **video:** Format the progress window hand-off
+- **whats-new:** Write the 2.2.0 notes
+- Document the queue and add reference media
+- Refresh feature guides and site copy
+
+### Fixed
+
+- **site:** Read the newest release at runtime so the version badge keeps up
+- **add-url:** Start videos with their original audio and let cancel close a stuck start
+- **extension:** Show the qualities of every stream the page offers
+- **playlist:** Stop nesting the list folder inside itself
+- **downloads:** Keep queue, media jobs and playlists consistent on pause, cancel and restart
+- **ui:** Draw small windows without a second border inside the frame
+- **ui:** Place clipboard notice at bottom right and fit listbox options
+- **playlist:** Create the list folder named from its fetched title
+
+### Performance
+
+- **verify:** Stop judging all-same heads so zero/padded files are not fetched twice
+- **media:** Share one http client per track and add download benchmarks
+
+
 ## [2.1.0] - 30 November 2026
 
 ### Added
