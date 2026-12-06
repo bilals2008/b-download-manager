@@ -1,26 +1,22 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 
 import { CategoryFolderIcon, ViewIcon } from "@/components/icons/desktop-icons";
-import { DisclosureGlyph, PlusGlyph } from "@/components/icons/ui-icons";
+import { PlusGlyph } from "@/components/icons/ui-icons";
 import { Tooltip } from "@/components/ui/tooltip";
-import { CategoryContextMenu } from "@/components/workspace/category-context-menu";
+import { CategoryContextMenu, type CategoryMenuTarget } from "@/components/workspace/category-context-menu";
 import {
   CategoryEditorDialog,
   RemoveCategoryDialog,
 } from "@/components/workspace/category-dialogs";
+import { CategoryNavRow } from "@/components/workspace/category-nav-row";
 import type { CategoryIcon } from "@/lib/category-icons";
+import { DOWNLOAD_VIEWS, type ViewId } from "@/lib/downloads";
+import { describeError } from "@/lib/errors";
+import { openPath } from "@/lib/ipc";
 import { OTHER_CATEGORY } from "@/lib/categories";
-import type { CategoryName, DownloadFilter } from "@/lib/downloads";
+import type { CategoryName } from "@/lib/downloads";
 import { cn } from "@/lib/utils";
 import { useDownloads } from "@/state/download-store";
-
-const VIEWS = [
-  { id: "all", label: "All Downloads" },
-  { id: "unfinished", label: "Unfinished" },
-  { id: "finished", label: "Finished" },
-] as const;
-
-type ViewId = (typeof VIEWS)[number]["id"];
 
 type Row =
   | {
@@ -47,14 +43,15 @@ type Row =
       path: string;
       label: string;
       count: number;
-      icon: CategoryIcon;
     };
 
+type EditorFocus = "name" | "icon" | "color";
+
 /**
- * The categories tree: the three download views over the categories, each
- * category unfolding into the save folders its downloads actually live in.
- * Rows are real tree rows, so the keyboard walks them with the arrows the way
- * a file manager does.
+ * The navigation tree: four download views over the categories, each category
+ * unfolding into the save folders its downloads actually live in. A category
+ * with one save folder does not unfold — clicking the category already shows
+ * every file in it, and a child row with the same name reads as a duplicate.
  */
 export function CategoriesPane() {
   const {
@@ -65,25 +62,46 @@ export function CategoriesPane() {
     setFolder,
     counts,
     folders,
+    selectByFilter,
+    reportError,
   } = useDownloads();
   // Only categories the user opened or closed explicitly are recorded; the
-  // rest follow their content, so a category fills out as files arrive.
+  // rest follow their content, so a second save folder fills out as files arrive.
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>(
     {},
   );
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [menu, setMenu] = useState<{
-    filter: DownloadFilter;
-    isFolder: boolean;
+    target: CategoryMenuTarget;
     at: { x: number; y: number };
   } | null>(null);
   // "new" opens the editor on an empty category; a name opens it on that one.
-  const [editing, setEditing] = useState<CategoryName | "new" | null>(null);
+  const [editing, setEditing] = useState<{
+    name: CategoryName | "new";
+    focus?: EditorFocus;
+  } | null>(null);
   const [removing, setRemoving] = useState<CategoryName | null>(null);
   const itemRefs = useRef(new Map<string, HTMLButtonElement | null>());
 
-  const viewRows: Row[] = VIEWS.map((view) => ({
-    kind: "view",
+  /**
+   * A save folder is a child worth a row when there is more than one of them,
+   * or when its name is not the category's own. Hiding only the look-alike
+   * keeps a real, differently named folder reachable — and with it the
+   * "Open folder in File Explorer" command.
+   */
+  function shownFolders(category: CategoryName) {
+    const all = folders[category] ?? [];
+    return all.length > 1
+      ? all
+      : all.filter((child) => child.label !== category);
+  }
+
+  function isExpanded(category: CategoryName): boolean {
+    return openCategories[category] ?? shownFolders(category).length > 0;
+  }
+
+  const viewRows: Row[] = DOWNLOAD_VIEWS.map((view) => ({
+    kind: "view" as const,
     key: `view:${view.id}`,
     id: view.id,
     label: view.label,
@@ -91,8 +109,8 @@ export function CategoriesPane() {
   }));
 
   const treeRows: Row[] = categories.flatMap<Row>((category) => {
-    const children = folders[category.name] ?? [];
-    const expanded = openCategories[category.name] ?? children.length > 0;
+    const children = shownFolders(category.name);
+    const expanded = isExpanded(category.name);
     const categoryRow: Row = {
       kind: "category",
       key: `category:${category.name}`,
@@ -115,7 +133,6 @@ export function CategoriesPane() {
         path: child.path,
         label: child.label,
         count: child.count,
-        icon: category.icon,
       })),
     ];
   });
@@ -129,9 +146,17 @@ export function CategoriesPane() {
     return filter === row.id && filterPath === null;
   }
 
+  function select(row: Row) {
+    setFocusKey(row.key);
+    if (row.kind === "folder") {
+      setFolder(row.id, row.path);
+    } else {
+      setFilter(row.id);
+    }
+  }
+
   function toggleCategory(category: CategoryName) {
-    const children = folders[category] ?? [];
-    const expanded = openCategories[category] ?? children.length > 0;
+    const expanded = isExpanded(category);
     // Collapsing a category must not leave its folder filtered behind hidden rows.
     if (expanded && filter === category && filterPath !== null) {
       setFilter(category);
@@ -145,13 +170,17 @@ export function CategoriesPane() {
   }
 
   function openMenu(row: Row, at: { x: number; y: number }) {
-    setMenu({ filter: row.id, isFolder: row.kind !== "view", at });
+    setMenu({
+      target: {
+        kind: row.kind,
+        id: row.id,
+        ...(row.kind === "folder" ? { path: row.path } : {}),
+      },
+      at,
+    });
   }
 
-  function handleKeyDown(
-    event: KeyboardEvent<HTMLButtonElement>,
-    row: Row,
-  ) {
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, row: Row) {
     const index = rows.findIndex((candidate) => candidate.key === row.key);
     const step = (delta: number) =>
       rows[(index + delta + rows.length) % rows.length];
@@ -206,10 +235,10 @@ export function CategoriesPane() {
 
   const selectedRow = rows.find(isSelected);
   const editingCategory =
-    editing && editing !== "new"
-      ? (categories.find((category) => category.name === editing) ?? null)
+    editing && editing.name !== "new"
+      ? (categories.find((category) => category.name === editing.name) ?? null)
       : null;
-  const editorOpen = editing === "new" || editingCategory !== null;
+  const editorOpen = editing !== null && (editing.name === "new" || editingCategory !== null);
   const removingCategory =
     categories.find((category) => category.name === removing) ?? null;
   const focusedKey = rows.some((row) => row.key === focusKey) ? focusKey : null;
@@ -217,90 +246,51 @@ export function CategoriesPane() {
 
   function renderRow(row: Row) {
     const selected = isSelected(row);
-    const depth = row.kind === "folder" ? 1 : 0;
-    // A folder's path is longer than its row, so it gets the tooltip.
-    const hint = row.kind === "folder" ? row.path : null;
-
     return (
-      <li key={row.key}>
-        <Tooltip content={hint} side="bottom" className="flex w-full">
-          <button
-            ref={(node) => {
-              if (node) {
-                itemRefs.current.set(row.key, node);
-              } else {
-                itemRefs.current.delete(row.key);
-              }
-            }}
-            type="button"
-            aria-current={selected ? "true" : undefined}
-            aria-expanded={
-              row.kind === "category" && row.hasFolders
-                ? row.expanded
-                : undefined
-            }
-            tabIndex={row.key === rovingKey ? 0 : -1}
-            onClick={() => {
-              setFocusKey(row.key);
-              if (row.kind === "folder") {
-                setFolder(row.id, row.path);
-              } else {
-                setFilter(row.id);
-                if (row.kind === "category") {
-                  toggleCategory(row.id);
-                }
-              }
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              openMenu(row, { x: event.clientX, y: event.clientY });
-            }}
-            onFocus={() => setFocusKey(row.key)}
-            onKeyDown={(event) => handleKeyDown(event, row)}
-            className={cn(
-              "group relative flex h-8 w-full items-center gap-1.5 rounded-chrome pr-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none",
-              depth === 0 ? "pl-2" : "pl-9",
-              selected
-                ? "bg-chrome-menu-active text-chrome-title-text"
-                : "text-chrome-menu-text hover:bg-chrome-menu-hover active:bg-chrome-toolbar-active",
-            )}
-          >
-            <span className="grid size-4 shrink-0 place-items-center text-chrome-muted">
-              {row.kind === "category" && row.hasFolders ? (
-                <DisclosureGlyph
-                  className={cn(
-                    "size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none",
-                    row.expanded && "rotate-90",
-                  )}
-                />
-              ) : null}
-            </span>
-
-            {row.kind === "view" ? (
-              <ViewIcon view={row.id} className="size-5 shrink-0" />
-            ) : (
-              <CategoryFolderIcon
-                category={row.id}
-                icon={row.icon}
-                open={row.kind === "category" && row.expanded}
-                className="size-5 shrink-0"
-              />
-            )}
-
-            <span className="min-w-0 flex-1 truncate">{row.label}</span>
-            <span
-              className={cn(
-                "shrink-0 text-chrome-micro tabular-nums",
-                selected
-                  ? "text-chrome-title-text"
-                  : "text-chrome-muted group-hover:text-chrome-menu-text",
-              )}
-            >
-              {row.count}
-            </span>
-          </button>
-        </Tooltip>
-      </li>
+      <CategoryNavRow
+        key={row.key}
+        kind={row.kind}
+        label={row.label}
+        hint={row.kind === "folder" ? row.path : null}
+        count={row.count}
+        selected={selected}
+        tabIndex={row.key === rovingKey ? 0 : -1}
+        buttonRef={(node) => {
+          if (node) {
+            itemRefs.current.set(row.key, node);
+          } else {
+            itemRefs.current.delete(row.key);
+          }
+        }}
+        onFocus={() => setFocusKey(row.key)}
+        onSelect={() => select(row)}
+        onMenu={(at) => openMenu(row, at)}
+        onKeyDown={(event) => handleKeyDown(event, row)}
+        hasChildren={row.kind === "category" ? row.hasFolders : undefined}
+        expanded={row.kind === "category" ? row.expanded : undefined}
+        onToggle={
+          row.kind === "category" ? () => toggleCategory(row.id) : undefined
+        }
+        icon={
+          row.kind === "view" ? (
+            <ViewIcon view={row.id} className="size-5" />
+          ) : row.kind === "category" ? (
+            <CategoryFolderIcon
+              category={row.id}
+              icon={row.icon}
+              open={row.expanded}
+              className="size-5"
+            />
+          ) : (
+            <CategoryFolderIcon
+              category={row.id}
+              icon={{ glyph: "folder", palette: "silver" }}
+              badge={false}
+              className="size-5"
+            />
+          )
+        }
+      />
     );
   }
 
@@ -308,7 +298,7 @@ export function CategoriesPane() {
     <nav
       aria-label="Categories"
       data-shortcut-section="categories"
-      className="flex w-48 shrink-0 flex-col overflow-hidden rounded-lg bg-chrome-panel sm:w-56 lg:w-64"
+      className="flex w-52 shrink-0 flex-col overflow-hidden rounded-lg bg-chrome-panel sm:w-60 lg:w-72"
     >
       <div className="flex h-9 shrink-0 items-center justify-between pl-2.5 pr-1.5">
         <span className="flex min-w-0 items-center gap-1.5 text-chrome-micro font-medium tracking-wide text-chrome-muted">
@@ -323,7 +313,7 @@ export function CategoriesPane() {
           <button
             type="button"
             aria-label="Add category"
-            onClick={() => setEditing("new")}
+            onClick={() => setEditing({ name: "new", focus: "name" })}
             className="grid size-6 shrink-0 place-items-center rounded-chrome text-chrome-muted hover:bg-chrome-menu-hover hover:text-chrome-menu-text focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none"
           >
             <PlusGlyph className="size-3.5" />
@@ -333,21 +323,41 @@ export function CategoriesPane() {
 
       <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
         <SectionLabel>Downloads</SectionLabel>
-        <ul className="flex flex-col gap-px">{viewRows.map(renderRow)}</ul>
+        <ul className="flex flex-col gap-0.5">{viewRows.map(renderRow)}</ul>
 
         <SectionLabel className="mt-3">Categories</SectionLabel>
-        <ul className="flex flex-col gap-px">{treeRows.map(renderRow)}</ul>
+        <ul className="flex flex-col gap-0.5">{treeRows.map(renderRow)}</ul>
       </div>
 
       {menu ? (
         <CategoryContextMenu
-          filter={menu.filter}
-          isFolder={menu.isFolder}
-          removable={menu.filter !== OTHER_CATEGORY}
+          target={menu.target}
+          removable={menu.target.id !== OTHER_CATEGORY}
           at={menu.at}
-          onAddCategory={() => setEditing("new")}
-          onEditCategory={(name) => setEditing(name)}
-          onRemoveCategory={(name) => setRemoving(name)}
+          onOpen={() => {
+            const target = menu.target;
+            if (target.kind === "folder" && target.path) {
+              setFolder(target.id, target.path);
+            } else {
+              setFilter(target.id);
+            }
+          }}
+          onOpenFolder={(path) => {
+            void openPath(path).catch((failure: unknown) =>
+              reportError(describeError(failure)),
+            );
+          }}
+          onSelectAll={() => {
+            const target = menu.target;
+            selectByFilter(target.id, target.path ?? null);
+          }}
+          onAddCategory={() => setEditing({ name: "new", focus: "name" })}
+          onEdit={(itemFocus) => {
+            if (menu.target.kind === "category") {
+              setEditing({ name: menu.target.id, focus: itemFocus });
+            }
+          }}
+          onRemove={() => setRemoving(menu.target.id)}
           onClose={() => setMenu(null)}
         />
       ) : null}
@@ -356,6 +366,7 @@ export function CategoriesPane() {
         <CategoryEditorDialog
           open
           category={editingCategory}
+          focus={editing?.focus}
           onClose={() => setEditing(null)}
         />
       ) : null}

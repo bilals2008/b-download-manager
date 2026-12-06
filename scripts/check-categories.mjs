@@ -30,8 +30,10 @@ import {
   categoryPaint,
   defaultCategoryIcon,
   normalizeCategoryIcon,
+  suggestedCategoryGlyphs,
 } from "../src/lib/category-icons.ts";
 import {
+  DOWNLOAD_VIEWS,
   categoryTargetFolder,
   matchesStatusFilter,
   savesToRootFolder,
@@ -334,6 +336,11 @@ is(
   { glyph: "video", palette: "red" },
   "a built-in keeps its icon",
 );
+is(
+  defaultCategoryIcon("Music"),
+  { glyph: "music", palette: "blue" },
+  "the default palette set stays on BDM's side of the colour wheel",
+);
 const painted = normalizeCategories([
   { name: "Courses", extensions: ["xyz"], icon: { glyph: "star", palette: "green" } },
   { name: "Second", extensions: [], icon: { glyph: "nope", palette: "#ff0000" } },
@@ -460,5 +467,34 @@ is(matchesStatusFilter(row, "all"), true, "all statuses match");
 is(matchesStatusFilter(row, "paused"), true, "the row's own status");
 is(matchesStatusFilter(row, "completed"), false, "another status");
 is(matchesStatusFilter({ status: "completed" }, "completed"), true, "a finished row");
+
+// The sidebar's four views are backed by the filters the list already uses,
+// and a view name cannot be taken by a user category.
+is(
+  DOWNLOAD_VIEWS.map((view) => [view.id, view.label]),
+  [
+    ["all", "All Downloads"],
+    ["unfinished", "In Progress"],
+    ["paused", "Paused"],
+    ["finished", "Completed"],
+  ],
+  "the four views and their labels",
+);
+is(
+  categoryNameProblem("paused", DEFAULT_CATEGORIES),
+  "That name belongs to a download view.",
+  "a view name cannot be a category",
+);
+// A picker starts from the drawings that suit the category it is editing.
+is(
+  suggestedCategoryGlyphs("Video"),
+  ["video", "image", "cloud", "folder"],
+  "video suggestions",
+);
+is(
+  suggestedCategoryGlyphs("Courses"),
+  ["folder", "page", "star", "box"],
+  "a user category gets a plain suggestion set",
+);
 
 console.log(`Download categories: ${checks} checks pass`);

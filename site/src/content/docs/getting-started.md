@@ -11,7 +11,7 @@ Start B Download Manager from the Start menu or from the shortcut on your deskto
 
 If nothing seems to happen, it may already be running. Look next to the clock in the bottom-right corner of the screen and click its icon.
 
-The window has your downloads in the middle and a column of folders down the left: All downloads, Unfinished, Finished, and the kinds of file it sorts them into.
+The window has your downloads in the middle and a column of folders down the left: All Downloads, In Progress, Paused, Completed, and the kinds of file it sorts them into.
 
 ## Download your first file
 

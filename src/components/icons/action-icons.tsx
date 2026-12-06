@@ -88,3 +88,21 @@ export function InfoGlyph({ className }: ActionGlyphProps) {
     </Glyph>
   );
 }
+
+export function RenameGlyph({ className }: ActionGlyphProps) {
+  return (
+    <Glyph className={className}>
+      <path d="m2 11.5 5-5 2.5 2.5-5 5H2z" />
+      <path d="m7.5 5.5 1.6-1.6a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4L11 9.5" />
+    </Glyph>
+  );
+}
+
+export function PaletteGlyph({ className }: ActionGlyphProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M8 2a6 6 0 0 0 0 12h1.2v1.3a1.7 1.7 0 0 0 3.4 0V13A6 6 0 0 0 8 2z" />
+      <path d="M5.5 6.5h.1M8 5.2h.1M10.6 6.7h.1" />
+    </Glyph>
+  );
+}

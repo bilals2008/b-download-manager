@@ -92,7 +92,19 @@ export interface Download {
 }
 
 /** The categories pane filter. A category name filters to that category. */
-export type DownloadFilter = "all" | "unfinished" | "finished" | CategoryName;
+export type DownloadFilter =
+  | ViewId
+  | CategoryName;
+
+/** The four views above the categories, in the order the pane shows them. */
+export const DOWNLOAD_VIEWS = [
+  { id: "all", label: "All Downloads" },
+  { id: "unfinished", label: "In Progress" },
+  { id: "paused", label: "Paused" },
+  { id: "finished", label: "Completed" },
+] as const;
+
+export type ViewId = (typeof DOWNLOAD_VIEWS)[number]["id"];
 
 export const FILTER_ALL: DownloadFilter = "all";
 

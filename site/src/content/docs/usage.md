@@ -65,7 +65,7 @@ Press <kbd>Ctrl</kbd>+<kbd>F</kbd> and type part of a name or a link. Press <kbd
 
 ## The folders on the left
 
-**All downloads**, **Unfinished** and **Finished** show everything by state. Below them the app sorts downloads by kind: General, Video, Music, Documents, Programs, Games, Compressed and Other. Click one to see only those, and read the number beside it to know how many it holds. **View → Hide categories** hides the whole column.
+**All Downloads**, **In Progress**, **Paused** and **Completed** show everything by state. Below them the app sorts downloads by kind: General, Video, Music, Documents, Programs, Games, Compressed and Other. Click one to see only those, and read the number beside it to know how many it holds. Right-click a row to open it in File Explorer, rename it, change its icon or colour, or remove it. **View → Hide categories** hides the whole column.
 
 Click a column heading to sort by it, and click again to reverse the order. Drag the line between two headings to widen a column, or double-click that line to reset it.
 

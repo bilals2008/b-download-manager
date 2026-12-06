@@ -9,11 +9,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogAction } from "@/components/ui/dialog-action";
 import { FIELD } from "@/components/ui/field";
+import {
+  CategoryExtensionsField,
+  mergeExtensionDraft,
+} from "@/components/workspace/category-extensions-field";
 import { CategoryIconPicker } from "@/components/workspace/category-icon-picker";
 import {
-  MAX_CATEGORY_EXTENSIONS,
   categoryDraftProblem,
-  invalidCategoryExtensions,
   parseCategoryExtensions,
   savesToRootFolder,
   type CategoryDefinition,
@@ -21,6 +23,7 @@ import {
 import { defaultCategoryIcon, type CategoryIcon } from "@/lib/category-icons";
 import { describeError, isDesktop } from "@/lib/errors";
 import { chooseFolder, folderStatus } from "@/lib/ipc";
+import { preferredFolder } from "@/lib/settings";
 import { useDownloads } from "@/state/download-store";
 
 const LABEL = "mb-1.5 block text-xs text-chrome-muted";
@@ -30,20 +33,24 @@ interface CategoryEditorDialogProps {
   open: boolean;
   /** The category being changed, or null to make a new one. */
   category: CategoryDefinition | null;
+  /** Which control a context menu sent the keyboard to. */
+  focus?: "name" | "icon" | "color";
   onClose: () => void;
 }
 
 /**
- * Add a category or change one.
+ * Create a category or change one.
  *
- * A category is a name, the file types that detect it and the folder its
- * downloads save to. A built-in keeps its name and its types: only the folder
- * is the user's to change. The folder does not have to exist yet, but one that
- * exists and cannot be written to is refused before anything is saved.
+ * A category is a name, the file types that detect it, the folder its
+ * downloads save to and the folder icon it wears. A built-in keeps its name
+ * and its types: only the folder and the icon are the user's to change. The
+ * folder does not have to exist yet, but one that exists and cannot be written
+ * to is refused before anything is saved.
  */
 export function CategoryEditorDialog({
   open,
   category,
+  focus,
   onClose,
 }: CategoryEditorDialogProps) {
   const { categories, addCategory, updateCategory } = useDownloads();
@@ -52,6 +59,7 @@ export function CategoryEditorDialog({
   const [extensions, setExtensions] = useState(
     category?.extensions.join(", ") ?? "",
   );
+  const [extensionDraft, setExtensionDraft] = useState("");
   const [folder, setFolder] = useState(category?.folder ?? "");
   const [icon, setIcon] = useState<CategoryIcon>(
     category?.icon ?? defaultCategoryIcon("Other"),
@@ -61,6 +69,8 @@ export function CategoryEditorDialog({
   // General and Other save in the default save folder itself; a category of its
   // own names a folder inside it when none is set here.
   const savesToDefault = savesToRootFolder(name.trim() || category?.name || "");
+  // The configured folder, or the system Downloads folder when there is none.
+  const defaultFolder = preferredFolder();
 
   async function pickFolder() {
     if (!isDesktop()) {
@@ -82,16 +92,17 @@ export function CategoryEditorDialog({
     if (busy) {
       return;
     }
-    const invalid = invalidCategoryExtensions(extensions);
-    if (invalid.length > 0) {
-      setProblem(
-        `Not a file type: ${invalid.join(", ")}. Use letters and digits, without the dot.`,
-      );
+    const merged = mergeExtensionDraft(
+      parseCategoryExtensions(extensions),
+      extensionDraft,
+    );
+    if (merged.error) {
+      setProblem(merged.error);
       return;
     }
     const draft = {
       name,
-      extensions: parseCategoryExtensions(extensions),
+      extensions: merged.chips,
       folder,
       icon,
     };
@@ -133,10 +144,15 @@ export function CategoryEditorDialog({
   return (
     <Dialog
       open={open}
-      title={category ? `${category.name} properties` : "Add category"}
+      title={category ? "Edit category" : "Create category"}
+      description={
+        category
+          ? `Change how ${category.name} looks and where its downloads are saved.`
+          : "Choose a name, a folder icon and the file types this folder collects."
+      }
       onClose={onClose}
       dismissible={!busy}
-      className="w-[min(28rem,calc(100vw-2rem))]"
+      className="w-[min(30rem,calc(100vw-2rem))]"
       footer={
         <>
           <DialogAction onClick={onClose} disabled={busy}>
@@ -147,7 +163,7 @@ export function CategoryEditorDialog({
             onClick={() => void submit()}
             disabled={busy}
           >
-            {busy ? "Saving…" : category ? "Save" : "Add category"}
+            {busy ? "Saving…" : category ? "Save changes" : "Create category"}
           </DialogAction>
         </>
       }
@@ -158,22 +174,24 @@ export function CategoryEditorDialog({
           void submit();
         }}
         aria-busy={busy}
-        className="flex flex-col gap-3.5"
+        className="flex flex-col gap-4"
         noValidate
       >
-        <div className="flex items-end gap-2.5">
+        <div className="flex items-end gap-3">
           <CategoryFolderIcon
             category={name.trim() || "Other"}
             icon={icon}
-            className="size-8 shrink-0"
+            className="size-10 shrink-0"
           />
           <div className="min-w-0 flex-1">
             <label htmlFor="category-name" className={LABEL}>
-              Name
+              Folder name
             </label>
             <input
               id="category-name"
-              data-autofocus={builtin ? undefined : true}
+              data-autofocus={
+                !builtin && (!focus || focus === "name") ? true : undefined
+              }
               className={`${FIELD} h-8`}
               value={name}
               disabled={busy || builtin}
@@ -188,7 +206,7 @@ export function CategoryEditorDialog({
         </div>
         {builtin ? (
           <p className={HINT}>
-            Name and file types are fixed. Folder and icon are yours.
+            Name and file types are fixed. Folder and appearance are yours.
           </p>
         ) : null}
 
@@ -197,44 +215,38 @@ export function CategoryEditorDialog({
           value={icon}
           onChange={setIcon}
           disabled={busy}
+          focus={focus === "icon" || focus === "color" ? focus : undefined}
+        />
+
+        <CategoryExtensionsField
+          value={extensions}
+          draft={extensionDraft}
+          onDraftChange={setExtensionDraft}
+          onChange={(next) => {
+            setExtensions(next);
+            setProblem(null);
+          }}
+          disabled={busy || builtin}
         />
 
         <div>
-          <label htmlFor="category-extensions" className={LABEL}>
-            File types
-          </label>
-          <input
-            id="category-extensions"
-            className={`${FIELD} h-8 font-mono`}
-            value={extensions}
-            disabled={busy || builtin}
-            placeholder="pdf, docx, epub"
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => {
-              setExtensions(event.target.value);
-              setProblem(null);
-            }}
-          />
-          <p className={HINT}>
-            Comma-separated, dot optional, up to {MAX_CATEGORY_EXTENSIONS}.
-          </p>
-        </div>
-
-        <div>
           <label htmlFor="category-folder" className={LABEL}>
-            Save folder
+            Save location
           </label>
           <div className="flex items-center gap-2">
             <input
               id="category-folder"
-              data-autofocus={builtin ? true : undefined}
+              data-autofocus={
+                builtin && focus !== "icon" && focus !== "color"
+                  ? true
+                  : undefined
+              }
               className={`${FIELD} h-8 min-w-0 flex-1 font-mono`}
               value={folder}
               disabled={busy}
               spellCheck={false}
               autoComplete="off"
-              placeholder="The default save folder"
+              placeholder={defaultFolder || "System Downloads folder"}
               onChange={(event) => {
                 setFolder(event.target.value);
                 setProblem(null);
@@ -250,8 +262,8 @@ export function CategoryEditorDialog({
           </div>
           <p className={HINT}>
             {savesToDefault
-              ? "Empty uses the default save folder."
-              : "Empty saves to a folder of this name, inside the default save folder."}
+              ? `Empty saves to ${defaultFolder || "your system Downloads folder"}.`
+              : `Empty saves to a folder of this name inside ${defaultFolder || "your system Downloads folder"}.`}
           </p>
         </div>
 
@@ -313,6 +325,7 @@ export function RemoveCategoryDialog({
     <Dialog
       open={open}
       title="Remove category"
+      description="The category is removed; files stay where they are unless you ask otherwise."
       onClose={onClose}
       dismissible={!busy}
       footer={

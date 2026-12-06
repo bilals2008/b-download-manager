@@ -434,13 +434,13 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
         ...current,
         selected: visible.map((item) => item.id),
       })),
-    selectByFilter: (filter) =>
+    selectByFilter: (filter, path = null) =>
       setState((current) => ({
         ...current,
         selected: filterDownloads(
           current.downloads,
           filter,
-          null,
+          path,
           current.statusFilter,
         ).map((item) => item.id),
       })),

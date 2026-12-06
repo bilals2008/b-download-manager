@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 interface DialogProps {
   open: boolean;
   title: string;
+  /** One line of context under the title, for a dialog with more than a form. */
+  description?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -38,6 +40,7 @@ interface DialogProps {
 export function Dialog({
   open,
   title,
+  description,
   onClose,
   children,
   footer,
@@ -94,7 +97,7 @@ export function Dialog({
         // `open:flex` matters: a plain `flex` would override the native
         // `dialog:not([open]) { display: none }` rule and every dialog would
         // render at once.
-        "m-auto w-96 flex-col overflow-hidden rounded-lg bg-chrome-popup p-0 text-chrome-menu-text shadow-float backdrop:bg-black/60 open:flex",
+        "m-auto w-96 animate-dialog-in flex-col overflow-hidden rounded-lg bg-chrome-popup p-0 text-chrome-menu-text shadow-float backdrop:bg-black/60 motion-reduce:animate-none open:flex",
         className,
       )}
     >
@@ -104,19 +107,24 @@ export function Dialog({
           headerClassName,
         )}
       >
-        {tooltips ? (
-          <Tooltip content={title} side="bottom" className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1">
+          {tooltips ? (
+            <Tooltip content={title} side="bottom" className="block">
+              <span className="block truncate text-sm text-chrome-title-text">
+                {title}
+              </span>
+            </Tooltip>
+          ) : (
             <span className="block truncate text-sm text-chrome-title-text">
               {title}
             </span>
-          </Tooltip>
-        ) : (
-          <div className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-chrome-title-text">
-              {title}
-            </span>
-          </div>
-        )}
+          )}
+          {description ? (
+            <p className="mt-1 line-clamp-2 text-chrome-micro text-chrome-muted">
+              {description}
+            </p>
+          ) : null}
+        </div>
         {closeButton}
       </div>
       <div className={cn("min-h-0 flex-1 px-4 pb-3", bodyClassName)}>

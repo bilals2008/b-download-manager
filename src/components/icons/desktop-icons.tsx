@@ -443,41 +443,50 @@ function fileIconSource(name: string, kind: FileKind): string {
 }
 
 /**
- * The folder's back plate: the tab and the body the cover wraps around. Its
- * edges sit inside the cover's, so the folder reads as two sheets with depth.
+ * The folder's back plate: the tab and the body the pocket wraps around. Its
+ * edges sit inside the pocket's, so the folder reads as two sheets.
  */
 const FOLDER_BACK =
-  "M3.05 6.5a1.9 1.9 0 0 1 1.9-1.9h3.85c.5 0 .98.2 1.33.55l1.28 1.28h7.59a1.95 1.95 0 0 1 1.95 1.95v8.62a1.95 1.95 0 0 1-1.95 1.95H5a1.95 1.95 0 0 1-1.95-1.95z";
+  "M3 6.6a2.1 2.1 0 0 1 2.1-2.1h3.6c.56 0 1.1.22 1.5.62l1.4 1.38h7.3A2.1 2.1 0 0 1 21 8.7v9.1a2.1 2.1 0 0 1-2.1 2.1H5.1A2.1 2.1 0 0 1 3 17.8z";
 
-/** The closed cover, overhanging the plate on both sides. */
+/** The closed pocket, overhanging the plate on both sides. */
 const FOLDER_COVER =
-  "M2.1 11.05a1.15 1.15 0 0 1 1.15-1.15h17.5a1.15 1.15 0 0 1 1.15 1.15v6.75a1.9 1.9 0 0 1-1.9 1.9H4a1.9 1.9 0 0 1-1.9-1.9z";
+  "M2 10.4c0-1 .8-1.8 1.8-1.8h16.4c1 0 1.8.8 1.8 1.8v7.2a2.1 2.1 0 0 1-2.1 2.1H4.1A2.1 2.1 0 0 1 2 17.6z";
 
-/** The cover swung open: its top edge drawn in, its sides splayed out. */
+/** The pocket swung open: its top edge drawn in, its sides splayed out. */
 const FOLDER_COVER_OPEN =
-  "M4.6 10.9h14.8l1.55 7.2a1.2 1.2 0 0 1-1.18 1.45H4.03a1.2 1.2 0 0 1-1.18-1.45z";
+  "M4.4 10.3h15.2l1.5 7.3a1.3 1.3 0 0 1-1.28 1.55H4.18A1.3 1.3 0 0 1 2.9 17.6z";
+
+/** The white plate the emblem sits on, the way a Windows 11 folder holds it. */
+const FOLDER_BADGE = { x: 8.3, y: 11.5, size: 7.4, radius: 2.1 };
 
 /**
- * A real folder, tab and all: a darker back plate, a lighter cover with a
- * top sheen, a rim light and a crease, tinted for its category. The open state
- * tips the cover forward so an expanded category reads at a glance.
+ * A real folder, tab and all: a back plate, a pocket with a seam and a sheen,
+ * and a white badge holding the category's mark, tinted for its category.
+ * The open state tips the pocket forward so an expanded category reads at a
+ * glance.
  */
 export function CategoryFolderIcon({
   category,
   icon,
   open = false,
+  badge = true,
   className,
 }: {
   category: CategoryName;
   /** The saved icon of the category; omitted means the default for its name. */
   icon?: CategoryIcon;
   open?: boolean;
+  /** A plain folder, for a physical save folder rather than a logical category. */
+  badge?: boolean;
   className?: string;
 }) {
   const art = artFor(category, icon);
   const colors = categoryPaint(art);
   const ids = useArtIds("folder");
   const cover = open ? FOLDER_COVER_OPEN : FOLDER_COVER;
+  const mark = FOLDER_BADGE;
+  const markCenter = mark.y + mark.size / 2;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -492,56 +501,72 @@ export function CategoryFolderIcon({
         </linearGradient>
         <linearGradient id={ids.front} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{ stopColor: cssColor(colors.bright) }} />
-          <stop offset=".68" style={{ stopColor: cssColor(colors.base) }} />
+          <stop offset=".7" style={{ stopColor: cssColor(colors.base) }} />
           <stop offset="1" style={{ stopColor: cssColor(colors.deep) }} />
         </linearGradient>
         <linearGradient id={ids.gloss} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: "#fff", stopOpacity: 0.38 }} />
-          <stop offset=".5" style={{ stopColor: "#fff", stopOpacity: 0 }} />
+          <stop offset="0" style={{ stopColor: "#fff", stopOpacity: 0.3 }} />
+          <stop offset=".55" style={{ stopColor: "#fff", stopOpacity: 0 }} />
         </linearGradient>
       </defs>
       <path
         d={FOLDER_BACK}
         fill={`url(#${ids.back})`}
         stroke={cssColor(colors.deep)}
-        strokeOpacity=".7"
-        strokeWidth=".7"
+        strokeOpacity=".6"
+        strokeWidth=".6"
         strokeLinejoin="round"
       />
       <path
         d={cover}
         fill={`url(#${ids.front})`}
         stroke={cssColor(colors.deep)}
-        strokeOpacity=".5"
-        strokeWidth=".7"
+        strokeOpacity=".45"
+        strokeWidth=".6"
         strokeLinejoin="round"
       />
       <path d={cover} fill={`url(#${ids.gloss})`} />
       <path
-        d={open ? "M5.1 11.25h13.8" : "M3.8 10.2h16.4"}
+        d={open ? "M5.4 10.65h13.2" : "M2.4 10.5h19.2"}
         stroke="#fff"
-        strokeOpacity=".45"
-        strokeWidth=".65"
-        strokeLinecap="round"
-      />
-      <path
-        d={open ? "M4.35 12.4h15.1" : "M3.2 11.55h17.6"}
-        stroke={cssColor(colors.deep)}
-        strokeOpacity=".28"
+        strokeOpacity=".4"
         strokeWidth=".6"
         strokeLinecap="round"
       />
-      <g
-        fill={colors.ink}
-        opacity=".95"
+      <path
+        d={open ? "M4.5 11.9h15" : "M2.4 11.5h19.2"}
         stroke={cssColor(colors.deep)}
-        strokeOpacity=".45"
-        strokeWidth=".7"
-        strokeLinejoin="round"
-        transform="translate(12 15) scale(.62) translate(-12 -12)"
-      >
-        {GLYPHS[art.glyph](colors)}
-      </g>
+        strokeOpacity=".3"
+        strokeWidth=".55"
+        strokeLinecap="round"
+      />
+      {badge ? (
+        <>
+          <rect
+            x={mark.x}
+            y={mark.y}
+            width={mark.size}
+            height={mark.size}
+            rx={mark.radius}
+            fill="#fff"
+            fillOpacity=".96"
+            stroke={cssColor(colors.deep)}
+            strokeOpacity=".22"
+            strokeWidth=".5"
+          />
+          <g
+            fill={cssColor(colors.base)}
+            stroke={cssColor(colors.deep)}
+            strokeOpacity=".5"
+            strokeWidth=".6"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            transform={`translate(12 ${markCenter}) scale(.48) translate(-12 -12)`}
+          >
+            {GLYPHS[art.glyph](colors)}
+          </g>
+        </>
+      ) : null}
     </svg>
   );
 }
@@ -549,12 +574,13 @@ export function CategoryFolderIcon({
 const VIEW_PALETTES = {
   all: CATEGORY_PALETTES.blue,
   unfinished: CATEGORY_PALETTES.amber,
+  paused: CATEGORY_PALETTES.silver,
   finished: CATEGORY_PALETTES.green,
 } as const;
 
 export type ViewKind = keyof typeof VIEW_PALETTES;
 
-/** The glyph of All Downloads, Unfinished and Finished. */
+/** The glyph of the four download views. */
 export function ViewIcon({
   view,
   className,
@@ -591,6 +617,17 @@ export function ViewIcon({
               fill="none"
               stroke={cssColor(palette.deep)}
               strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </>
+        ) : view === "paused" ? (
+          <>
+            <circle cx="12" cy="12" r="5.6" />
+            <path
+              d="M10.4 9.2v5.6M13.6 9.2v5.6"
+              fill="none"
+              stroke={cssColor(palette.deep)}
+              strokeWidth="1.9"
               strokeLinecap="round"
             />
           </>

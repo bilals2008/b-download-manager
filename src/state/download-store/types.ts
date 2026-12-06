@@ -144,8 +144,8 @@ export interface DownloadStore {
   /** A click on a row: replace the selection, toggle it, or add a range. */
   selectRow: (id: number, mode: SelectMode) => void;
   selectAll: () => void;
-  /** Select every download a category filter matches. */
-  selectByFilter: (filter: DownloadFilter) => void;
+  /** Select every download a view, category or one save folder matches. */
+  selectByFilter: (filter: DownloadFilter, path?: string | null) => void;
   clearSelection: () => void;
   sortBy: (key: SortKey) => void;
   applyToSelection: (action: DownloadAction) => void;
