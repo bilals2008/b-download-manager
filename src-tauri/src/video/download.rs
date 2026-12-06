@@ -362,8 +362,7 @@ fn show_progress(app: &AppHandle, job: u64) {
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let inside = handle.clone();
-        let _ =
-            handle.run_on_main_thread(move || crate::progress::show_media(&inside, job, true));
+        let _ = handle.run_on_main_thread(move || crate::progress::show_media(&inside, job, true));
     });
 }
 
