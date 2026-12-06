@@ -352,15 +352,19 @@ fn destination_folder(
 /// opened a window at all.
 ///
 /// The window is built on the main thread, and building a webview inside the
-/// IPC handler the main thread is already in would never finish, so the build
-/// is asked for from the main thread's own queue.
+/// IPC handler the main thread is already in would never finish. A start can
+/// come from such a handler — the panel's, the tray's — so the request is
+/// handed to the event loop from a task of its own, never inline.
 fn show_progress(app: &AppHandle, job: u64) {
     if !app.state::<AppState>().show_progress_on_start() {
         return;
     }
     let handle = app.clone();
-    let inside = handle.clone();
-    let _ = handle.run_on_main_thread(move || crate::progress::show_media(&inside, job, true));
+    tauri::async_runtime::spawn(async move {
+        let inside = handle.clone();
+        let _ =
+            handle.run_on_main_thread(move || crate::progress::show_media(&inside, job, true));
+    });
 }
 
 /// Continue a stopped or failed download from the bytes it already has.

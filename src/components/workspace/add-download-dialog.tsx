@@ -134,8 +134,6 @@ export function AddDownloadDialog({
     qualityChoice,
     chooseQuality,
     qualityError,
-    sound,
-    captions,
     downloadMediaFiles,
     dialogSize,
     toggleCategoryMenu,
@@ -212,7 +210,6 @@ export function AddDownloadDialog({
       open={open}
       title="Add URL"
       onClose={close}
-      dismissible={!busy}
       className={`${DIALOG_WIDTH[dialogSize]} ${
         listMode
           ? "h-[min(44rem,calc(100vh-1.5rem))]"
@@ -223,7 +220,7 @@ export function AddDownloadDialog({
       }
       footer={
         <>
-          <DialogAction onClick={close} disabled={busy}>
+          <DialogAction onClick={close}>
             Cancel
           </DialogAction>
           {playlistUrl ? null : torrent ? (
@@ -501,40 +498,6 @@ export function AddDownloadDialog({
                   value={qualityChoice}
                   onSelect={chooseQuality}
                   onActivate={() => void submit()}
-                  disabled={busy}
-                />
-              </div>
-            ) : null}
-            {/* A video published in several languages offers its dubs
-                beside the sound it was made in; the original is chosen until
-                the reader picks another one. */}
-            {sound.tracks.length > 1 ? (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-chrome-micro text-chrome-muted">
-                  Sound
-                </span>
-                <ListBox
-                  label="Sound"
-                  value={sound.choice ?? ""}
-                  onChange={sound.choose}
-                  options={sound.tracks.map((track) => ({
-                    value: track.id,
-                    label: track.label,
-                  }))}
-                  disabled={busy}
-                />
-              </div>
-            ) : null}
-            {captions.options.length > 1 ? (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-chrome-micro text-chrome-muted">
-                  Captions
-                </span>
-                <ListBox
-                  label="Captions"
-                  value={captions.choice}
-                  onChange={captions.choose}
-                  options={captions.options}
                   disabled={busy}
                 />
               </div>

@@ -4,8 +4,8 @@ import { describeError } from "@/lib/errors";
 import { pageMediaOpen } from "@/lib/ipc-page-media";
 import {
   audioTracks,
-  captionChoices,
   initialQuality,
+  mediaCancel,
   mediaDownload,
   mediaJob,
   mediaQueue,
@@ -55,10 +55,9 @@ export function usePageVideo({
   const [view, setView] = useState<MediaJobView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  // The sound and the captions the reader chose; "" is no captions.
-  const [audio, setAudio] = useState<string | null>(null);
-  const [caption, setCaption] = useState("");
   const asked = useRef("");
+  // A start still waiting when the dialog closed belongs to nobody.
+  const attempt = useRef(0);
 
   // A new address is a new page, and a reopened dialog asks again: the last
   // one's list and choice are not it.
@@ -67,8 +66,6 @@ export function usePageVideo({
     setView(null);
     setFailure(null);
     setPicked(null);
-    setAudio(null);
-    setCaption("");
     asked.current = "";
   }, [address, open]);
 
@@ -142,15 +139,10 @@ export function usePageVideo({
     () => (view && view.state === "ready" ? audioTracks(view) : []),
     [view],
   );
-  const captionOptions = useMemo(
-    () => captionChoices(view?.subtitles ?? []),
-    [view],
-  );
-  // The sound of the chosen quality unless the reader named another one; the
-  // chosen one is dropped when a new page no longer offers it.
+  // The chosen quality brings its own sound; a page that offers no sound
+  // there is given the track it marks as original, then the first one.
   const row = rows.find((entry) => entry.id === choice);
   const audioChoice =
-    (audio && tracks.some((track) => track.id === audio) ? audio : null) ??
     row?.audio ??
     tracks.find((track) => track.isDefault)?.id ??
     tracks[0]?.id ??
@@ -177,6 +169,7 @@ export function usePageVideo({
       setError("Choose a folder to save the video in.");
       return;
     }
+    const token = ++attempt.current;
     running.current = true;
     setBusy(true);
     setError(null);
@@ -184,7 +177,7 @@ export function usePageVideo({
       const request = {
         video: row.id,
         audio: audioChoice ?? row.audio,
-        subtitle: caption || null,
+        subtitle: null,
         // The page's own title beats the last segment of its address.
         name: `${view.title || name} ${row.label}`.trim(),
         dest: target,
@@ -193,6 +186,11 @@ export function usePageVideo({
         await mediaQueue(view.job, request);
       } else {
         await mediaDownload(view.job, request);
+      }
+      if (token !== attempt.current) {
+        // The reader cancelled while this waited: nothing starts behind them.
+        void mediaCancel(view.job).catch(() => {});
+        return;
       }
       onStarted(target);
     } catch (reason) {
@@ -211,15 +209,9 @@ export function usePageVideo({
     choose: setPicked,
     download,
     queue,
-    sound: {
-      tracks,
-      choice: audioChoice,
-      choose: (id: string) => setAudio(id),
-    },
-    captions: {
-      options: captionOptions,
-      choice: caption,
-      choose: (id: string) => setCaption(id),
+    /** The dialog closed: a start still waiting for its answer stands down. */
+    cancel: () => {
+      attempt.current += 1;
     },
   };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  audioTracks,
   captionChoices,
   formatDuration,
   initialQuality,
@@ -204,9 +205,67 @@ describe("caption tracks", () => {
     expect(captionChoices([])).toEqual([{ value: "", label: "None" }]);
     expect(captionChoices(withCaptions().subtitles)).toEqual([
       { value: "", label: "None" },
-      { value: "s0", label: "English (en, default)" },
+      { value: "s0", label: "English (default)" },
       { value: "s1", label: "Deutsch" },
     ]);
+  });
+
+  it("names a track the helper only labelled with a code", () => {
+    expect(
+      captionChoices([
+        {
+          id: "sub-hi",
+          name: "hi",
+          language: "hi",
+          container: "vtt",
+          isDefault: false,
+        },
+      ]),
+    ).toEqual([
+      { value: "", label: "None" },
+      { value: "sub-hi", label: "Hindi" },
+    ]);
+  });
+});
+
+describe("audioTracks", () => {
+  it("offers the sound by language name, not by its code", () => {
+    const view = job({
+      formats: [
+        ...job().formats,
+        {
+          id: "a-en",
+          kind: "audio",
+          container: "m4a",
+          codec: "mp4a",
+          width: null,
+          height: null,
+          fps: null,
+          bandwidth: 128_000,
+          size: 128,
+          label: "",
+          language: "en",
+          isDefault: true,
+        },
+        {
+          id: "a-hi",
+          kind: "audio",
+          container: "m4a",
+          codec: "mp4a",
+          width: null,
+          height: null,
+          fps: null,
+          bandwidth: 128_000,
+          size: 128,
+          label: "",
+          language: "hi",
+          isDefault: false,
+        },
+      ],
+    });
+    const tracks = audioTracks(view);
+    expect(tracks.map((track) => track.label)).toContain("Hindi");
+    expect(tracks.map((track) => track.label)).toContain("English");
   });
 });
 

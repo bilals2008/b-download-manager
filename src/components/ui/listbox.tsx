@@ -257,7 +257,12 @@ export function ListBox({
               onKeyDown={handleKeyDown}
               style={{
                 left: placement.left,
-                width: placement.width,
+                // The trigger only has to fit the chosen label; the list has
+                // to fit the longest one, or a code like "Hindi" arrives as
+                // "H".
+                width: "max-content",
+                minWidth: placement.width,
+                maxWidth: `calc(100vw - ${placement.left}px - 8px)`,
                 maxHeight: placement.maxHeight,
                 top: placement.top,
                 bottom: placement.bottom,

@@ -445,9 +445,10 @@ export function useAddDownloadForm({
   }
 
   function close() {
-    if (running.current) {
-      return;
-    }
+    // A start that never answers must not leave the dialog with no way out:
+    // closing releases the guard and tells a waiting start to stand down.
+    pageVideo.cancel();
+    running.current = false;
     reset();
     onClose();
   }
@@ -784,8 +785,6 @@ export function useAddDownloadForm({
     qualityChoice: pageVideo.choice,
     chooseQuality: pageVideo.choose,
     qualityError: pageVideo.error,
-    sound: pageVideo.sound,
-    captions: pageVideo.captions,
     downloadMediaFiles,
     dialogSize,
     toggleCategoryMenu,

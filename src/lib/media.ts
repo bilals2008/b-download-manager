@@ -224,18 +224,42 @@ export function audioTracks(view: MediaJobView): AudioChoice[] {
     .filter((format) => format.kind === "audio")
     .map((format) => ({
       id: format.id,
-      label: format.language?.trim() || format.label || format.id,
+      label: format.language
+        ? languageName(format.language)
+        : format.label || format.id,
       isDefault: Boolean(format.isDefault),
     }));
 }
 
-/** "English (en)", "English (en, default)", or the id when it has no name. */
+/** The language a code names in English, or the code when it has no name. */
+function languageName(code: string): string {
+  const trimmed = code.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+  try {
+    return (
+      new Intl.DisplayNames(["en"], { type: "language" }).of(trimmed) ?? trimmed
+    );
+  } catch {
+    return trimmed;
+  }
+}
+
+/** "English (default)", "Deutsch", or the id when it has no name. */
 function trackLabel(track: SubtitleChoice): string {
-  const name = track.name.trim() || track.language?.trim() || track.id;
-  const detail = [track.language?.trim(), track.isDefault ? "default" : ""]
+  const code = track.language?.trim() ?? "";
+  const named = track.name.trim();
+  const language = code ? languageName(code) : "";
+  // The helper often "names" a track by its code; that is not a name.
+  const base = (named && named !== code ? named : "") || language || track.id;
+  const detail = [
+    language && base !== language ? language : "",
+    track.isDefault ? "default" : "",
+  ]
     .filter(Boolean)
     .join(", ");
-  return detail ? `${name} (${detail})` : name;
+  return detail ? `${base} (${detail})` : base;
 }
 
 function byQuality(left: QualityRow, right: QualityRow): number {
