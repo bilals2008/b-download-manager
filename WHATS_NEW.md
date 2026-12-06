@@ -8,28 +8,27 @@
   section for its own version, and the release page uses the same words.
 -->
 
-## 2.3.0 — 3 December 2026
+## 2.2.0 — 6 December 2026
 
 ### Rules that file downloads for you
 
-- Downloads → Smart rules decides where a new file goes by its type, its site or its size.
-- A rule can choose the folder, the category, the queue and the speed for a matching download, and each rule can be turned on or off.
-- Try any link, name and size before saving, and see the rule that matches, the conditions it passed and what it will do.
-- When more than one rule matches, the one higher in the list wins, and the test says which other rules matched too.
-- A link whose size is not known is never treated as small or large.
-- The Add URL window says which rule applies before anything starts, and files already in your list are never moved.
+- Downloads → Smart rules files a new download by type, site or size into the folder, category, queue and speed you chose, and the Add URL window shows the rule first.
 
-## 2.2.0 — 2 December 2026
+### Checking a file
 
-### Check a file is really the file
+- Right-click a finished download and choose Verify file to compare its fingerprint with the site's, or drop any file on the window to check it.
+- SHA-256, SHA-512 and MD5 are all there, past checks are kept, and Settings → Downloads can check every finished file on its own.
 
-- Right-click a finished download and choose Verify file to read it and see its fingerprint.
-- Paste the fingerprint the site gave you and the window tells you whether it matches — or says plainly that it does not.
-- Drop any file on the window to check it, or pick one with Choose file.
-- SHA-256 and SHA-512 are there, and MD5 too for the sites that still use it.
-- A big file shows how far the check has got, and Stop is there if you change your mind.
-- Everything you checked before is kept in the window, with its copy button.
-- Settings → Downloads can check every finished file on its own, when you turn it on.
+### Add a link
+
+- The Add URL window reads the videos, sounds and pictures on a page, and a playlist can join the queue in one go.
+- Video downloads keep their original sound, and Cancel now closes a window that is still starting.
+
+### Queue and windows
+
+- A queue panel and a schedule decide what downloads now and when it stops.
+- The floating panel keeps a small list on top of other windows.
+- The sidebar groups folders like File Explorer, and a new orange appearance joins the rest.
 
 ## 2.1.0 — 30 November 2026
 
