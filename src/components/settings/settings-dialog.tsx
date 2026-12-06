@@ -51,6 +51,7 @@ import {
   setProxy,
   setExtractAfterDone,
   setDeleteArchiveAfterExtract,
+  setVerifyAfterDone,
   setShowCompleteDialog,
   setShowProgressOnStart,
   setShowVideoWindowOnStart,
@@ -58,6 +59,11 @@ import {
   setVideoButtonSettings,
   onBrowserPolicy,
 } from "@/lib/ipc";
+import {
+  hideMiniPanel,
+  onMiniPanelVisibility,
+  showMiniPanel,
+} from "@/lib/ipc-mini";
 import {
   cleanCaptureType,
   cleanSite,
@@ -101,6 +107,7 @@ const ENGINE_KEYS: readonly (keyof Settings)[] = [
   "showCompleteDialog",
   "extractAfterDone",
   "deleteArchiveAfterExtract",
+  "verifyAfterDone",
   "showProgressOnStart",
   "showVideoWindowOnStart",
   "clipboardCapture",
@@ -146,6 +153,33 @@ export function SettingsDialog({
   // first instead of overwriting it with the render it started from.
   const latest = useRef(settings);
   latest.current = settings;
+
+  // The floating panel can be closed from its own title bar while this window
+  // is open. Its switch follows the backend, and the saved cache follows the
+  // switch, without disturbing any other setting being edited here.
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void onMiniPanelVisibility((open) => {
+      if (!active || latest.current.miniPanel === open) return;
+      const next = { ...latest.current, miniPanel: open };
+      latest.current = next;
+      setSettings(next);
+      saveSettings(next);
+    })
+      .then((stop) => {
+        if (active) {
+          unlisten = stop;
+        } else {
+          stop();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -298,6 +332,11 @@ export function SettingsDialog({
         setError(describeError(failure)),
       );
     }
+    if (key === "miniPanel") {
+      void (next.miniPanel ? showMiniPanel() : hideMiniPanel()).catch(
+        (failure: unknown) => setError(describeError(failure)),
+      );
+    }
     if (!ENGINE_KEYS.includes(key)) {
       return;
     }
@@ -415,7 +454,13 @@ export function SettingsDialog({
         return <TorrentSettings />;
 
       case "advanced":
-        return <AdvancedSettings onReset={resetAll} />;
+        return (
+          <AdvancedSettings
+            settings={settings}
+            onChange={update}
+            onReset={resetAll}
+          />
+        );
       case "about":
         return (
           <AboutSettings
@@ -491,6 +536,7 @@ async function applyEngine(next: Settings): Promise<void> {
     setShowCompleteDialog(next.showCompleteDialog),
     setExtractAfterDone(next.extractAfterDone),
     setDeleteArchiveAfterExtract(next.deleteArchiveAfterExtract),
+    setVerifyAfterDone(next.verifyAfterDone),
     setShowProgressOnStart(next.showProgressOnStart),
     setShowVideoWindowOnStart(next.showVideoWindowOnStart),
     setClipboardCapture(next.clipboardCapture),

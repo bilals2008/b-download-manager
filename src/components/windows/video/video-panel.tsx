@@ -211,10 +211,14 @@ export function VideoPanel({ initialJob }: { initialJob: number }) {
 
   // Resume continues the pair the stopped download used. Another quality in
   // the list is a new download, so the primary action follows the selection.
+  // A failed run is resumable too — its bytes are on disk and the page only
+  // has to hand out a fresh address — so the button offers Resume there
+  // instead of starting a second file from zero.
   const selectedRow = rows.find((row) => row.id === selected) ?? null;
   const resumeChoice = Boolean(
     view?.canResume &&
-      view.stage === "Stopped" &&
+      !view.downloading &&
+      !view.done &&
       selectedRow &&
       selectedRow.id === view.resumeVideo &&
       (selectedRow.audio ?? null) === (view.resumeAudio ?? null),

@@ -8,6 +8,16 @@
 import { invoke } from "@/lib/ipc";
 import type { PageMedia } from "@/lib/ipc-page-media";
 
+/** One picture the page carries. */
+export interface GalleryImage {
+  /** The absolute address of the picture. */
+  url: string;
+  /** The name the picture is written under. */
+  name: string;
+  /** Where the picture sits in the gallery, counting from one. */
+  index: number;
+}
+
 /** What the dialog shows before anything starts. */
 export interface GalleryInspect {
   /** Whether the page reads as a gallery of images. */
@@ -18,6 +28,8 @@ export interface GalleryInspect {
   count: number;
   /** Whether there were more than the cap, so the dialog says so. */
   truncated: boolean;
+  /** The pictures themselves, so the reader chooses what to download. */
+  images: GalleryImage[];
   /** The video and the sound the page names. The page is read once for both
    * questions, so this arrives with the gallery's answer. */
   media: PageMedia;
@@ -43,15 +55,18 @@ export function galleryInspect(
   return invoke<GalleryInspect>("gallery_inspect", { url, referer: referer ?? null });
 }
 
-/** Download every image of the gallery into a folder named after the page. */
+/** Download the chosen images of a gallery into a folder named after the page.
+ * No list means every image, which is what a caller with no picker asks for. */
 export function galleryDownload(
   url: string,
   folder?: string,
   referer?: string,
+  selected?: string[],
 ): Promise<GalleryReport> {
   return invoke<GalleryReport>("gallery_download", {
     url,
     folder: folder ?? null,
     referer: referer ?? null,
+    selected: selected ?? null,
   });
 }

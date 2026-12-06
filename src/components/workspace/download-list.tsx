@@ -25,6 +25,7 @@ import { SelectionCheckbox } from "@/components/workspace/selection-checkbox";
 import { StatusFilterControl } from "@/components/workspace/status-filter";
 import { useColumnWidths } from "@/components/workspace/use-column-widths";
 import {
+  DOWNLOAD_VIEWS,
   STATUS_FILTER_LABELS,
   splitPath,
   type Download,
@@ -239,13 +240,7 @@ export function DownloadList({ onAddDownload }: DownloadListProps) {
   }
 
   const filterLabel =
-    filter === "all"
-      ? "All Downloads"
-      : filter === "unfinished"
-        ? "Unfinished"
-        : filter === "finished"
-          ? "Finished"
-          : filter;
+    DOWNLOAD_VIEWS.find((view) => view.id === filter)?.label ?? filter;
   const shownLabel =
     statusFilter === "all"
       ? filterLabel

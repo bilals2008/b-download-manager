@@ -3,9 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "@/lib/errors";
 import { pageMediaOpen } from "@/lib/ipc-page-media";
 import {
+  audioTracks,
   initialQuality,
+  mediaCancel,
   mediaDownload,
   mediaJob,
+  mediaQueue,
   mediaRows,
   type MediaJobView,
 } from "@/lib/media";
@@ -53,6 +56,8 @@ export function usePageVideo({
   const [failure, setFailure] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const asked = useRef("");
+  // A start still waiting when the dialog closed belongs to nobody.
+  const attempt = useRef(0);
 
   // A new address is a new page, and a reopened dialog asks again: the last
   // one's list and choice are not it.
@@ -130,8 +135,31 @@ export function usePageVideo({
         ? initialQuality(view)
         : null;
   const error = failure ?? (view?.state === "failed" ? view.error : null);
+  const tracks = useMemo(
+    () => (view && view.state === "ready" ? audioTracks(view) : []),
+    [view],
+  );
+  // The chosen quality brings its own sound; a page that offers no sound
+  // there is given the track it marks as original, then the first one.
+  const row = rows.find((entry) => entry.id === choice);
+  const audioChoice =
+    row?.audio ??
+    tracks.find((track) => track.isDefault)?.id ??
+    tracks[0]?.id ??
+    null;
 
   async function download() {
+    await start(false);
+  }
+
+  /**
+   * The same quality, put in the queue instead of started now.
+   */
+  async function queue() {
+    await start(true);
+  }
+
+  async function start(waiting: boolean) {
     const row = rows.find((entry) => entry.id === choice);
     const target = folder.trim();
     if (running.current || !view || view.state !== "ready" || !row) {
@@ -141,17 +169,29 @@ export function usePageVideo({
       setError("Choose a folder to save the video in.");
       return;
     }
+    const token = ++attempt.current;
     running.current = true;
     setBusy(true);
     setError(null);
     try {
-      await mediaDownload(view.job, {
+      const request = {
         video: row.id,
-        audio: row.audio,
+        audio: audioChoice ?? row.audio,
+        subtitle: null,
         // The page's own title beats the last segment of its address.
         name: `${view.title || name} ${row.label}`.trim(),
         dest: target,
-      });
+      };
+      if (waiting) {
+        await mediaQueue(view.job, request);
+      } else {
+        await mediaDownload(view.job, request);
+      }
+      if (token !== attempt.current) {
+        // The reader cancelled while this waited: nothing starts behind them.
+        void mediaCancel(view.job).catch(() => {});
+        return;
+      }
       onStarted(target);
     } catch (reason) {
       setError(describeError(reason));
@@ -161,5 +201,17 @@ export function usePageVideo({
     }
   }
 
-  return { view, rows, choice, error, choose: setPicked, download };
+  return {
+    view,
+    rows,
+    choice,
+    error,
+    choose: setPicked,
+    download,
+    queue,
+    /** The dialog closed: a start still waiting for its answer stands down. */
+    cancel: () => {
+      attempt.current += 1;
+    },
+  };
 }

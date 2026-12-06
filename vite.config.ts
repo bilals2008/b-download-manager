@@ -10,6 +10,9 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // WebView2 kept serving old module bodies to the dev window, which opened
+    // as a blank page after an edit. A dev server has nothing worth caching.
+    headers: { "Cache-Control": "no-store" },
     // The Rust workspace puts its build tree at the repository root, so the
     // watcher must stay out of it (cargo locks binaries while linking, which
     // made Vite crash with EBUSY).

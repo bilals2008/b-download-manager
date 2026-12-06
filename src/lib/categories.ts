@@ -106,7 +106,7 @@ export const MAX_CATEGORY_EXTENSIONS = 64;
 const STORAGE_KEY = "idm-clone.categories.v1";
 const STORAGE_VERSION = 1;
 const EXTENSION_PATTERN = /^[a-z0-9][a-z0-9+_-]{0,15}$/;
-const RESERVED_NAMES = ["all", "unfinished", "finished"];
+const RESERVED_NAMES = ["all", "unfinished", "paused", "finished"];
 
 function cloneDefaults(): CategoryDefinition[] {
   return DEFAULT_CATEGORIES.map((category) => ({

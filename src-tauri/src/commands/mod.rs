@@ -8,4 +8,5 @@
 pub(crate) mod downloads;
 pub(crate) mod preferences;
 pub(crate) mod queue;
+pub(crate) mod rules;
 pub(crate) mod system;

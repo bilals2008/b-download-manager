@@ -54,12 +54,16 @@ export function countByCategory(
   const result: Record<string, number> = Object.create(null);
   result.all = 0;
   result.unfinished = 0;
+  result.paused = 0;
   result.finished = 0;
   for (const category of categories) {
     result[category.name] = 0;
   }
   for (const item of downloads) {
     result.all += 1;
+    if (item.status === "paused") {
+      result.paused += 1;
+    }
     if (isFinished(item)) {
       result.finished += 1;
     }
@@ -121,6 +125,8 @@ export function filterDownloads(
       return scoped.filter(isFinished);
     case "unfinished":
       return scoped.filter(isUnfinished);
+    case "paused":
+      return scoped.filter((item) => item.status === "paused");
     default:
       return scoped.filter((item) => item.category === (filter as CategoryName));
   }

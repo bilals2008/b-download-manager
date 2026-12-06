@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import type { BatchAsking } from "@/lib/conflict";
-import { isFinished } from "@/lib/downloads";
+import { canStartVideo, isFinished } from "@/lib/downloads";
 import { describeError, isDesktop } from "@/lib/errors";
 import { nextMatch } from "@/lib/find";
 import {
@@ -434,13 +434,13 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
         ...current,
         selected: visible.map((item) => item.id),
       })),
-    selectByFilter: (filter) =>
+    selectByFilter: (filter, path = null) =>
       setState((current) => ({
         ...current,
         selected: filterDownloads(
           current.downloads,
           filter,
-          null,
+          path,
           current.statusFilter,
         ).map((item) => item.id),
       })),
@@ -521,10 +521,15 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
             return item;
           }
           if (item.mediaJob) {
-            if (action === "stop") {
+            // A video has no pause: Stop keeps its bytes and Resume continues
+            // them. Ignoring the command left the row downloading behind a
+            // menu that looked like it had held it.
+            if (action === "stop" || action === "pause") {
               return { ...item, status: "stopped", speed: 0, eta: 0 };
             }
-            if (action === "resume" && item.mediaCanResume) {
+            // A queued video has no bytes to continue, but it is still a
+            // row Resume can start: the engine waits for its page.
+            if (action === "resume" && canStartVideo(item)) {
               return {
                 ...item,
                 status: "downloading",
@@ -550,9 +555,9 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
           continue;
         }
         if (item.mediaJob) {
-          if (action === "stop") {
+          if (action === "stop" || action === "pause") {
             run(cancelMedia(item.mediaJob));
-          } else if (action === "resume" && item.mediaCanResume) {
+          } else if (action === "resume" && canStartVideo(item)) {
             run(resumeMedia(item.mediaJob));
           }
           continue;

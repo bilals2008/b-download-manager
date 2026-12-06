@@ -209,6 +209,13 @@ pub(crate) fn set_delete_archive_after_extract(state: State<'_, AppState>, on: b
     state.engine_settings().delete_archive_after_extract
 }
 
+/// Whether a finished file is verified automatically.
+#[tauri::command]
+pub(crate) fn set_verify_after_done(state: State<'_, AppState>, on: bool) -> bool {
+    state.modify_settings(|settings| settings.verify_after_done = on);
+    state.engine_settings().verify_after_done
+}
+
 /// Whether the clipboard is watched for download links.
 #[tauri::command]
 pub(crate) fn set_clipboard_capture(state: State<'_, AppState>, on: bool) -> bool {

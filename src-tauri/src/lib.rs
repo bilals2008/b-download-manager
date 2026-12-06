@@ -1,6 +1,5 @@
 mod actions;
 mod bridge;
-mod checksum;
 mod clipboard;
 mod commands;
 mod complete;
@@ -16,12 +15,14 @@ mod grabber;
 mod lifecycle;
 mod mcp;
 mod migrate;
+mod mini;
 mod network;
 mod page_media;
 mod prefs;
 mod progress;
 mod proxy;
 mod queue;
+mod rules;
 
 mod schedule;
 mod settings_store;
@@ -35,6 +36,7 @@ mod torrent_list;
 mod torrent_notify;
 mod tray;
 mod updater;
+mod verify;
 mod video;
 mod window_style;
 
@@ -49,6 +51,7 @@ use state::AppState;
 pub(crate) use commands::downloads::*;
 pub(crate) use commands::preferences::*;
 pub(crate) use commands::queue::*;
+pub(crate) use commands::rules::*;
 pub(crate) use commands::system::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -64,6 +67,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .manage(grabber::Grabber::default())
+        .manage(verify::Verifier::default())
         .setup(|app| {
             let state = app.state::<AppState>();
             let dir = app
@@ -132,8 +136,24 @@ pub fn run() {
             // download looks names up through the resolver the reader chose,
             // like a new one.
             state.set_settings_path(dir.join(settings_store::FILE_NAME), dir.clone());
+            // The desk preferences are read before the downloads come back:
+            // the queue's saved order and simultaneous limit live in that
+            // file, and a restore that ran first would find the defaults.
+            state.set_preferences_path(dir.join(prefs::FILE_NAME));
+            // The results of earlier checks are read before any window opens,
+            // so the verification window shows the history it left behind.
+            app.state::<verify::Verifier>()
+                .set_path(dir.join("verification.json"));
             state.restore_downloads();
             state.restore_queue();
+            // A reader who has the queue start itself does not press Start on
+            // every launch: the rows that were waiting begin now, at the
+            // limit they were left at.
+            if state.engine_settings().start_queue_on_startup
+                && !state.queue().snapshot().order.is_empty()
+            {
+                state.queue().start_queue(app.handle(), &state);
+            }
             // The video downloads of an earlier run come back the same way:
             // their history is a file of its own, read before the bridge
             // binds so the list is whole when the window opens.
@@ -145,10 +165,9 @@ pub fn run() {
                 state.set_staging(tree);
                 state.sweep_media_folders();
             }
-            // The tray and the close button follow a file of their own: they
-            // are consulted before a page has loaded, and a webview that has
-            // not painted yet must not decide whether closing exits.
-            state.set_preferences_path(dir.join(prefs::FILE_NAME));
+            // The tray and the close button follow that same file: they are
+            // consulted before a page has loaded, and a webview that has not
+            // painted yet must not decide whether closing exits.
             // The icon goes up unless the reader took it away in an earlier
             // run. Without it the close and minimize choices fall back to
             // closing and minimizing, which is what `tray_available` says.
@@ -157,6 +176,9 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 window_style::round_corners(&window);
             }
+            // The floating panel is opened again where the reader left it,
+            // quietly, so a restored panel does not take the keyboard.
+            mini::restore(app.handle());
             // The browser extension talks to the application through this.
             bridge::start(app.handle().clone());
             // The adapters are watched, so a chosen adapter that goes away
@@ -190,7 +212,16 @@ pub fn run() {
             }
             // The taskbar and an OS shortcut can minimize a window without
             // the title-bar button; hide it here too when that is configured.
+            WindowEvent::Moved(_) => {
+                if window.label() == mini::WINDOW {
+                    mini::schedule_bounds_save(window);
+                }
+            }
             WindowEvent::Resized(_) => {
+                if window.label() == mini::WINDOW {
+                    mini::schedule_bounds_save(window);
+                    return;
+                }
                 if window.label() == "main"
                     && window.is_minimized().unwrap_or(false)
                     && window
@@ -205,6 +236,9 @@ pub fn run() {
             // The progress window that really closed takes its tray icon with
             // it; one left behind would open nothing.
             WindowEvent::Destroyed => {
+                if window.label() == mini::WINDOW {
+                    mini::forgotten(window.app_handle());
+                }
                 if window.label() == progress::WINDOW {
                     progress::remove_tray(window.app_handle());
                     progress::forget(window.label());
@@ -272,6 +306,12 @@ pub fn run() {
             set_download_category,
             open_progress_window,
             set_progress_details,
+            mini::show_mini_panel,
+            mini::hide_mini_panel,
+            mini::mini_panel_visible,
+            mini::mini_panel_ready,
+            mini::mini_panel_ready_quiet,
+            mini::fit_mini_panel,
             set_site_connections,
             reset_learned_host,
             site_connections,
@@ -284,6 +324,10 @@ pub fn run() {
             set_tray_appearance,
             set_url_protocols,
             lifecycle::minimize_window,
+            lifecycle::toggle_maximize_window,
+            lifecycle::close_window,
+            lifecycle::start_window_drag,
+            lifecycle::hide_window,
             lifecycle::hide_main_window,
             set_show_complete_dialog,
             set_show_progress_on_start,
@@ -291,6 +335,7 @@ pub fn run() {
             set_browser_connections,
             set_clipboard_capture,
             set_extract_after_done,
+            set_verify_after_done,
             set_delete_archive_after_extract,
             set_launch_on_startup,
             set_browser_policy,
@@ -298,6 +343,9 @@ pub fn run() {
             video_button_settings,
             set_browser_theme,
             set_category_rules,
+            smart_rules,
+            set_smart_rules,
+            preview_smart_rules,
             saved_settings,
             browser_status,
             folder_status,
@@ -327,7 +375,16 @@ pub fn run() {
             show_ready,
             set_window_background,
             open_path,
-            checksum::verify_download_checksum,
+            set_expected_checksum,
+            verify::verify_open_window,
+            verify::verify_take_prefill,
+            verify::verify_inspect,
+            verify::verify_file,
+            verify::verify_cancel,
+            verify::verify_history,
+            verify::verify_clear_history,
+            verify::verify_latest,
+            verify::verify_running,
             crash::last_freeze_report,
             debrid::debrid_services,
             debrid::debrid_sign_in,
@@ -356,6 +413,7 @@ pub fn run() {
             video::capture::media_jobs,
             video::capture::media_forget,
             video::capture::media_download,
+            video::capture::media_queue,
             video::capture::media_allow_cookies,
             video::capture::media_cancel,
             video::capture::media_resume,
@@ -368,6 +426,8 @@ pub fn run() {
             video::capture::video_helper_install,
             video::capture::video_helper_import,
             video::capture::video_helper_forget,
+            video::playlist::playlist_list,
+            video::playlist::playlist_queue,
         ])
         .build(tauri::generate_context!())
         .expect("error while building B Download Manager")

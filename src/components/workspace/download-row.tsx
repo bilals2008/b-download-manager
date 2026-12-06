@@ -50,6 +50,7 @@ export function DownloadRow({
 }: DownloadRowProps) {
   const nameRef = useRef<HTMLDivElement>(null);
   const status = STATUS_LABELS[item.status];
+  const stage = downloadStage(item);
   const percent = progressOf(item);
   const knownSize = item.size > 0;
 
@@ -148,9 +149,9 @@ export function DownloadRow({
                 {item.torrentFiles === 1 ? "file" : "files"} · {item.savePath}
               </span>
             ) : null}
-            {!item.error && item.mediaStage && item.status !== "completed" ? (
+            {stage ? (
               <span className="mt-0.5 block truncate text-chrome-micro text-chrome-muted">
-                {item.mediaStage}
+                {stage}
               </span>
             ) : null}
             {item.error ? (
@@ -210,4 +211,30 @@ export function DownloadRow({
       </td>
     </tr>
   );
+}
+
+/** The phases a running video passes through under its name. */
+const MEDIA_PHASES = new Set([
+  "starting",
+  "video",
+  "audio",
+  "joining",
+  "saving",
+  "merging",
+]);
+
+/**
+ * The stage a media row shows under its name, when it adds to the status.
+ *
+ * A stopped row keeps the word "Stopped" until the next run has read its
+ * page, so a row that is downloading went on saying "Downloading" beside
+ * "Stopped". Only a phase of a run in progress is drawn here; a state is
+ * the status column's job, and saying it twice is saying it wrong.
+ */
+function downloadStage(item: Download): string | null {
+  const stage = item.mediaStage?.trim();
+  if (!stage || item.error || item.status !== "downloading") {
+    return null;
+  }
+  return MEDIA_PHASES.has(stage.toLowerCase()) ? stage : null;
 }

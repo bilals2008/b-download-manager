@@ -124,17 +124,18 @@ Kept here so nothing is lost. Each is a crate MDM has and this project lacks:
   bridge answers its routes only while the Advanced page lets it, deletes a
   file only on the second explicit call, and the assistant is refused the
   rest while the door is closed.
-- ✅ Phone / LAN remote control — a second listener, off by default, bound to
-  one local interface, refusing every request whose source or `Host` header
-  names something else. Pairing is a one-time code, the token is stored as a
-  hash, and a device is revocable in Settings → Services. The tray can
-  switch the whole server off.
-- ✅ Queue scheduler — days of the week, a start and stop minute, an action
-  at the end (keep running, pause the queue, power the computer off after a
-  separate explicit confirmation and only when every download is saved).
-  The app checks the window on a clock, so an app that opens mid-window
-  starts the queue. Missed windows do not fire at noon; the status bar says
-  when the queue runs next.
+- ❌ Phone / LAN remote control — removed from the app in 2.1.0; only the
+  loopback browser bridge remains.
+- ✅ Queue and scheduler — Download later parks a link without starting it;
+  the queue panel shows the running and waiting rows, Start/Stop, the limit,
+  per-row start/pause/stop/reorder/remove, and the next schedule. Days of the
+  week, a start and stop minute, and an action at the end (keep running, pause
+  the queue, power the computer off after a separate explicit confirmation and
+  only when every download is saved). The app checks the window on a clock, so
+  an app that opens mid-window starts the queue. Missed windows do not fire at
+  noon; the status bar says when the queue runs next. The order and the limit
+  survive a restart, and a failed run leaves the queue instead of retrying in
+  a loop.
 - 🔧 86 languages and right-to-left layouts — the window's chrome (the
   settings window, the menus' shell, the status bar) reads in English,
   French, German and Arabic, and Arabic mirrors it. The rest of the

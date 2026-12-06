@@ -74,6 +74,8 @@ pub enum EndAction {
     KeepRunning,
     /// The queue stops and the downloads it started are paused.
     PauseQueue,
+    /// The application closes itself, after every download is saved.
+    Exit,
     /// The computer is asked to power off, after every download is saved.
     ShutDown,
 }
@@ -86,14 +88,27 @@ pub struct LocalTime {
     pub weekday: Weekday,
     /// Minutes since midnight.
     pub minute: u16,
+    /// The calendar day, when the clock knows one. A one-time schedule needs
+    /// it; a weekly one reads only the weekday.
+    pub date: Option<chrono::NaiveDate>,
 }
 
 impl LocalTime {
-    /// A time on a day, for the tests and for a schedule that is read back.
+    /// A time on a weekday, for the tests and for a schedule that is read back.
     pub fn at(weekday: Weekday, hour: u32, minute: u32) -> Self {
         Self {
             weekday,
             minute: (hour * 60 + minute).min(24 * 60 - 1) as u16,
+            date: None,
+        }
+    }
+
+    /// A time on a calendar day, for a one-time schedule.
+    pub fn on(date: chrono::NaiveDate, hour: u32, minute: u32) -> Self {
+        Self {
+            weekday: weekday_of(date),
+            minute: (hour * 60 + minute).min(24 * 60 - 1) as u16,
+            date: Some(date),
         }
     }
 
@@ -112,17 +127,40 @@ pub struct NextWindow {
     pub minute: u16,
     /// How many days from now it is. Zero means today.
     pub in_days: u8,
+    /// The calendar day, when the schedule runs once.
+    pub date: Option<chrono::NaiveDate>,
 }
 
 impl NextWindow {
-    /// The window as the status bar shows it: "tomorrow at 01:00".
+    /// The window as the status bar shows it: "tomorrow at 01:00" for a
+    /// weekly rule, "on 17 November 2026 at 09:00" for a one-time one.
     pub fn describe(&self) -> String {
+        if let Some(date) = self.date {
+            return format!(
+                "on {} at {}",
+                date.format("%-d %B %Y"),
+                format_minute(self.minute)
+            );
+        }
         let when = match self.in_days {
             0 => "today".to_string(),
             1 => "tomorrow".to_string(),
             _ => format!("in {} days", self.in_days),
         };
         format!("{} at {}", when, format_minute(self.minute))
+    }
+}
+
+/// The calendar day as the scheduler names it.
+fn weekday_of(date: chrono::NaiveDate) -> Weekday {
+    match chrono::Datelike::weekday(&date) {
+        chrono::Weekday::Mon => Weekday::Mon,
+        chrono::Weekday::Tue => Weekday::Tue,
+        chrono::Weekday::Wed => Weekday::Wed,
+        chrono::Weekday::Thu => Weekday::Thu,
+        chrono::Weekday::Fri => Weekday::Fri,
+        chrono::Weekday::Sat => Weekday::Sat,
+        chrono::Weekday::Sun => Weekday::Sun,
     }
 }
 
@@ -134,9 +172,13 @@ pub struct Schedule {
     #[serde(default)]
     pub enabled: bool,
     /// The days the window opens on. An empty list means the schedule is off,
-    /// whatever `enabled` says.
+    /// whatever `enabled` says. Ignored when `once_date` is set.
     #[serde(default)]
     pub days: Vec<Weekday>,
+    /// The one day the window opens on, as `YYYY-MM-DD`. When set, the
+    /// schedule runs once and then switches itself off.
+    #[serde(default)]
+    pub once_date: Option<String>,
     /// The minute after midnight the window opens.
     #[serde(default = "default_start")]
     pub start_minute: u16,
@@ -162,6 +204,7 @@ impl Default for Schedule {
         Self {
             enabled: false,
             days: Vec::new(),
+            once_date: None,
             start_minute: default_start(),
             stop_minute: default_stop(),
             end_action: EndAction::KeepRunning,
@@ -170,9 +213,16 @@ impl Default for Schedule {
 }
 
 impl Schedule {
+    /// The one date the schedule runs on, when it runs once.
+    fn once(&self) -> Option<chrono::NaiveDate> {
+        self.once_date
+            .as_deref()
+            .and_then(|text| chrono::NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d").ok())
+    }
+
     /// A schedule that never runs.
     pub fn is_empty(&self) -> bool {
-        !self.enabled || self.days.is_empty()
+        !self.enabled || (self.days.is_empty() && self.once().is_none())
     }
 
     /// Whether the window spans midnight.
@@ -184,12 +234,25 @@ impl Schedule {
     ///
     /// A window that spans midnight belongs to the day it opened on: a window
     /// from Monday 23:00 to Tuesday 01:00 is still open on Tuesday at 00:30,
-    /// because Monday was one of its days.
+    /// because Monday was one of its days. A one-time window follows the same
+    /// rule on its calendar day.
     pub fn is_open_at(&self, now: LocalTime) -> bool {
         if self.is_empty() {
             return false;
         }
-        if self.spans_midnight() {
+        if let Some(date) = self.once() {
+            let Some(today) = now.date else {
+                return false;
+            };
+            if self.spans_midnight() {
+                let opened_today = today == date && now.minute >= self.start_minute;
+                let opened_yesterday =
+                    today.pred_opt() == Some(date) && now.minute < self.stop_minute;
+                opened_today || opened_yesterday
+            } else {
+                today == date && now.minute >= self.start_minute && now.minute < self.stop_minute
+            }
+        } else if self.spans_midnight() {
             let opened_today = self.days.contains(&now.weekday) && now.minute >= self.start_minute;
             let opened_yesterday =
                 self.days.contains(&now.weekday.previous()) && now.minute < self.stop_minute;
@@ -209,6 +272,21 @@ impl Schedule {
         if self.is_empty() {
             return None;
         }
+        if let Some(date) = self.once() {
+            let today = now.date?;
+            if date < today {
+                return None;
+            }
+            if date == today && now.minute >= self.start_minute {
+                return None;
+            }
+            return Some(NextWindow {
+                weekday: weekday_of(date),
+                minute: self.start_minute,
+                in_days: (date - today).num_days().clamp(0, u8::MAX as i64) as u8,
+                date: Some(date),
+            });
+        }
         let mut day = now.weekday;
         for step in 0..=7u8 {
             if self.days.contains(&day) && !(step == 0 && now.minute >= self.start_minute) {
@@ -216,6 +294,7 @@ impl Schedule {
                     weekday: day,
                     minute: self.start_minute,
                     in_days: step,
+                    date: None,
                 });
             }
             day = day.next();
@@ -253,7 +332,10 @@ impl Schedule {
         }
         days.sort_by_key(|day| Weekday::ALL.iter().position(|x| x == day).unwrap_or(0));
         self.days = days;
-        if self.days.is_empty() {
+        // A date that cannot be read is dropped, the same way the reader would
+        // have to pick one again.
+        self.once_date = self.once().map(|date| date.format("%Y-%m-%d").to_string());
+        if self.days.is_empty() && self.once_date.is_none() {
             self.enabled = false;
         }
         self
@@ -263,6 +345,14 @@ impl Schedule {
     pub fn summary(&self) -> String {
         if self.is_empty() {
             return "the queue has no schedule".to_string();
+        }
+        if let Some(date) = self.once() {
+            return format!(
+                "the queue runs {} to {} on {}",
+                format_minute(self.start_minute),
+                format_minute(self.stop_minute),
+                date.format("%-d %B %Y")
+            );
         }
         let days: Vec<&str> = self.days.iter().map(|day| day.label()).collect();
         format!(
@@ -295,6 +385,7 @@ pub fn now_local() -> LocalTime {
     LocalTime {
         weekday,
         minute: (now.hour() * 60 + now.minute()) as u16,
+        date: Some(now.date_naive()),
     }
 }
 
@@ -306,6 +397,7 @@ mod tests {
         Schedule {
             enabled: true,
             days,
+            once_date: None,
             start_minute: 23 * 60,
             stop_minute: 60,
             end_action: EndAction::KeepRunning,
@@ -316,6 +408,18 @@ mod tests {
         Schedule {
             enabled: true,
             days,
+            once_date: None,
+            start_minute: 9 * 60,
+            stop_minute: 17 * 60,
+            end_action: EndAction::KeepRunning,
+        }
+    }
+
+    fn once_on(date: &str) -> Schedule {
+        Schedule {
+            enabled: true,
+            days: Vec::new(),
+            once_date: Some(date.to_string()),
             start_minute: 9 * 60,
             stop_minute: 17 * 60,
             end_action: EndAction::KeepRunning,
@@ -408,6 +512,73 @@ mod tests {
     }
 
     #[test]
+    fn a_one_time_schedule_opens_only_on_its_day() {
+        use chrono::NaiveDate;
+        let schedule = once_on("2026-11-17");
+        let day = NaiveDate::from_ymd_opt(2026, 11, 17).expect("a date");
+        assert!(schedule.is_open_at(LocalTime::on(day, 9, 0)));
+        assert!(schedule.is_open_at(LocalTime::on(day, 16, 59)));
+        assert!(!schedule.is_open_at(LocalTime::on(day, 17, 0)));
+        let next_day = NaiveDate::from_ymd_opt(2026, 11, 18).expect("a date");
+        assert!(!schedule.is_open_at(LocalTime::on(next_day, 10, 0)));
+        // A clock that does not know its date cannot satisfy a one-time rule.
+        assert!(!schedule.is_open_at(LocalTime::at(Weekday::Tue, 10, 0)));
+    }
+
+    #[test]
+    fn a_one_time_window_that_spans_midnight_ends_on_the_next_day() {
+        use chrono::NaiveDate;
+        let mut schedule = once_on("2026-11-17");
+        schedule.start_minute = 23 * 60;
+        schedule.stop_minute = 60;
+        let day = NaiveDate::from_ymd_opt(2026, 11, 17).expect("a date");
+        let next_day = NaiveDate::from_ymd_opt(2026, 11, 18).expect("a date");
+        assert!(schedule.is_open_at(LocalTime::on(day, 23, 0)));
+        assert!(schedule.is_open_at(LocalTime::on(next_day, 0, 30)));
+        assert!(!schedule.is_open_at(LocalTime::on(next_day, 1, 0)));
+        assert!(!schedule.is_open_at(LocalTime::on(day, 22, 59)));
+    }
+
+    #[test]
+    fn the_next_one_time_window_names_its_date() {
+        use chrono::NaiveDate;
+        let schedule = once_on("2026-11-17");
+        let today = NaiveDate::from_ymd_opt(2026, 11, 10).expect("a date");
+        let next = schedule
+            .next_open_at(LocalTime::on(today, 12, 0))
+            .expect("the one window");
+        assert_eq!(
+            next.date,
+            NaiveDate::from_ymd_opt(2026, 11, 17),
+            "the date is kept"
+        );
+        assert_eq!(next.describe(), "on 17 November 2026 at 09:00");
+        let after = NaiveDate::from_ymd_opt(2026, 11, 18).expect("a date");
+        assert_eq!(
+            schedule.next_open_at(LocalTime::on(after, 12, 0)),
+            None,
+            "a one-time window does not come back"
+        );
+    }
+
+    #[test]
+    fn a_one_time_schedule_is_on_without_weekdays() {
+        let schedule = once_on("2026-11-17");
+        assert!(!schedule.is_empty());
+        assert!(schedule.summary().contains("17 November 2026"));
+    }
+
+    #[test]
+    fn a_date_that_cannot_be_read_is_dropped() {
+        let schedule = once_on("2026-02-30").sanitized();
+        assert!(schedule.once_date.is_none());
+        assert!(
+            !schedule.enabled,
+            "no days and no date is a schedule that is off"
+        );
+    }
+
+    #[test]
     fn a_schedule_with_no_days_is_off() {
         let schedule = Schedule {
             enabled: true,
@@ -423,6 +594,7 @@ mod tests {
         let schedule = Schedule {
             enabled: true,
             days: vec![Weekday::Wed, Weekday::Mon, Weekday::Wed],
+            once_date: Some("not a date".to_string()),
             start_minute: 65_535,
             stop_minute: 65_535,
             end_action: EndAction::PauseQueue,

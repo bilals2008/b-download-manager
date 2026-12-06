@@ -75,6 +75,8 @@ export interface StartDownloadInput {
   url: string;
   dest: string;
   connections?: number;
+  /** The size the probe found, so a smart rule can read it. */
+  size?: number | null;
   referer?: string;
   /** Add the row to the queue instead of starting it now. */
   queue?: boolean;
@@ -114,6 +116,7 @@ export function startDownload(input: StartDownloadInput): Promise<StartOutcome> 
       url: input.url,
       dest: input.dest,
       connections: input.connections ?? null,
+      size: input.size ?? null,
       referer: input.referer?.trim() || null,
       queue: input.queue ?? false,
       category: input.category?.trim() || null,
@@ -435,6 +438,8 @@ export interface EngineSettings {
   extractAfterDone: boolean;
   /** Whether the archive is removed after a clean unpack. */
   deleteArchiveAfterExtract: boolean;
+  /** Whether a finished file is hashed automatically. */
+  verifyAfterDone: boolean;
   clipboardCapture: boolean;
   /** The DNS the engine asks names with. */
   dns: DnsSettings;
@@ -548,6 +553,11 @@ export function setBrowserFolder(folder: string): Promise<string> {
 /** Whether a finished archive is unpacked beside itself. */
 export function setExtractAfterDone(on: boolean): Promise<boolean> {
   return invoke<boolean>("set_extract_after_done", { on });
+}
+
+/** Whether a finished file is hashed automatically. */
+export function setVerifyAfterDone(on: boolean): Promise<boolean> {
+  return invoke<boolean>("set_verify_after_done", { on });
 }
 
 /** Whether the archive is removed once it was unpacked cleanly. */
@@ -750,4 +760,18 @@ export function setQueuePosition(id: number, position: number): Promise<void> {
 /** Set the maximum number of simultaneous downloads the queue may start. */
 export function setMaxSimultaneous(max: number): Promise<number> {
   return invoke<number>("set_max_simultaneous", { max });
+}
+
+/**
+ * The queue's state, every time the scheduler changes it.
+ *
+ * The panel also reads the queue when it opens and when a row changes state,
+ * so a missed event leaves it late by one refresh, never wrong.
+ */
+export function onQueueUpdate(
+  handler: (state: QueueState) => void,
+): Promise<UnlistenFn> {
+  return listen<QueueState>("queue://update", (event) =>
+    handler(event.payload),
+  );
 }

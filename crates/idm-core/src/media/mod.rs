@@ -71,6 +71,15 @@ pub struct Format {
     /// The row text, built by [`quality`]. Never a number the manifest did not
     /// state.
     pub label: String,
+    /// The language an audio track speaks, as the page named it. `None` when
+    /// the page did not say.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// Whether the page marked this track as the sound the video was published
+    /// with. A video shipped with dubs answers once per language, and this is
+    /// how the panel knows which one to keep.
+    #[serde(default)]
+    pub is_default: bool,
 }
 
 impl Format {
@@ -87,6 +96,8 @@ impl Format {
             bandwidth: None,
             size: None,
             label: String::new(),
+            language: None,
+            is_default: false,
         }
     }
 

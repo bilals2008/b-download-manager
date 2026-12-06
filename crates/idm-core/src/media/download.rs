@@ -287,6 +287,9 @@ pub async fn download_track_typed(
 ) -> Result<TrackOutcome, TrackError> {
     let mut source = source;
     source.stem = safe_stem(&source.stem);
+    // One client for the whole track: its fragments reuse the connections the
+    // first ones opened instead of each paying for a handshake of its own.
+    let shared = SharedClients::default();
     if source.segments.is_empty() {
         return Err(TrackError::media("the track has no segments"));
     }
@@ -361,6 +364,7 @@ pub async fn download_track_typed(
                 source.connections,
                 &source.headers,
                 source.header_origin.as_deref(),
+                &shared,
             )
             .await;
             match result {
@@ -439,6 +443,7 @@ pub async fn download_track_typed(
             &progress,
             control.as_deref(),
             per_fragment,
+            &shared,
         ));
     }
     let mut running = stream::iter(fragments).buffer_unordered(width);
@@ -733,6 +738,7 @@ async fn fetch_fragment(
     progress: &Option<ProgressSink>,
     control: Option<&TrackControl>,
     connections: u32,
+    shared: &SharedClients,
 ) -> (usize, Result<(), FetchFailure>) {
     let file = source.segment_file(index);
     let result = fetch_segment(
@@ -748,6 +754,7 @@ async fn fetch_fragment(
         connections,
         &source.headers,
         source.header_origin.as_deref(),
+        shared,
     )
     .await;
     (index, result)
@@ -755,7 +762,7 @@ async fn fetch_fragment(
 
 mod segment;
 
-use segment::{fetch_segment, join, join_temporary, FetchFailure};
+use segment::{fetch_segment, join, join_temporary, FetchFailure, SharedClients};
 
 #[cfg(test)]
 mod tests;

@@ -47,7 +47,22 @@ pub(super) fn delete_file_of(state: &AppState, id: u64) -> Result<(), String> {
 }
 
 /// Hold a running download back. The bytes stay where they are.
+///
+/// A row the reader holds by hand also leaves the queue: a queued download
+/// that stayed in the order would start again on its own. Stop Queue holds
+/// its rows with [`hold`], so they wait for the next Start Queue instead.
 pub fn pause(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
+    hold(app, state, id)?;
+    state.queue().dequeue(id as i64);
+    state.save_queue();
+    state.queue().announce(app);
+    // The slot this row freed is a slot the next waiting download can use.
+    crate::queue::Queue::try_start_next(app, state);
+    Ok(())
+}
+
+/// Hold a download without touching the queue's order.
+pub(crate) fn hold(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> {
     let download = state.get(id).ok_or("unknown download")?;
     // A row that is finished or stopped has no task to hold back; saying so
     // is better than leaving a row that claims to be paused.
@@ -83,6 +98,13 @@ pub fn resume(
     let info = download.info();
     if info.status == Status::Completed {
         return Err("this download has already finished".to_string());
+    }
+    // A row started by hand is not waiting any more: it leaves the order, so
+    // the list and the queue panel cannot disagree about what runs next.
+    if !queue_managed && state.queue().snapshot().order.contains(&(id as i64)) {
+        state.queue().dequeue(id as i64);
+        state.save_queue();
+        state.queue().announce(app);
     }
 
     download.control.resume();
@@ -128,6 +150,18 @@ pub fn cancel(app: &AppHandle, state: &AppState, id: u64) -> Result<(), String> 
     // user just stopped would read as a failure of a row that is now stopped.
     download.clear_error();
     download.set_status(Status::Cancelled);
+    // The row leaves the order. Its Stop was the reader's word, and a queue
+    // that is still running saw a stopped row as one waiting to start: the
+    // next tick began the very download that had just been stopped. Start
+    // Queue is the second chance for the rows that are still waiting, not
+    // for one the reader took out.
+    if state.queue().snapshot().order.contains(&(id as i64)) {
+        state.queue().dequeue(id as i64);
+        state.save_queue();
+        state.queue().announce(app);
+        // The slot this row freed is a slot the next waiting row can use.
+        crate::queue::Queue::try_start_next(app, state);
+    }
     // The ranges hold the bytes they received; record them before the task
     // winds down, so a resume continues from the right place.
     download.save_manifest();

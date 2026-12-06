@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
 
@@ -79,6 +80,44 @@ fn conversion(
         .map_err(|error| error.to_string())
 }
 
+/// How long a new run waits for the attempt it replaced to let go of the
+/// track files.
+///
+/// A stopped attempt usually lets go in a moment. One that is stuck — a
+/// connection that never notices the stop — would otherwise leave the next run
+/// waiting behind it with no deadline, while the row says "Downloading" and no
+/// byte moves. The wait has a limit; past it the row says what happened.
+const GATE_WAIT: Duration = Duration::from_secs(30);
+
+/// Take the gate every run of one job shares, or give up and say why.
+///
+async fn hold_gate(
+    app: &AppHandle,
+    id: u64,
+    epoch: u64,
+    gate: Arc<tokio::sync::Mutex<()>>,
+) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+    match tokio::time::timeout(GATE_WAIT, gate.lock_owned()).await {
+        Ok(guard) => Some(guard),
+        Err(_) => {
+            let state = app.state::<AppState>();
+            state.update_media_job_epoch(id, epoch, |job| {
+                job.downloading = false;
+                job.error = Some(
+                    "the stopped attempt is still closing. Try Resume again in a moment."
+                        .to_string(),
+                );
+                job.stage = Some("Failed".to_string());
+            });
+            state.save_media_index();
+            // The slot this run held goes back to the queue, the way a start
+            // that could not begin gives it back.
+            super::queued::finished(app, id, epoch);
+            None
+        }
+    }
+}
+
 /// Start the chosen track(s). The work is done on a task of its own; the
 /// answer carries the destination the panel shows at once.
 ///
@@ -92,6 +131,7 @@ pub fn start(
     request: &DownloadRequest,
     folder: Option<PathBuf>,
     name: String,
+    show_window: bool,
 ) -> Result<Started, String> {
     if job.state != MediaState::Ready {
         return Err("the manifest has not been read yet".to_string());
@@ -215,7 +255,10 @@ pub fn start(
         audio_format: request.audio_format.clone(),
     };
     let app_state = app.state::<AppState>();
-    app_state.update_media_job(job.id, |job| {
+    // A new run gets a new generation and shares the job's one gate: a run
+    // that replaced this one cannot write over it, and this run waits for the
+    // one it replaced to let go of the track files.
+    let (epoch, gate) = app_state.begin_media_run(job.id, |job| {
         job.downloading = true;
         job.done = false;
         job.error = None;
@@ -232,7 +275,11 @@ pub fn start(
     });
     app_state.save_media_index();
 
-    show_progress(app, job.id);
+    // A list of videos shows up as rows in the list; opening a window for each
+    // one would bury it under a dozen progress windows.
+    if show_window {
+        show_progress(app, job.id);
+    }
 
     let job = job.clone();
     let job_id = job.id;
@@ -240,10 +287,19 @@ pub fn start(
     let app = app.clone();
     let dest_clone = dest.clone();
     tauri::async_runtime::spawn(async move {
+        // A run that was stopped or replaced while it waited has nothing to do:
+        // the newer request owns the files and the row.
+        let Some(_held) = hold_gate(&app, job_id, epoch, gate).await else {
+            return;
+        };
+        if app.state::<AppState>().media_epoch(job_id) != Some(epoch) {
+            return;
+        }
         run(
-            &app, job, request, dest_clone, work_dir, delivery, control, false,
+            &app, job, request, dest_clone, work_dir, delivery, control, false, epoch,
         )
         .await;
+        super::queued::finished(&app, job_id, epoch);
     });
 
     Ok(Started {
@@ -296,15 +352,18 @@ fn destination_folder(
 /// opened a window at all.
 ///
 /// The window is built on the main thread, and building a webview inside the
-/// IPC handler the main thread is already in would never finish, so the build
-/// is asked for from the main thread's own queue.
+/// IPC handler the main thread is already in would never finish. A start can
+/// come from such a handler — the panel's, the tray's — so the request is
+/// handed to the event loop from a task of its own, never inline.
 fn show_progress(app: &AppHandle, job: u64) {
     if !app.state::<AppState>().show_progress_on_start() {
         return;
     }
     let handle = app.clone();
-    let inside = handle.clone();
-    let _ = handle.run_on_main_thread(move || crate::progress::show_media(&inside, job, true));
+    tauri::async_runtime::spawn(async move {
+        let inside = handle.clone();
+        let _ = handle.run_on_main_thread(move || crate::progress::show_media(&inside, job, true));
+    });
 }
 
 /// Continue a stopped or failed download from the bytes it already has.
@@ -339,7 +398,8 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
 
     let control = TrackControl::new();
     let dest_text = dest.to_string_lossy().to_string();
-    app.state::<AppState>().update_media_job(job.id, |job| {
+    let state = app.state::<AppState>();
+    let (epoch, gate) = state.begin_media_run(job.id, |job| {
         job.downloading = true;
         job.done = false;
         job.error = None;
@@ -349,7 +409,7 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
         job.stage = Some("Starting".to_string());
         job.control = Some(control.clone());
     });
-    app.state::<AppState>().save_media_index();
+    state.save_media_index();
 
     show_progress(app, job.id);
 
@@ -357,7 +417,17 @@ pub fn resume(app: &AppHandle, job: &MediaJob) -> Result<Started, String> {
     let id = job.id;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        run(&app, job, request, dest, work_dir, delivery, control, true).await;
+        let Some(_held) = hold_gate(&app, id, epoch, gate).await else {
+            return;
+        };
+        if app.state::<AppState>().media_epoch(id) != Some(epoch) {
+            return;
+        }
+        run(
+            &app, job, request, dest, work_dir, delivery, control, true, epoch,
+        )
+        .await;
+        super::queued::finished(&app, id, epoch);
     });
 
     Ok(Started {

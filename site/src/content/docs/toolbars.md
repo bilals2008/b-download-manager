@@ -66,8 +66,8 @@ You can also copy the file into the toolbars folder yourself and choose
 ### Where the folder is
 
 - **Windows:** `%APPDATA%\com.bilal.bdownloadmanager\toolbars`
-- **macOS:** `~/Library/Application Support/com.bilal.bdownloadmanager\toolbars`
-- **Linux:** `~/.local/share/com.bilal.bdownloadmanager\toolbars`
+- **macOS:** `~/Library/Application Support/com.bilal.bdownloadmanager/toolbars`
+- **Linux:** `~/.local/share/com.bilal.bdownloadmanager/toolbars`
 
 The folder is created the first time the app starts. The folder window only
 shows packs you installed; the nine built-in styles live in **View → Toolbar**

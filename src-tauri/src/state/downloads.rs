@@ -67,11 +67,48 @@ impl AppState {
     }
 
     /// Called when a queue-managed download finishes. Removes it from the
-    /// queue's running set and starts the next queued download if the queue is
-    /// still active and below its simultaneous limit.
+    /// queue's running set, decides whether it stays in the waiting order, and
+    /// starts the next queued download if the queue is still active.
+    ///
+    /// A run that ends while the queue is running is over for the queue: a
+    /// finished row has nothing left to start, and a failed or stopped one has
+    /// an error to show. Either way it leaves the order, so a failure is a row
+    /// with a message, never a retry loop. When the queue is stopped, the rows
+    /// it was running stay in the order and Start Queue picks them up again.
     pub fn queue_on_finished(&self, app: &tauri::AppHandle, id: u64) {
-        if self.queue().on_finished(id) {
+        if !self.queue().on_finished(id as i64) {
+            // A row the reader started by hand holds no slot of the queue,
+            // but the rows it left in the order still wait: the next one
+            // takes the free room now instead of at the next queue-managed
+            // run.
+            self.save_index();
+            self.queue().announce(app);
             crate::queue::Queue::try_start_next(app, self);
+            return;
+        }
+        let leave_order = match self.get(id).map(|download| download.status()) {
+            Some(Status::Completed) => true,
+            Some(Status::Running) => false,
+            _ => self.queue().is_active(),
+        };
+        if leave_order {
+            self.queue().dequeue(id as i64);
+        }
+        // A queue that has nothing left to run is finished, and says so: the
+        // panel stops offering Stop for a queue that is not moving.
+        let mut drained = false;
+        if self.queue().is_active() {
+            let snapshot = self.queue().snapshot();
+            if snapshot.order.is_empty() && snapshot.running.is_empty() {
+                self.queue().set_active(false);
+                drained = true;
+            }
+        }
+        self.save_queue();
+        self.queue().announce(app);
+        crate::queue::Queue::try_start_next(app, self);
+        if drained {
+            crate::schedule::queue_finished(app, self);
         }
     }
 
@@ -114,28 +151,72 @@ impl AppState {
         self.list().iter().map(|d| d.info()).collect()
     }
 
-    /// Restore the queue order from saved preferences, after downloads have
-    /// been restored. Only downloads that exist and are still queued are kept.
+    /// Restore the queue from saved preferences, after downloads have been
+    /// restored.
+    ///
+    /// A download the reader had parked comes back waiting (the index keeps
+    /// its state), and the order they chose is put back. A row that has since
+    /// finished or left the list is dropped, and the simultaneous limit comes
+    /// back with the order so a restart is the same queue.
     pub fn restore_queue(&self) {
-        let order: Vec<u64> = self.preferences().queue_order.clone();
-        let mut valid: Vec<u64> = Vec::new();
-        for id in order {
-            if let Some(download) = self.get(id) {
-                if download.status() == Status::Queued {
-                    valid.push(id);
+        let preferences = self.preferences();
+        let mut valid: Vec<i64> = Vec::new();
+        for row in preferences.queue_order {
+            // A negative row is a video job; the rest are engine downloads.
+            match crate::queue::media_job_of(row) {
+                Some(job) => {
+                    let Some(media) = self.media_job(job) else {
+                        continue;
+                    };
+                    if media.done {
+                        continue;
+                    }
+                    self.update_media_job(job, |job| job.queued = true);
+                    valid.push(row);
+                }
+                None => {
+                    let Some(download) = self.get(row as u64) else {
+                        continue;
+                    };
+                    if matches!(download.status(), Status::Completed) {
+                        continue;
+                    }
+                    download.set_status(Status::Queued);
+                    download.save_manifest();
+                    valid.push(row);
                 }
             }
         }
-        if !valid.is_empty() {
-            self.queue().set_order(valid);
+        // A row the index still calls queued but the saved order lost (an
+        // older build, or a file written by hand) waits at the end rather
+        // than disappearing from both views.
+        for download in self.list() {
+            let row = download.id as i64;
+            if download.status() == Status::Queued && !valid.contains(&row) {
+                valid.push(row);
+            }
         }
+        // The same for a video that was parked, saved by a build whose order
+        // could not name it.
+        for media in self.media_jobs_snapshot() {
+            let row = crate::queue::media_row(media.id);
+            if media.queued && !media.done && !valid.contains(&row) {
+                valid.push(row);
+            }
+        }
+        self.queue().set_order(valid);
+        self.queue()
+            .set_max_simultaneous(preferences.queue_max_simultaneous);
+        self.save_index();
+        self.save_queue();
     }
 
-    /// Persist the current queue order to preferences.
+    /// Persist the current queue order and limit to preferences.
     pub fn save_queue(&self) {
-        let order = self.queue().snapshot().order;
+        let snapshot = self.queue().snapshot();
         let mut preferences = self.preferences();
-        preferences.queue_order = order;
+        preferences.queue_order = snapshot.order;
+        preferences.queue_max_simultaneous = snapshot.max_simultaneous;
         self.set_preferences(preferences);
         self.save_preferences();
     }

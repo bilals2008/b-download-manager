@@ -1,6 +1,8 @@
+import type { PointerEvent as ReactPointerEvent } from "react";
+
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { windowAction } from "@/lib/window";
+import { startWindowDrag, windowAction } from "@/lib/window";
 
 import { AppMark } from "./app-mark";
 
@@ -8,14 +10,33 @@ const WINDOW_BUTTON =
   "flex h-7 my-0.5 w-11 items-center justify-center rounded-chrome text-chrome-title-text transition-colors hover:bg-chrome-menu-hover focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none";
 
 export function TitleBar() {
+  /**
+   * Grab the window from the bar the app draws.
+   *
+   * The frame is undecorated, so the platform has no caption of its own: the
+   * press asks the backend to start the native drag. Only the title strip
+   * carries this, so a press on a button stays a button.
+   */
+  function beginDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) {
+      return;
+    }
+    void startWindowDrag();
+  }
+
   return (
     <div
-      data-tauri-drag-region
       className="flex h-8 items-stretch bg-chrome-title text-chrome-title-text"
+      onDoubleClick={() => void windowAction("toggleMaximize")}
     >
-      <div className="pointer-events-none flex flex-1 items-center gap-2 px-2">
+      <div
+        className="flex flex-1 items-center gap-2 px-2"
+        onPointerDown={beginDrag}
+      >
         <AppMark />
-        <span className="text-xs select-none">B Download Manager</span>
+        <span className="pointer-events-none text-xs select-none">
+          B Download Manager
+        </span>
       </div>
 
       <div

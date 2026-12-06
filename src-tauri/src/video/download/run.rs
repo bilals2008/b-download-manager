@@ -17,6 +17,7 @@ pub(super) async fn run(
     delivery: Delivery,
     control: Arc<TrackControl>,
     resume: bool,
+    epoch: u64,
 ) {
     let state = app.state::<AppState>();
     let limits = state.limits().clone();
@@ -59,6 +60,9 @@ pub(super) async fn run(
                 idm_core::log::write("warn", &format!("resolving the page again failed: {error}"));
             }
         }
+        // The plan this run starts from is the one a later resume has to
+        // continue, so the row keeps it instead of the first, older answer.
+        remember_plan(&state, &job, epoch);
     }
 
     // At most one renewal. A provider that refuses the second address of the
@@ -83,6 +87,7 @@ pub(super) async fn run(
                     &limits,
                     connections,
                     &control,
+                    epoch,
                 )
                 .await
             }
@@ -96,6 +101,7 @@ pub(super) async fn run(
                     &limits,
                     connections,
                     &control,
+                    epoch,
                 )
                 .await
             }
@@ -109,6 +115,7 @@ pub(super) async fn run(
                     &limits,
                     connections,
                     &control,
+                    epoch,
                 )
                 .await
             }
@@ -168,6 +175,10 @@ pub(super) async fn run(
                         }
                         job.manifest = Some(manifest);
                         job.source = Some(source);
+                        // The renewed addresses outlive this run: a resume
+                        // that kept the expired ones would be refused again
+                        // before its first byte.
+                        remember_plan(&state, &job, epoch);
                         continue;
                     }
                     Err(renew_error) => {
@@ -215,6 +226,7 @@ pub(super) async fn run(
                     finish_failed(
                         &state,
                         job.id,
+                        epoch,
                         "the audio track was not written".to_string(),
                     );
                     return;
@@ -222,7 +234,7 @@ pub(super) async fn run(
                 inputs.push(audio);
             }
 
-            let stage = stage_sink(app, job.id);
+            let stage = stage_sink(app, job.id, epoch);
             let destination = dest.clone();
             let mut plan = delivery.clone();
             // The text is written beside the video as well, so a machine
@@ -259,10 +271,10 @@ pub(super) async fn run(
                     // The finished file is in place and checked, so the pieces
                     // can go.
                     let _ = std::fs::remove_dir_all(&work_dir);
-                    finish_saved(&state, job.id, path, caption_notice);
+                    finish_saved(&state, job.id, epoch, path, caption_notice);
                 }
                 Ok(Err(DeliverError::Cancelled)) => {
-                    state.update_media_job(job.id, |job| {
+                    state.update_media_job_epoch(job.id, epoch, |job| {
                         job.downloading = false;
                         job.error = None;
                         job.stage = Some("Stopped".to_string());
@@ -275,24 +287,41 @@ pub(super) async fn run(
                     // makes the next try fail in the same place; the bytes
                     // are fetched again instead.
                     let _ = std::fs::remove_dir_all(&work_dir);
-                    finish_failed(&state, job.id, message);
+                    finish_failed(&state, job.id, epoch, message);
                 }
                 Err(error) => {
                     let _ = std::fs::remove_dir_all(&work_dir);
-                    finish_failed(&state, job.id, error.to_string());
+                    finish_failed(&state, job.id, epoch, error.to_string());
                 }
             }
         }
         Err(Outcome::Cancelled) => {
-            state.update_media_job(job.id, |job| {
+            state.update_media_job_epoch(job.id, epoch, |job| {
                 job.downloading = false;
                 job.error = None;
                 job.stage = Some("Stopped".to_string());
             });
             state.save_media_index();
         }
-        Err(Outcome::Failed(error)) => finish_failed(&state, job.id, error.to_string()),
+        Err(Outcome::Failed(error)) => finish_failed(&state, job.id, epoch, error.to_string()),
     }
+}
+
+/// Keep the plan a run is using in the job that outlives it.
+///
+/// A video page hands out addresses that expire. The row keeps the plan it
+/// was started with, so a resume after an expiry must be answered with the
+/// renewed plan; otherwise every resume asks the page again and a provider
+/// that signs each answer differently would still refuse the old one.
+fn remember_plan(state: &AppState, job: &MediaJob, epoch: u64) {
+    let (Some(manifest), Some(source)) = (job.manifest.clone(), job.source.clone()) else {
+        return;
+    };
+    state.update_media_job_epoch(job.id, epoch, |held| {
+        held.manifest = Some(manifest);
+        held.source = Some(source);
+    });
+    state.save_media_index();
 }
 
 pub(super) enum Outcome {

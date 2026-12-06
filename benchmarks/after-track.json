@@ -1,0 +1,57 @@
+{
+  "connections": 8,
+  "kind": "track",
+  "label": "after-track",
+  "latency": 40,
+  "oneClientPerFragment": false,
+  "rate": 0,
+  "runs": [
+    {
+      "bytes": 10485760,
+      "cpuPercent": 54.337117962244065,
+      "error": null,
+      "httpConnections": 10,
+      "integrity": true,
+      "mbps": 10.418577884229126,
+      "seconds": 1.0064483
+    },
+    {
+      "bytes": 10485760,
+      "cpuPercent": 29.315914411805494,
+      "error": null,
+      "httpConnections": 11,
+      "integrity": true,
+      "mbps": 8.553729188249978,
+      "seconds": 1.22587
+    },
+    {
+      "bytes": 10485760,
+      "cpuPercent": 32.49509932855684,
+      "error": null,
+      "httpConnections": 10,
+      "integrity": true,
+      "mbps": 11.477416850034801,
+      "seconds": 0.9135993
+    },
+    {
+      "bytes": 10485760,
+      "cpuPercent": 47.58351301843921,
+      "error": null,
+      "httpConnections": 9,
+      "integrity": true,
+      "mbps": 12.281828860756411,
+      "seconds": 0.8537621
+    },
+    {
+      "bytes": 10485760,
+      "cpuPercent": 34.027644373492464,
+      "error": null,
+      "httpConnections": 10,
+      "integrity": true,
+      "mbps": 12.018718728953006,
+      "seconds": 0.8724524
+    }
+  ],
+  "segmentSize": 262144,
+  "segments": 40
+}

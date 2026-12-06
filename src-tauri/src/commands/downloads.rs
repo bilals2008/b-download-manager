@@ -25,6 +25,8 @@ pub(crate) struct StartRequest {
     pub url: String,
     pub dest: String,
     pub connections: Option<u32>,
+    /// The size the add dialog's probe found, when it found one.
+    pub size: Option<u64>,
     pub referer: Option<String>,
     pub queue: Option<bool>,
     pub category: Option<String>,
@@ -54,6 +56,7 @@ pub(crate) fn start_download(
         PathBuf::from(request.dest.trim()),
         actions::StartOptions {
             connections: request.connections,
+            size: request.size,
             referer: request.referer,
             queue: request.queue.unwrap_or(false),
             category: request.category,
@@ -178,6 +181,27 @@ pub(crate) fn set_download_meta(
     actions::set_meta(&app, &state, id, category, description)
 }
 
+/// Record the hash the reader expects the finished file to have.
+///
+/// The value is metadata: it is kept with the index, shown in the row's
+/// details, and compared against when the file is verified — automatically
+/// after the download, or when the reader asks. An empty value forgets it, so
+/// a hash pasted by mistake can be taken back.
+#[tauri::command]
+pub(crate) fn set_expected_checksum(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u64,
+    checksum: Option<String>,
+) -> Result<Option<String>, String> {
+    let download = state.get(id).ok_or("unknown download")?;
+    download.set_expected_checksum(checksum);
+    state.save_index();
+    let value = download.expected_checksum();
+    let _ = app.emit(UPDATE_EVENT, download.info());
+    Ok(value)
+}
+
 /// Point a download at another file, moving the file or its parts with it.
 ///
 /// `conflict` is the answer to the File Exists question; a taken name is not
@@ -253,8 +277,13 @@ pub(crate) fn remove_download(
         // files nothing in the list explains.
         download.forget_progress();
     }
+    // A row that leaves the list leaves the queue with it, or the order would
+    // name a download Start Queue can no longer find.
+    state.queue().dequeue(id as i64);
+    state.save_queue();
     state.remove(id);
     state.save_index();
+    state.queue().announce(&app);
     // The progress window of a row that is gone has nothing to show.
     progress::close(&app, id);
     complete::close(&app, id);

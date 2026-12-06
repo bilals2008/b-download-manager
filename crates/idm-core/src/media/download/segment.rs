@@ -1,6 +1,60 @@
 //! Fetching one segment: the whole-file download or the ranged transfer.
 
+use std::time::{Duration, Instant};
+
 use super::*;
+
+/// The HTTP clients of one track, shared by its fragments.
+///
+/// A client owns a connection pool. Building one per fragment meant a TCP
+/// connection and a TLS handshake for every fragment of a segmented video —
+/// forty-three connections for a track of forty pieces, measured — which is
+/// most of the time a short fragment takes. The key is the set of headers the
+/// fragment may carry: fragments on the same origin share a client, and one
+/// that may carry another page's headers is not given a connection that was
+/// opened with the first origin's.
+#[derive(Default)]
+pub(super) struct SharedClients {
+    cache: Mutex<HashMap<String, Arc<crate::net::Clients>>>,
+}
+
+impl SharedClients {
+    fn key(proxy: Option<&str>, referer: Option<&str>, headers: &[(String, String)]) -> String {
+        let mut key = String::with_capacity(64);
+        key.push_str(proxy.unwrap_or_default());
+        key.push('|');
+        key.push_str(referer.unwrap_or_default());
+        for (name, value) in headers {
+            key.push('|');
+            key.push_str(name);
+            key.push('=');
+            key.push_str(value);
+        }
+        key
+    }
+
+    fn http(
+        &self,
+        url: &str,
+        proxy: Option<&str>,
+        referer: Option<&str>,
+        headers: &[(String, String)],
+    ) -> Result<Source, String> {
+        let key = Self::key(proxy, referer, headers);
+        {
+            let known = self.cache.lock().expect("the track clients");
+            if let Some(clients) = known.get(&key) {
+                return Source::http_with(url, clients.clone());
+            }
+        }
+        let clients = Source::http_clients(url, proxy, referer, headers)?;
+        self.cache
+            .lock()
+            .expect("the track clients")
+            .insert(key, clients.clone());
+        Source::http_with(url, clients)
+    }
+}
 
 pub(super) enum FetchFailure {
     Cancelled,
@@ -54,12 +108,14 @@ pub(super) async fn fetch_segment(
     connections: u32,
     headers: &[(String, String)],
     header_origin: Option<&str>,
+    shared: &SharedClients,
 ) -> Result<(), FetchFailure> {
     let headers = headers_for(&segment.url, headers, header_origin);
     match segment.range {
         Some(range) => {
             fetch_window(
                 segment, file, range, index, state, progress, control, proxy, referer, &headers,
+                shared,
             )
             .await
         }
@@ -76,6 +132,7 @@ pub(super) async fn fetch_segment(
                 referer,
                 connections,
                 &headers,
+                shared,
             )
             .await
         }
@@ -96,16 +153,21 @@ async fn fetch_whole(
     referer: Option<&str>,
     connections: u32,
     headers: &[(String, String)],
+    shared: &SharedClients,
 ) -> Result<(), FetchFailure> {
-    let download = Download::new_in_with_headers(
+    // The fragment's client comes from the track, so the connection this
+    // fragment does not need to open is one the next fragment can use.
+    let source = shared
+        .http(&segment.url, proxy, referer, headers)
+        .map_err(FetchFailure::media)?;
+    let download = Download::new_in_with_source(
         index as u64,
         segment.url.clone(),
         file.to_path_buf(),
         file.parent(),
         connections.clamp(1, 32),
-        proxy,
+        source,
         referer,
-        headers,
     )
     .map_err(FetchFailure::media)?;
 
@@ -160,6 +222,7 @@ async fn fetch_window(
     proxy: Option<&str>,
     referer: Option<&str>,
     headers: &[(String, String)],
+    shared: &SharedClients,
 ) -> Result<(), FetchFailure> {
     let (start, end) = range;
     if end < start {
@@ -176,7 +239,8 @@ async fn fetch_window(
         written = 0;
     }
 
-    let source = Source::parse_with_headers(&segment.url, proxy, referer, headers)
+    let source = shared
+        .http(&segment.url, proxy, referer, headers)
         .map_err(FetchFailure::media)?;
 
     let mut attempt = 0u32;
@@ -200,6 +264,11 @@ async fn fetch_window(
                 out.seek(SeekFrom::Start(written))
                     .map_err(|error| FetchFailure::storage(error.to_string()))?;
 
+                // The window's progress is reported ten times a second, not
+                // once per piece of the response: every report locks the job
+                // and reaches the window, and a fast fragment delivers
+                // thousands of pieces in the time one person can see.
+                let mut last_report = Instant::now();
                 while let Some(item) = stream.next().await {
                     if is_cancelled(control) {
                         return Err(FetchFailure::Cancelled);
@@ -211,8 +280,11 @@ async fn fetch_window(
                     out.write_all(&bytes)
                         .map_err(|error| FetchFailure::storage(error.to_string()))?;
                     written += bytes.len() as u64;
-                    update(state, index, written.min(expected), expected);
-                    report(state, progress);
+                    if last_report.elapsed() >= Duration::from_millis(100) {
+                        last_report = Instant::now();
+                        update(state, index, written.min(expected), expected);
+                        report(state, progress);
+                    }
                     if written >= expected {
                         break;
                     }

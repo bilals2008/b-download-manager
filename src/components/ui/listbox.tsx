@@ -88,7 +88,7 @@ export function ListBox({
       const next: Placement = {
         left: rect.left,
         width: rect.width,
-        maxHeight: Math.min(224, Math.max(80, flip ? above : below)),
+        maxHeight: Math.min(320, Math.max(80, flip ? above : below)),
         ...(flip
           ? { bottom: window.innerHeight - rect.top + gap }
           : { top: rect.bottom + gap }),
@@ -257,12 +257,17 @@ export function ListBox({
               onKeyDown={handleKeyDown}
               style={{
                 left: placement.left,
-                width: placement.width,
+                // The trigger only has to fit the chosen label; the list has
+                // to fit the longest one, or a code like "Hindi" arrives as
+                // "H".
+                width: "max-content",
+                minWidth: placement.width,
+                maxWidth: `calc(100vw - ${placement.left}px - 8px)`,
                 maxHeight: placement.maxHeight,
                 top: placement.top,
                 bottom: placement.bottom,
               }}
-              className="fixed z-50 overflow-auto rounded-lg bg-chrome-popup p-1 shadow-float"
+              className="fixed z-50 overflow-auto rounded-lg bg-chrome-popup p-1 shadow-float scrollbar-thin"
             >
               {options.map((option, index) => {
                 const isSelected = option.value === value;

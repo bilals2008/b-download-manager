@@ -34,14 +34,22 @@ export interface Settings {
   showProgressOnStart: boolean;
   /** Whether a video download opens the quality window that follows it. */
   showVideoWindowOnStart: boolean;
+  /** Whether the floating always-on-top downloads panel is open. */
+  miniPanel: boolean;
   /** Whether the hint after the torrent window closes is shown. */
   torrentClosedHint: boolean;
   /** Whether a finished archive is unpacked beside itself. */
   extractAfterDone: boolean;
   /** Whether the archive is removed once it was unpacked cleanly. */
   deleteArchiveAfterExtract: boolean;
+  /** Whether a finished file is hashed automatically. */
+  verifyAfterDone: boolean;
   /** Whether one tip is offered when the application is revealed at startup. */
   tipsOnStartup: boolean;
+  /** How wide the Add URL dialog opens. */
+  dialogSize: DialogSize;
+  /** Whether a playlist or a gallery goes into a folder of its own. */
+  multiItemFolder: boolean;
   /** Auto follows the system; the other two override it. */
   theme: ThemePreference;
   /** The face the whole window is drawn in, built in or imported. */
@@ -104,6 +112,16 @@ export interface Settings {
 
 export type DuplicatePolicy = "ask" | "rename" | "replace" | "skip";
 
+/** The four widths the Add URL dialog can open at. */
+export type DialogSize = "sm" | "medium" | "lg" | "xlg";
+
+export const DIALOG_SIZES: { value: DialogSize; label: string }[] = [
+  { value: "sm", label: "Small" },
+  { value: "medium", label: "Medium" },
+  { value: "lg", label: "Large" },
+  { value: "xlg", label: "Extra large" },
+];
+
 export const DUPLICATE_POLICIES: { value: DuplicatePolicy; label: string }[] = [
   { value: "ask", label: "Ask every time" },
   { value: "rename", label: "Save under a free name" },
@@ -125,10 +143,14 @@ export const DEFAULT_SETTINGS: Settings = {
   failureSoundVolume: 60,
   showProgressOnStart: false,
   showVideoWindowOnStart: false,
+  miniPanel: false,
   torrentClosedHint: true,
   extractAfterDone: false,
   deleteArchiveAfterExtract: false,
+  verifyAfterDone: false,
   tipsOnStartup: true,
+  dialogSize: "medium",
+  multiItemFolder: true,
   theme: "ayu",
   uiFont: "googlesans",
   uiWeight: "medium",
@@ -245,6 +267,7 @@ export function loadSettings(): Settings {
         value.showVideoWindowOnStart,
         DEFAULT_SETTINGS.showVideoWindowOnStart,
       ),
+      miniPanel: boolean(value.miniPanel, DEFAULT_SETTINGS.miniPanel),
       torrentClosedHint: boolean(
         value.torrentClosedHint,
         DEFAULT_SETTINGS.torrentClosedHint,
@@ -253,6 +276,10 @@ export function loadSettings(): Settings {
         value.extractAfterDone,
         DEFAULT_SETTINGS.extractAfterDone,
       ),
+      verifyAfterDone: boolean(
+        value.verifyAfterDone,
+        DEFAULT_SETTINGS.verifyAfterDone,
+      ),
       deleteArchiveAfterExtract: boolean(
         value.deleteArchiveAfterExtract,
         DEFAULT_SETTINGS.deleteArchiveAfterExtract,
@@ -260,6 +287,11 @@ export function loadSettings(): Settings {
       tipsOnStartup: boolean(
         value.tipsOnStartup,
         DEFAULT_SETTINGS.tipsOnStartup,
+      ),
+      dialogSize: dialogSize(value.dialogSize, DEFAULT_SETTINGS.dialogSize),
+      multiItemFolder: boolean(
+        value.multiItemFolder,
+        DEFAULT_SETTINGS.multiItemFolder,
       ),
       theme: theme(value.theme, initialTheme()),
       uiFont: font(value.uiFont, DEFAULT_SETTINGS.uiFont),
@@ -428,6 +460,10 @@ export async function syncEngineSettings(): Promise<Settings | null> {
     saved.deleteArchiveAfterExtract,
     settings.deleteArchiveAfterExtract,
   );
+  settings.verifyAfterDone = boolean(
+    saved.verifyAfterDone,
+    settings.verifyAfterDone,
+  );
   settings.clipboardCapture = boolean(
     saved.clipboardCapture,
     settings.clipboardCapture,
@@ -517,6 +553,8 @@ export type ThemePreference =
   | "auto"
   | "light"
   | "dark"
+  | "arke-orange"
+  | "arke-orange-dark"
   | "cyberpunk"
   | "volt"
   | "softblack"
@@ -537,6 +575,8 @@ const THEME_PREFERENCES: readonly ThemePreference[] = [
   "auto",
   "light",
   "dark",
+  "arke-orange",
+  "arke-orange-dark",
   "cyberpunk",
   "volt",
   "softblack",
@@ -692,6 +732,15 @@ function videoButtonStyle(value: unknown): "icon" | "text" | "both" {
   return value === "icon" || value === "text" || value === "both"
     ? value
     : DEFAULT_SETTINGS.videoButtonStyle;
+}
+
+function dialogSize(value: unknown, fallback: DialogSize): DialogSize {
+  return value === "sm" ||
+    value === "medium" ||
+    value === "lg" ||
+    value === "xlg"
+    ? value
+    : fallback;
 }
 
 function entries(

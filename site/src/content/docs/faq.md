@@ -13,7 +13,7 @@ Yes. Every release has an installer for Windows, macOS and Linux. See [Getting t
 
 ## Which browsers can send links to the app?
 
-Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Safari 16.4 or newer, through the extension. It hands links, videos and files to the app over a bridge that stays on your own computer. Firefox is on Mozilla Add-ons; the Chromium and Safari builds are loaded from the repository because they are not in a store yet.
+Firefox, Chrome, Edge, Brave, Opera, Vivaldi, Arc and Safari 16.4 or newer, through the extension. It hands links, videos and files to the app over a bridge that stays on your own computer. Firefox is on Mozilla Add-ons; the Chromium and Safari builds are loaded from the repository because they are not in a store yet.
 
 ## Which computers does it run on?
 

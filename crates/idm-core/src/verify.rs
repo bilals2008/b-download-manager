@@ -38,8 +38,17 @@ pub enum Verdict {
 /// reported as a repeat. A chunk that is shorter than the head is not
 /// judged: there is not enough data to tell a repeat from a coincidence, and
 /// a wrong verdict would throw away good data.
+///
+/// A head of one repeated byte carries nothing a comparison can use either.
+/// A file that starts with zeros or with a run of one value (a sparse image,
+/// a padded installer, a preallocated container) matches every chunk of it,
+/// and a chunk that is reported as a repeat is a good chunk that is given
+/// back — the download is then fetched twice. Those heads are not judged.
 pub fn check(head: &[u8], chunk: &[u8], is_first: bool) -> Verdict {
     if is_first || head.len() < HEAD_BYTES || chunk.len() < HEAD_BYTES {
+        return Verdict::Good;
+    }
+    if !varies(&head[..HEAD_BYTES]) {
         return Verdict::Good;
     }
     if chunk[..HEAD_BYTES] == head[..HEAD_BYTES] {
@@ -47,6 +56,14 @@ pub fn check(head: &[u8], chunk: &[u8], is_first: bool) -> Verdict {
     } else {
         Verdict::Good
     }
+}
+
+/// Whether a head can be told apart from the rest of a file at all.
+///
+/// One value repeated over the whole head is what every chunk of such a file
+/// starts with, so the answer carries no information.
+fn varies(head: &[u8]) -> bool {
+    head.iter().any(|byte| *byte != head[0])
 }
 
 #[cfg(test)]
@@ -72,6 +89,14 @@ mod tests {
     #[test]
     fn the_first_range_is_never_reported() {
         assert_eq!(check(&head(), &head(), true), Verdict::Good);
+    }
+
+    #[test]
+    fn a_head_of_one_value_is_not_judged() {
+        // A file of zeros matches every chunk of it: comparing the head
+        // would give every range back and fetch the whole file twice.
+        let zeros = vec![0u8; HEAD_BYTES];
+        assert_eq!(check(&zeros, &zeros, false), Verdict::Good);
     }
 
     #[test]

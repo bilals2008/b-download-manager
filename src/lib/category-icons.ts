@@ -68,11 +68,13 @@ export const CATEGORY_PALETTES: Record<CategoryPaletteId, CategoryPalette> = {
   },
 };
 
-/** The picker's order: the six palettes the theme already draws. */
+/**
+ * The picker's order. Purple stays in the palette map so a category that
+ * already uses it keeps its colour, but it is no longer offered as a choice.
+ */
 export const CATEGORY_PALETTE_IDS: CategoryPaletteId[] = [
   "amber",
   "red",
-  "purple",
   "blue",
   "green",
   "silver",
@@ -151,7 +153,7 @@ export const DEFAULT_CUSTOM_COLOR = "#3f7bd9";
 export const BUILTIN_ICONS: Record<string, CategoryIcon> = {
   General: { glyph: "page", palette: "amber" },
   Video: { glyph: "video", palette: "red" },
-  Music: { glyph: "music", palette: "purple" },
+  Music: { glyph: "music", palette: "blue" },
   Documents: { glyph: "document", palette: "blue" },
   Programs: { glyph: "program", palette: "green" },
   Games: { glyph: "game", palette: "silver" },
@@ -159,11 +161,30 @@ export const BUILTIN_ICONS: Record<string, CategoryIcon> = {
   Other: { glyph: "ellipsis", palette: "silver" },
 };
 
+/**
+ * The drawings a category is most likely to want, first in the picker. They
+ * are suggestions, not a restriction: the full set stays one click away.
+ */
+const SUGGESTED_GLYPHS: Record<string, CategoryGlyphId[]> = {
+  General: ["folder", "page", "box", "star"],
+  Video: ["video", "image", "cloud", "folder"],
+  Music: ["music", "video", "cloud", "folder"],
+  Documents: ["document", "page", "book", "code"],
+  Programs: ["program", "code", "box", "globe"],
+  Games: ["game", "box", "star", "program"],
+  Compressed: ["archive", "box", "folder", "cloud"],
+  Other: ["ellipsis", "folder", "star", "box"],
+};
+
+/** Suggested drawings for a category, with a plain set for a user-made one. */
+export function suggestedCategoryGlyphs(name: string): CategoryGlyphId[] {
+  return SUGGESTED_GLYPHS[name] ?? ["folder", "page", "star", "box"];
+}
+
 /** Palettes a category the user made borrows from, in picker order. */
 const CUSTOM_PALETTES: CategoryPaletteId[] = [
   "blue",
   "green",
-  "purple",
   "amber",
   "red",
   "silver",

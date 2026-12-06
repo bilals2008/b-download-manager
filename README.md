@@ -34,7 +34,7 @@ No account · no cloud · no telemetry
 
 B Download Manager splits a file across multiple connections, writes each byte range to its own part file, and joins them when the last range lands. A crash-safe manifest records every finished range, so pausing, closing the app or losing power never costs you the bytes already on disk — the next run continues from exactly where it stopped.
 
-Around that engine sits a full download workstation: torrent and video capture, a Firefox add-on that hands links straight to the app, a queue that runs on your schedule, and ten themes that repaint every window at once.
+Around that engine sits a full download workstation: torrent and video capture, a browser extension that hands links straight to the app, a queue that runs on your schedule, and sixteen themes that repaint every window at once.
 
 ## Download
 
@@ -48,7 +48,7 @@ Grab the newest build from [**GitHub Releases**](https://github.com/bilals2008/b
 
 Installed apps update themselves in place: releases are signed, and the in-app updater verifies every signature before applying an update.
 
-**Browser hand-off:** the [Firefox add-on](https://addons.mozilla.org/en-US/firefox/addon/b-download-manager/) is published on AMO. Chrome, Edge and Brave are on the way. The extension sends links, pictures and videos to the app over a loopback bridge on the same computer — Settings owns the capture switch, the file types and the site list.
+**Browser hand-off:** the [Firefox add-on](https://addons.mozilla.org/en-US/firefox/addon/b-download-manager/) is published on AMO. The same extension is built from this repository for Chrome, Edge, Brave, Opera, Vivaldi (Chromium) and Safari — see the [installation guide](https://b-download-manager.vercel.app/installation/#browser-extension). It sends links, pictures and videos to the app over a loopback bridge on the same computer; Settings owns the capture switch, the file types and the site list.
 
 ## Features
 
@@ -83,9 +83,9 @@ Installed apps update themselves in place: releases are signed, and the in-app u
 - Encrypted DNS or NextDNS, per-adapter binding (Wi-Fi or Ethernet), live server and ping on every transfer
 
 **Desktop fit**
-- Ten themes plus Auto, following the system — one pick repaints every window, tray and browser panel included
+- Sixteen themes plus Auto, following the system — one pick repaints every window, tray and browser panel included
 - English, French, German and Arabic, with a fully mirrored right-to-left layout
-- Toolbar packs, system tray with three mark styles, remembered window state
+- Nine built-in toolbar styles plus custom packs, a tray icon that follows the app's appearance, remembered window state
 - An in-app What's New after each update, reopenable any time from Settings or Help
 
 ## Run from source
@@ -144,6 +144,7 @@ CI runs the same commands on every pull request, adds a Windows leg for the `cfg
 | [WHATS_NEW.md](WHATS_NEW.md) | Reader-facing release notes, newest first |
 | [CHANGELOG.md](CHANGELOG.md) | Full change history |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Project layout, conventions and daily workflow |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Download benchmarks: how to run them and what they found |
 | [docs/RELEASES.md](docs/RELEASES.md) | Release, installer, signing and update procedure |
 | [docs/TOOLBARS.md](docs/TOOLBARS.md) | Toolbar pack format |
 | [docs/SITE-GRABBER.md](docs/SITE-GRABBER.md) | Site Grabber behaviour and filters |

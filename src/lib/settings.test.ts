@@ -5,6 +5,7 @@ import {
   initialTheme,
   loadSettings,
   saveSettings,
+  type Settings,
 } from "@/lib/settings";
 
 function preferLight(light: boolean) {
@@ -62,5 +63,23 @@ describe("the first open", () => {
     saveSettings({ ...DEFAULT_SETTINGS, theme: "graphite" });
     preferLight(true);
     expect(loadSettings().theme).toBe("graphite");
+  });
+
+  it("keeps the dialog size and the folder choice, falling back on junk", () => {
+    window.localStorage.clear();
+    expect(loadSettings().dialogSize).toBe("medium");
+    expect(loadSettings().multiItemFolder).toBe(true);
+    saveSettings({
+      ...DEFAULT_SETTINGS,
+      dialogSize: "xlg",
+      multiItemFolder: false,
+    });
+    expect(loadSettings().dialogSize).toBe("xlg");
+    expect(loadSettings().multiItemFolder).toBe(false);
+    saveSettings({
+      ...DEFAULT_SETTINGS,
+      dialogSize: "huge" as Settings["dialogSize"],
+    });
+    expect(loadSettings().dialogSize).toBe("medium");
   });
 });

@@ -322,6 +322,30 @@ async function thawDownload(id) {
   });
 }
 
+/**
+ * Take a cancelled copy out of the browser's download list.
+ *
+ * The browser refuses to erase a download that is still in progress, so the
+ * cancel has to settle first. Without this the row the app took over stays in
+ * the list for good, reading "Cancelled", as if the download had failed.
+ */
+async function eraseWhenSettled(id) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    let item;
+    try {
+      [item] = await browser.downloads.search({ id });
+    } catch {
+      return;
+    }
+    if (!item) return;
+    if (item.state !== "in_progress") {
+      await browser.downloads.erase({ id }).catch(() => {});
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 browser.downloads.onCreated.addListener(async (item) => {
   if (!item || handedOver.has(item.id)) return;
   handedOver.add(item.id);
@@ -351,7 +375,7 @@ browser.downloads.onCreated.addListener(async (item) => {
   }
 
   await browser.downloads.cancel(item.id).catch(() => {});
-  await browser.downloads.erase({ id: item.id }).catch(() => {});
+  await eraseWhenSettled(item.id);
 });
 
 /* ------------------------------------------------------- the video button */

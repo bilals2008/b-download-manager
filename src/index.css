@@ -562,6 +562,9 @@
   */
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
 
+  /* A modal rises a few pixels as it opens. */
+  --animate-dialog-in: dialog-in 130ms ease-out;
+
   /* The connection details step into the room the window grows for them. */
   --animate-details-in: details-in 180ms ease-out;
 
@@ -654,6 +657,18 @@
   }
   100% {
     transform: translateX(410%);
+  }
+}
+
+/* A dialog settles into place instead of appearing all at once. */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

@@ -107,6 +107,7 @@ export function useStartPath({ setState, forget }: StartDeps) {
       url: input.url,
       dest,
       connections,
+      size: input.size ?? null,
       referer: input.referer,
       queue: input.queue,
       category: input.category,
