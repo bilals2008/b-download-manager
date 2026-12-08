@@ -89,6 +89,17 @@ fn conversion(
 /// byte moves. The wait has a limit; past it the row says what happened.
 const GATE_WAIT: Duration = Duration::from_secs(30);
 
+/// How long a run waits in total for the attempt it replaced to let go of the
+/// track files.
+///
+/// The attempt is also told to stop, so it usually lets go in a moment. This
+/// bound exists so a task wedged on something the stop cannot reach — a read
+/// the operating system never returns, a helper program that will not exit —
+/// is reported instead of waited on for good. It is generous because waiting
+/// costs nothing: the run is idle, the row says it is waiting, and the moment
+/// the old attempt ends this one starts from the bytes on disk.
+const GATE_LIMIT: Duration = Duration::from_secs(300);
+
 /// Take the gate every run of one job shares, or give up and say why.
 ///
 async fn hold_gate(
@@ -97,23 +108,40 @@ async fn hold_gate(
     epoch: u64,
     gate: Arc<tokio::sync::Mutex<()>>,
 ) -> Option<tokio::sync::OwnedMutexGuard<()>> {
-    match tokio::time::timeout(GATE_WAIT, gate.lock_owned()).await {
-        Ok(guard) => Some(guard),
-        Err(_) => {
-            let state = app.state::<AppState>();
-            state.update_media_job_epoch(id, epoch, |job| {
-                job.downloading = false;
-                job.error = Some(
-                    "the stopped attempt is still closing. Try Resume again in a moment."
-                        .to_string(),
-                );
-                job.stage = Some("Failed".to_string());
-            });
-            state.save_media_index();
-            // The slot this run held goes back to the queue, the way a start
-            // that could not begin gives it back.
-            super::queued::finished(app, id, epoch);
-            None
+    let deadline = tokio::time::Instant::now() + GATE_LIMIT;
+    loop {
+        match tokio::time::timeout(GATE_WAIT, gate.clone().lock_owned()).await {
+            Ok(guard) => return Some(guard),
+            Err(_) => {
+                // The attempt this run replaced is still closing. Turning the
+                // row into a failure here is what made Resume look broken: the
+                // click was refused while the only thing in the way was a run
+                // that was already stopping, and the bytes on disk were kept
+                // for a resume the reader was never given. The row says it is
+                // waiting, and the wait goes on.
+                let state = app.state::<AppState>();
+                state.update_media_job_epoch(id, epoch, |job| {
+                    job.downloading = true;
+                    job.error = None;
+                    job.stage = Some("Resuming".to_string());
+                });
+                state.save_media_index();
+                if tokio::time::Instant::now() >= deadline {
+                    state.update_media_job_epoch(id, epoch, |job| {
+                        job.downloading = false;
+                        job.error = Some(
+                            "the stopped attempt did not close. Stop the download, then start it again."
+                                .to_string(),
+                        );
+                        job.stage = Some("Failed".to_string());
+                    });
+                    state.save_media_index();
+                    // The slot this run held goes back to the queue, the way a
+                    // start that could not begin gives it back.
+                    super::queued::finished(app, id, epoch);
+                    return None;
+                }
+            }
         }
     }
 }

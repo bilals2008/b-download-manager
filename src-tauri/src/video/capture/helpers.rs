@@ -59,6 +59,28 @@ pub(crate) fn infer_kind(hint: MediaKindHint, url: &str) -> MediaKindHint {
     MediaKindHint::Auto
 }
 
+/// A stable name for a plain file that the provider did not name.
+///
+/// Every file the manifest tables do not describe used to be called `file`.
+/// Two different files from one page then looked like one track to the merge
+/// in `parsing`, which dropped the second as a duplicate — so the row the
+/// reader clicked could be answered with another video's bytes. The identity
+/// is the file's own path, hashed: the query a CDN signs is left out, because
+/// it changes on every refresh while the file does not, and the path is where
+/// a provider puts the file it serves.
+pub(super) fn file_identity(url: &str) -> String {
+    let path = Url::parse(url)
+        .map(|url| url.path().to_string())
+        .unwrap_or_else(|_| url.to_string());
+    // FNV-1a: a short, stable name with no dependency, used for identity only.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in path.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("file-{hash:016x}")
+}
+
 pub(super) fn looks_like_mpd(text: &str) -> bool {
     text.trim_start().starts_with("<?xml") || text.contains("<MPD")
 }

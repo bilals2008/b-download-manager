@@ -5,8 +5,8 @@ use tauri::{AppHandle, Manager};
 use crate::state::AppState;
 
 use super::helpers::{
-    file_container, infer_kind, is_audio, looks_like_mpd, refused_content_type, title_of,
-    youtube_params,
+    file_container, file_identity, infer_kind, is_audio, looks_like_mpd, refused_content_type,
+    title_of, youtube_params,
 };
 use super::{MediaJob, MediaKindHint, MediaState};
 use crate::video::{lease, FileTrack, SourcePlan};
@@ -279,10 +279,13 @@ pub(super) async fn parse_file(job: &MediaJob) -> Result<(Manifest, SourcePlan),
             MediaKind::Muxed
         }
     });
+    // A provider that names the file (an itag, a representation id) is
+    // believed. Any other file is named after itself, so two files from one
+    // page can never be taken for one another.
     let id = params
         .itag
         .map(|itag| itag.to_string())
-        .unwrap_or_else(|| "file".to_string());
+        .unwrap_or_else(|| file_identity(&probe.url));
     let mut format = Format::new(id, kind, container);
     format.height = described.and_then(|itag| itag.height);
     format.fps = described.and_then(|itag| itag.fps);

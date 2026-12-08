@@ -30,6 +30,8 @@ pub use dns::{
 pub use pac::{PacError, ProxyRoute};
 pub use resolver::{test as test_resolver, Dns};
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 /// Whether a host is this computer: a connection to it never leaves, so it
@@ -133,6 +135,22 @@ impl Clients {
     }
 }
 
+/// How long the connect phase may take before the connection is given up.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How long a connection may stay silent, in the middle of a body, before it
+/// is given up.
+///
+/// This is the deadline that makes a stopped download stop. Nothing else does:
+/// a read on a server that has gone quiet (a throttled stream, a stale CDN
+/// edge, a connection the other end forgot) never returns, so the task that
+/// holds the download is never released. A paused video download then keeps
+/// its job's gate for good, and every Resume behind it waits for a task that
+/// will never end — the row says "Downloading" and no byte moves. The timeout
+/// applies to one read and resets after a successful one, so a long transfer
+/// on a slow link is unaffected: only silence is refused.
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+
 /// The builder every outbound HTTP client in the application starts from.
 ///
 /// This is the one place a client is given the reader's network choices: the
@@ -152,12 +170,17 @@ impl Clients {
 ///
 /// A chosen adapter that is gone refuses the client: that is the kill
 /// switch, and it fails closed.
+///
+/// Every client built here also has a connection deadline and a read
+/// deadline: see [`CONNECT_TIMEOUT`] and [`READ_TIMEOUT`].
 pub fn client_builder(
     target: Option<&str>,
     proxy: Option<&str>,
     dns: Option<&std::sync::Arc<resolver::Dns>>,
 ) -> Result<reqwest::ClientBuilder, String> {
-    let mut builder = reqwest::Client::builder();
+    let mut builder = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT);
     if let Some(proxy) = proxy.map(str::trim).filter(|proxy| !proxy.is_empty()) {
         let proxy = reqwest::Proxy::all(proxy)
             .map_err(|error| format!("the proxy address is not usable: {error}"))?;

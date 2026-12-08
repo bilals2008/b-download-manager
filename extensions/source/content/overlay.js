@@ -553,18 +553,25 @@
     const direct = bdmSourcesFor(video);
     // A page that names complete files (Facebook HD/SD) lists those, not the
     // fragments its player requested: the fragments are not qualities and
-    // their rows all look the same.
-    const fullFiles =
-      typeof bdmPageSources === "function"
-        ? bdmPageSources()
-            .filter((source) => source.fullFile)
-            .map((source) => source.url)
-        : [];
+    // their rows all look the same. They are the files of *this* video: a page
+    // can hold several, and another one's address must never be offered under
+    // this picture — that is how a click on one video downloaded a different
+    // one.
+    const choice =
+      typeof bdmVideoFileChoice === "function"
+        ? bdmVideoFileChoice(video)
+        : { files: [], ambiguous: false };
+    const fullFiles = choice.files;
+    // The video's own files, the file its element names, or the page's
+    // requests — never the page's files when the page could not say which
+    // video is on screen: on a feed those belong to another video.
     const sources = fullFiles.length
       ? fullFiles
       : direct.length
         ? direct
-        : bdmCapturedSources();
+        : choice.ambiguous
+          ? []
+          : bdmCapturedSources();
     // A YouTube page always offers its button: the application reads the video
     // from the page itself, so a plain address is not needed first.
     if (!sources.length && !bdmOverlayYoutube()) {
@@ -610,8 +617,8 @@
       bdmPageSourceIsFullFile(first);
     const name =
       fullFile || bdmIsCapturedMedia(first)
-        ? bdmPageName()
-        : bdmNameFromUrl(first) || bdmPageName();
+        ? bdmVideoTitle(state.video)
+        : bdmNameFromUrl(first) || bdmVideoTitle(state.video);
     state.ui.title.textContent = name;
     state.ui.fab.setAttribute("aria-label", `Download ${name} with B Download Manager`);
     state.ui.fab.title = `Download ${name}`;
@@ -748,7 +755,7 @@
   function setQualityError(message) {
     state.qualityView = {
       state: "failed",
-      title: bdmPageName(),
+      title: bdmVideoTitle(state.video),
       formats: [],
       pairs: [],
       preferred: null,
@@ -775,7 +782,7 @@
     state.qualitySignature = "";
     state.qualityView = {
       state: "parsing",
-      title: bdmPageName(),
+      title: bdmVideoTitle(state.video),
       formats: [],
       pairs: [],
       preferred: null,
@@ -805,8 +812,8 @@
           type: "bdm:media",
           payload: {
             manifestUrl: target,
-            pageUrl: location.href,
-            title: bdmPageName(),
+            pageUrl: bdmVideoPageUrl(state.video) || location.href,
+            title: bdmVideoTitle(state.video),
             referer: location.href,
             kind: bdmIsManifestUrl(target) ? bdmManifestKind(target) : "file",
             presentation: "inline",
@@ -1024,13 +1031,13 @@
     const view = state.qualityView;
 
     if (!view || view.state === "parsing") {
-      if (state.ui.title) state.ui.title.textContent = bdmPageName();
+      if (state.ui.title) state.ui.title.textContent = bdmVideoTitle(state.video);
       list.append(qualityMessage("Reading the qualities…"));
       return;
     }
 
     if (state.ui.title) {
-      state.ui.title.textContent = view.title || bdmPageName();
+      state.ui.title.textContent = view.title || bdmVideoTitle(state.video);
     }
 
     if (view.cookiesOffered && !view.cookieConsent) {
@@ -1162,7 +1169,7 @@
           audio: row.audio,
           // The title alone names the file: the quality a page lists is
           // not part of the title a reader looks for.
-          name: state.qualityView.title || bdmPageName(),
+          name: state.qualityView.title || bdmVideoTitle(state.video),
           subtitle: state.captionSelected || null,
         },
       });
@@ -1326,8 +1333,8 @@
           type: "bdm:media",
           payload: {
             manifestUrl: url,
-            pageUrl: location.href,
-            title: bdmPageName(),
+            pageUrl: bdmVideoPageUrl(state.video) || location.href,
+            title: bdmVideoTitle(state.video),
             referer: location.href,
             kind: bdmManifestKind(url),
           },
@@ -1380,8 +1387,8 @@
             type: "bdm:media",
             payload: {
               manifestUrl: target,
-              pageUrl: location.href,
-              title: bdmPageName(),
+              pageUrl: bdmVideoPageUrl(state.video) || location.href,
+              title: bdmVideoTitle(state.video),
               referer: location.href,
               kind: bdmIsManifestUrl(target) ? bdmManifestKind(target) : "file",
             },
@@ -1587,7 +1594,7 @@
         mode: "ask",
         payload: {
           url,
-          name: bdmMediaFileName(url, bdmPageName()),
+          name: bdmMediaFileName(url, bdmVideoTitle(state.video)),
           referer: location.href,
         },
       });

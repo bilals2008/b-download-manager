@@ -345,12 +345,33 @@ function bdmSiteIs(host, name) {
 }
 
 /** Both labels of one address: a plain copy does not outrank its HD one. */
-function bdmAddPageSource(found, url, label, fullFile) {
+function bdmAddPageSource(found, url, label, fullFile, videoId) {
   if (!/^https?:\/\//i.test(url)) return;
   const rank = label === "HD" ? 3 : label === "Video" ? 2 : 1;
   const previous = found.get(url);
   if (previous && previous.rank >= rank) return;
-  found.set(url, { url, label, fullFile, rank });
+  found.set(url, { url, label, fullFile, rank, videoId: videoId || "" });
+}
+
+/** How far back from an address the video it belongs to is named. */
+const BDM_VIDEO_ID_WINDOW = 20000;
+
+/**
+ * The video an address found at `at` belongs to, or "".
+ *
+ * A Facebook page keeps one JSON object per video, and the object names its
+ * video before it names its files. The nearest name before the address is
+ * therefore the video that address plays. A feed holds several of these
+ * objects, which is why the address alone cannot say whose file it is.
+ */
+function bdmVideoIdBefore(text, at) {
+  const from = Math.max(0, at - BDM_VIDEO_ID_WINDOW);
+  const windowText = text.slice(from, at);
+  const pattern = /"video_id"\s*:\s*"?(\d+)"?/g;
+  let id = "";
+  let match;
+  while ((match = pattern.exec(windowText))) id = match[1];
+  return id;
 }
 
 const FACEBOOK_FIELDS = [
@@ -379,20 +400,123 @@ function bdmFacebookSources(scripts) {
         const url = bdmUnescapeJsonString(match[1]).replace(/&amp;/g, "&");
         // A progressive address is a whole MP4, not a piece of a stream.
         if (!/\.mp4(?:[?#]|$)/i.test(url)) continue;
-        bdmAddPageSource(found, url, label, true);
+        bdmAddPageSource(found, url, label, true, bdmVideoIdBefore(text, match.index));
       }
     }
   }
   // Facebook often repeats one address per byte range, all under the same
-  // field. One row per quality is the useful list: the largest field it named
-  // (HD), then the plain file, then SD.
-  const byLabel = new Map();
+  // field. One row per video and quality is the useful list: the largest field
+  // it named (HD), then the plain file, then SD. Two videos on one page keep
+  // their own rows, so a page-wide first match can never stand in for the
+  // video the reader is looking at.
+  const byVideo = new Map();
   for (const source of found.values()) {
-    if (!byLabel.has(source.label)) {
-      byLabel.set(source.label, source);
+    const key = `${source.videoId}|${source.label}`;
+    if (!byVideo.has(key)) {
+      byVideo.set(key, source);
     }
   }
-  return [...byLabel.values()];
+  return [...byVideo.values()];
+}
+
+/** The id of the video this page is showing, when its address names one. */
+function bdmPageVideoId() {
+  const href = String(location.href || "");
+  const patterns = [
+    /[?&]v=(\d+)/,
+    /\/reel\/(\d+)/,
+    /\/videos\/(?:[^/?#]+\/)?(\d+)/,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(href);
+    if (match) return match[1];
+  }
+  return "";
+}
+
+/** The id of the video this element shows, or "" when nothing says it. */
+function bdmVideoId(video) {
+  const pageId = bdmPageVideoId();
+  if (pageId) return pageId;
+  const own = bdmVideoFullFiles(video)[0];
+  const source = bdmPageSources().find((entry) => entry.url === own);
+  return source?.videoId || "";
+}
+
+/**
+ * The address of one video, rather than of the page it is shown on.
+ *
+ * The application groups a page's files into one quality list by the page
+ * address it is given. A feed's address names no video, so two videos watched
+ * one after another in the same feed used to land in one list; the address of
+ * the video itself keeps them apart, and the list the reader sees is always
+ * about the video they are looking at.
+ */
+function bdmVideoPageUrl(video) {
+  const host = String(location.hostname || "").toLowerCase();
+  if (!bdmSiteIs(host, "facebook.com") && !bdmSiteIs(host, "fb.watch")) return "";
+  const id = bdmVideoId(video);
+  return id ? `https://www.facebook.com/watch/?v=${id}` : "";
+}
+
+/**
+ * The complete files of one video element, and whether the page says which.
+ *
+ * A page that shows one video at a time (a watch page) says which video it is
+ * in its own address, so the files that carry another video's id are never
+ * offered. A feed page names no video, and its scripts can hold the files of
+ * every video the reader scrolled past: there the file the player actually
+ * asked for is the picture on screen only when the page has no other video to
+ * confuse it with — a feed's autoplay fetches a file the pointer may not be
+ * on. When nothing says which video is on screen and the page holds more than
+ * one, nothing is offered
+ * (`ambiguous`) rather than another video's file — a download the reader did
+ * not ask for is worse than a button that says nothing. `ambiguous` is what
+ * stops the caller falling back to the page's files, or to the player's
+ * requests, which on such a page are another video's too.
+ */
+function bdmVideoFileChoice(video) {
+  const files = (list) => list.map((source) => source.url);
+  const all = bdmPageSources().filter((source) => source.fullFile);
+  if (!all.length) return { files: [], ambiguous: false };
+
+  // The page's own address names the video it is showing.
+  const pageId = bdmPageVideoId();
+  if (pageId) {
+    const own = all.filter((source) => source.videoId === pageId);
+    if (own.length) return { files: files(own), ambiguous: false };
+  }
+
+  // The files the player asked for. The requests are page-wide, not the
+  // pointer's: on a feed the one the player fetched is often the video that
+  // autoplayed under the reader's scroll, not the post they are pointing at.
+  // Two videos' requests in one page leave nothing that says which of them is
+  // on screen.
+  const played =
+    typeof bdmPlayedMediaUrls === "function" ? bdmPlayedMediaUrls() : [];
+  const asked = all.filter((source) => played.includes(source.url));
+  const named = new Set(all.map((source) => source.videoId).filter(Boolean));
+  if (new Set(asked.map((source) => source.videoId)).size > 1) {
+    return { files: [], ambiguous: true };
+  }
+  // One video's file was fetched, but a page that names several videos can
+  // still be showing another one: only a page with a single video is settled
+  // by what the player asked for.
+  if (asked.length && named.size <= 1) {
+    return { files: files(asked), ambiguous: false };
+  }
+
+  // Nothing ties a file to this video, and the page holds more than one: no
+  // answer is better than another video's file.
+  if (named.size > 1) {
+    return { files: [], ambiguous: true };
+  }
+  return { files: files(all), ambiguous: false };
+}
+
+/** The complete files of one video, without the reason for an empty answer. */
+function bdmVideoFullFiles(video) {
+  return bdmVideoFileChoice(video).files;
 }
 
 /** The object after `marker =`, with nested braces and strings read correctly. */

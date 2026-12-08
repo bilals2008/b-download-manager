@@ -752,6 +752,22 @@ mod tests {
         assert!(refused_content_type("application/x-mpegURL").is_none());
     }
 
+    /// Two plain files from one page must never share an identity: the merge
+    /// that builds one quality list treats a repeated id as the same track,
+    /// so a page holding two videos could answer with the wrong one.
+    #[test]
+    fn two_plain_files_from_one_page_are_two_tracks() {
+        let hd = file_identity("https://video.example.fbcdn.net/v/hd.mp4?efg=1");
+        let sd = file_identity("https://video.example.fbcdn.net/v/sd.mp4?efg=1");
+        assert_ne!(hd, sd, "two files are two tracks");
+        assert_eq!(
+            hd,
+            file_identity("https://video.example.fbcdn.net/v/hd.mp4?efg=2"),
+            "a renewed signature is the same file"
+        );
+        assert!(hd.starts_with("file-"), "{hd}");
+    }
+
     #[test]
     fn a_title_is_one_line_and_bounded() {
         let title = clean_title("  My film - YouTube  ");

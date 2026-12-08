@@ -247,6 +247,30 @@ impl MediaJob {
         }
     }
 
+    /// The name the row, the panel and the saved file carry.
+    ///
+    /// The manifest's own title wins, because it is what the video calls
+    /// itself. A manifest that names nothing — a plain progressive file, a DASH
+    /// stream whose `Title` element is empty — leaves the page's title, which
+    /// is the only name the video has on sites like Facebook. Reading the
+    /// manifest alone showed an empty heading there, and saved the file under
+    /// the fallback name instead of the video's.
+    fn display_title(&self, manifest: &Manifest) -> String {
+        for name in [
+            manifest.title.trim(),
+            self.title.trim(),
+            self.planned
+                .as_ref()
+                .map(|planned| planned.name.trim())
+                .unwrap_or(""),
+        ] {
+            if !name.is_empty() {
+                return name.to_string();
+            }
+        }
+        String::new()
+    }
+
     /// The origin the forwarded headers belong to, when there is one.
     pub fn header_origin(&self) -> Option<&str> {
         (!self.header_origin.is_empty()).then_some(self.header_origin.as_str())
@@ -261,7 +285,7 @@ impl MediaJob {
             error: self.error.clone(),
             notice: self.notice.clone(),
             page_url: self.page_url.clone(),
-            title: manifest.title.clone(),
+            title: self.display_title(&manifest),
             duration: manifest.duration,
             formats: manifest.formats.clone(),
             pairs: manifest.pairs.clone(),
@@ -407,6 +431,42 @@ mod tests {
         assert!(view.error.is_none());
         assert!(view.preferred.is_none());
         assert!(!view.cookies_offered);
+    }
+
+    #[test]
+    fn a_manifest_without_a_title_keeps_the_pages_title() {
+        // Facebook's progressive files and its DASH streams carry no title of
+        // their own: the page's title is the video's only name.
+        let mut job = MediaJob::new(
+            8,
+            "https://www.facebook.com/watch/?v=1".to_string(),
+            "https://video.example.fbcdn.net/v/hd.mp4".to_string(),
+            MediaKindHint::File,
+            "The clip that was clicked".to_string(),
+            "https://www.facebook.com/watch/?v=1".to_string(),
+            Vec::new(),
+            None,
+        );
+        job.manifest = Some(empty_manifest());
+        assert_eq!(job.view().title, "The clip that was clicked");
+
+        // A manifest title is the video's own name and wins.
+        let mut named = empty_manifest();
+        named.title = "From the manifest".to_string();
+        job.manifest = Some(named);
+        assert_eq!(job.view().title, "From the manifest");
+
+        // With neither, the name the row was registered under is used.
+        job.manifest = Some(empty_manifest());
+        job.title = String::new();
+        job.planned = Some(PlannedDownload {
+            folder: String::new(),
+            name: "A list entry".to_string(),
+            max_height: None,
+            video: None,
+            audio: None,
+        });
+        assert_eq!(job.view().title, "A list entry");
     }
 
     #[test]

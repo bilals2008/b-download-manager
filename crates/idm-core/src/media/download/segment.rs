@@ -155,6 +155,12 @@ async fn fetch_whole(
     headers: &[(String, String)],
     shared: &SharedClients,
 ) -> Result<(), FetchFailure> {
+    // A segment of a track that was already stopped is not fetched at all.
+    // Opening a connection for it would keep the run alive past the stop, and
+    // the run is what a Resume waits behind.
+    if is_cancelled(control) {
+        return Err(FetchFailure::Cancelled);
+    }
     // The fragment's client comes from the track, so the connection this
     // fragment does not need to open is one the next fragment can use.
     let source = shared
@@ -171,6 +177,12 @@ async fn fetch_whole(
     )
     .map_err(FetchFailure::media)?;
 
+    // The run is claimed here, before the task that drives it exists. A stop
+    // that lands between this line and the driver's first poll covers the
+    // claim and the run gives itself up, instead of downloading a segment the
+    // reader has already paused. Claiming inside `downloader::run` left a gap
+    // in which a cancel reached a download that had no run to cancel yet.
+    let request = download.request_run();
     if let Some(control) = control {
         if !control.attach(&download) {
             return Err(FetchFailure::Cancelled);
@@ -181,7 +193,7 @@ async fn fetch_whole(
         state: state.clone(),
         sink: progress.clone(),
     });
-    downloader::run(reporter, limits.clone(), download.clone()).await;
+    downloader::run_claimed(reporter, limits.clone(), download.clone(), request).await;
 
     if let Some(control) = control {
         control.detach(&download);

@@ -21,11 +21,74 @@ const BDM_PAGE_MEDIA_LIMIT = 24;
 /** How many stream addresses a page remembers. */
 const BDM_CAPTURED_LIMIT = 12;
 
+/** Titles a site uses for its own frame rather than for the video. */
+const BDM_GENERIC_TITLES = [
+  /^facebook$/i,
+  /^watch$/i,
+  /log in or sign up/i,
+  /^youtube$/i,
+  /^video$/i,
+];
+
+/**
+ * The page's own name for the video, or "" when it names nothing.
+ *
+ * A site appends its own name to a video title ("My clip | Facebook",
+ * "My clip - YouTube"). What is left is the title, but only when it is the
+ * video's: a feed, a watch frame or a sign-in page carries the site's name
+ * instead, and saving a file under "Facebook" is how a download loses its
+ * title.
+ */
+function bdmPageTitle() {
+  let title = String(document.title || "");
+  for (const suffix of [" | Facebook", " - Facebook", " - YouTube"]) {
+    if (title.endsWith(suffix)) title = title.slice(0, -suffix.length);
+  }
+  title = title.replace(/\s+/g, " ").trim();
+  return BDM_GENERIC_TITLES.some((pattern) => pattern.test(title)) ? "" : title;
+}
+
 /** The page title, as a name for a stream the URL cannot name. */
 function bdmPageName() {
-  // YouTube appends its own name to every video title.
-  const title = String(document.title || "").replace(/ - YouTube$/, "").trim();
+  const title = bdmPageTitle();
   return title ? title.slice(0, 90) : "Video";
+}
+
+/**
+ * A video's own caption on a page that shows several videos at once.
+ *
+ * A feed names its videos in the post each one sits in, not in the document
+ * title: the post's message is the video's title as the reader sees it.
+ */
+function bdmVideoCaption(video) {
+  if (!video || typeof video.closest !== "function") return "";
+  const article = video.closest('[role="article"]') || video.closest("article");
+  const scope = article || video.parentElement;
+  if (!scope || typeof scope.querySelector !== "function") return "";
+  for (const selector of [
+    '[data-ad-preview="message"]',
+    '[data-testid="post_message"]',
+    "h1",
+    "h2",
+  ]) {
+    const node = scope.querySelector(selector);
+    const text = String(node?.textContent || "").replace(/\s+/g, " ").trim();
+    if (text) return text.slice(0, 90);
+  }
+  return "";
+}
+
+/**
+ * The name of the video the pointer is on.
+ *
+ * The post it sits in answers first, because that is the video's own name on a
+ * page with more than one; the page's title is the name of the only video on a
+ * page that has just one.
+ */
+function bdmVideoTitle(video) {
+  const caption = bdmVideoCaption(video);
+  if (caption) return caption;
+  return bdmPageName();
 }
 
 /** The addresses of one video or audio element that can be downloaded. */
@@ -99,6 +162,16 @@ function bdmCaptureSyncPage() {
   capturedPage = page;
   bdmResetMediaCapture();
   return true;
+}
+
+/** The complete files the player itself asked for. */
+function bdmPlayedMediaUrls() {
+  const files = [];
+  for (const entry of captured) {
+    const url = bdmFullMediaUrl(entry.url);
+    if (url && !files.includes(url)) files.push(url);
+  }
+  return files;
 }
 
 /** The whole-file address of every stream the page asked for. */

@@ -29,6 +29,7 @@ const CONTENT_SCRIPTS = [
   "lib/settings.js",
   "lib/icons.js",
   "content/page-media.js",
+  "content/page-sources.js",
   "content/video-registry.js",
   "content/overlay-style.js",
   "content/overlay.js",
@@ -724,6 +725,71 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.equal(after, before, "no download polling is started by the overlay");
 
   page.close();
+}
+
+/* ------------------------------------ an ambiguous Facebook feed stays quiet */
+
+/*
+  A feed holds several videos. When nothing on the page says which one the
+  pointer is on, the page's files belong to other videos: the button must not
+  offer them, and it must not fall back to the addresses the page's player
+  requested either. Silence is the answer; the reader points at the video they
+  mean.
+*/
+{
+  const page = await startPage({
+    url: "https://www.facebook.com/",
+    seed: ["https://video.example.fbcdn.net/b-hd.mp4?efg=2"],
+  });
+  // Two videos, each with its own complete files, and no `v=` in the address.
+  page.dom.document.scripts = [
+    {
+      textContent: `,{"video_id":"11","playable_url":"https://video.example.fbcdn.net/a-sd.mp4?efg=1","playable_url_quality_hd":"https://video.example.fbcdn.net/a-hd.mp4?efg=1"}`,
+    },
+    {
+      textContent: `,{"video_id":"22","playable_url":"https://video.example.fbcdn.net/b-sd.mp4?efg=2","playable_url_quality_hd":"https://video.example.fbcdn.net/b-hd.mp4?efg=2"}`,
+    },
+  ];
+  const first = filePage(page.dom, "blob:https://www.facebook.com/first");
+  const second = filePage(page.dom, "blob:https://www.facebook.com/second");
+  await page.dom.settle();
+
+  page.hover(first, 200, 200);
+  await page.dom.settle();
+  assert.equal(
+    page.host(),
+    null,
+    "a feed that cannot tell which video is under the pointer offers no button",
+  );
+  assert.equal(
+    page.dom.calls.filter((message) => message.type === "bdm:media").length,
+    0,
+    "and no other video's file reaches the application",
+  );
+
+  page.hover(second, 300, 300);
+  await page.dom.settle();
+  assert.equal(page.host(), null, "the second video of the feed is quiet too");
+
+  // The same page once it names one video: the button is back, so the check
+  // above is about the ambiguity and not about Facebook pages in general.
+  const named = await startPage({
+    url: "https://www.facebook.com/",
+    seed: ["https://video.example.fbcdn.net/a-hd.mp4?efg=1"],
+  });
+  named.dom.document.scripts = [
+    {
+      textContent: `,{"video_id":"11","playable_url":"https://video.example.fbcdn.net/a-sd.mp4?efg=1","playable_url_quality_hd":"https://video.example.fbcdn.net/a-hd.mp4?efg=1"}`,
+    },
+  ];
+  const only = filePage(named.dom, "blob:https://www.facebook.com/only");
+  await named.dom.settle();
+  named.hover(only, 200, 200);
+  await named.dom.settle();
+  assert.ok(named.host(), "one video on the page still offers its files");
+
+  page.close();
+  named.close();
 }
 
 console.log("overlay: all checks pass");
