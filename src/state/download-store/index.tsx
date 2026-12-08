@@ -13,6 +13,7 @@ import type { BatchAsking } from "@/lib/conflict";
 import { canStartVideo, isFinished } from "@/lib/downloads";
 import { describeError, isDesktop } from "@/lib/errors";
 import { nextMatch } from "@/lib/find";
+import { loadListView, saveListView } from "@/lib/list-view";
 import {
   cancelDownload,
   listDownloads,
@@ -68,22 +69,42 @@ export function useDownloads(): DownloadStore {
 }
 
 export function DownloadProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<WorkspaceState>(() => ({
-    downloads: [],
-    filter: "all",
-    statusFilter: "all",
-    filterPath: null,
-    selected: [],
-    anchor: null,
-    cursor: null,
-    pendingDelete: null,
-    sort: { key: "order", dir: "asc" },
-    find: "",
-    findOpen: false,
-    matchId: null,
-  }));
+  const [state, setState] = useState<WorkspaceState>(() => {
+    // The list opens where the last window left it: the section and the status
+    // the reader was looking at, not "All Downloads" every time.
+    const view = loadListView();
+    return {
+      downloads: [],
+      filter: view.filter,
+      statusFilter: view.statusFilter,
+      filterPath: null,
+      selected: [],
+      anchor: null,
+      cursor: null,
+      pendingDelete: null,
+      sort: { key: "order", dir: "asc" },
+      find: "",
+      findOpen: false,
+      matchId: null,
+    };
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * The view as it was chosen, kept in step with the handlers rather than with
+   * the render.
+   *
+   * Two choices can be made in one click — "Show all downloads" sets the
+   * section and the status together — and a saved value read from the last
+   * render would put the section the reader just left back. This holds the
+   * choices the moment they are made, so the second one saves both.
+   */
+  const chosenView = useRef({ filter: state.filter, statusFilter: state.statusFilter });
+  const keepView = (next: Partial<typeof chosenView.current>) => {
+    chosenView.current = { ...chosenView.current, ...next };
+    saveListView(chosenView.current);
+  };
 
   /** A media row the reader removed stays gone for the session. */
   const dismissedMedia = useRef(new Set<string>());
@@ -322,7 +343,8 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
     categories,
     filter: state.filter,
     statusFilter: state.statusFilter,
-    setStatusFilter: (statusFilter) =>
+    setStatusFilter: (statusFilter) => {
+      keepView({ statusFilter });
       setState((current) => ({
         ...current,
         statusFilter,
@@ -334,7 +356,8 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
             statusFilter,
           ).some((item) => item.id === id),
         ),
-      })),
+      }));
+    },
     addCategory,
     updateCategory,
     removeCategory,
@@ -362,7 +385,8 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
     dismissError: () => setError(null),
     reportError: (message: string) => setError(message),
     reload,
-    setFilter: (filter) =>
+    setFilter: (filter) => {
+      keepView({ filter });
       setState((current) => ({
         ...current,
         filter,
@@ -375,8 +399,12 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
             current.statusFilter,
           ).some((item) => item.id === id),
         ),
-      })),
-    setFolder: (category, path) =>
+      }));
+    },
+    setFolder: (category, path) => {
+      // A folder is a place inside a section, not a section of its own: the
+      // section is what comes back, with all of its folders.
+      keepView({ filter: category });
       setState((current) => ({
         ...current,
         filter: category,
@@ -389,7 +417,8 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
             current.statusFilter,
           ).some((item) => item.id === id),
         ),
-      })),
+      }));
+    },
     selectRow: (id, mode) =>
       setState((current) => {
         if (mode === "replace") {
