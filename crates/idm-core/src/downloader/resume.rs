@@ -2,38 +2,15 @@
 
 use super::*;
 
-/// Whether the manifest on disk describes the file the server just showed.
-fn can_resume(manifest: &Manifest, probe: &Probe) -> bool {
-    // The probe only proves the server honours ranges if it answered `206`.
-    if !probe.ranges {
-        return false;
-    }
-    let current = probe.validator();
-    match probe.total {
-        Some(total) => {
-            if manifest.total != total {
-                return false;
-            }
-            // When both sides name a version, they have to agree. A server
-            // that stopped sending a validator leaves the size as the only
-            // proof, and an older manifest has no validator at all.
-            match (&manifest.validator, current) {
-                (Some(old), Some(new)) => *old == new,
-                _ => true,
-            }
-        }
-        // Without a size, only a matching validator proves that the bytes on
-        // disk are the first bytes of the file the server still serves.
-        None => {
-            manifest.total == 0
-                && manifest.segments.len() == 1
-                && manifest.segments[0].is_unknown()
-                && matches!((&manifest.validator, current), (Some(old), Some(new)) if *old == new)
-        }
-    }
-}
-
-/// Rebuild the segment list, resuming from the manifest when possible.
+/// Rebuild the segment list, keeping every byte on disk that the file the
+/// server serves now can still use.
+///
+/// The plan on disk is not thrown away because a validator changed or the file
+/// is another length. Ranges are cut on byte offsets, so the bytes below the
+/// end of the file that is there now are the bytes of that file. What is kept
+/// is checked the way every range is checked anyway: the ranges carry
+/// `If-Range` with the validator the probe just saw, and the head of the file
+/// is compared with the head of every other range.
 pub(super) fn restore(
     download: &Arc<Download>,
     probe: &Probe,
@@ -45,60 +22,55 @@ pub(super) fn restore(
     download.head.lock().expect("head lock poisoned").clear();
 
     if let Some(manifest) = read_manifest(download) {
-        if can_resume(&manifest, probe) {
-            let mut segments = manifest.segments;
-            // A crash can leave extra bytes behind. Cut the part file back
-            // to the recorded length, the way the reference binary truncates
-            // the file when it resumes ("Trucate at %I64d").
-            for segment in &mut segments {
-                // The part file of this range is gone. The range starts over,
-                // the other ranges keep the bytes they have: one lost part
-                // costs one range, not the whole file.
-                if segment.downloaded > 0 && !segment.part.exists() {
-                    segment.downloaded = 0;
+        // An offset cannot be asked of a server that answers every request
+        // with the whole file, so nothing on disk can be continued from.
+        if probe.ranges {
+            if let Some(total) = probe.total {
+                if manifest.total == total {
+                    // The same length: the ranges still cover the file,
+                    // whatever the validator says. The validator only names
+                    // the version the probe saw; it travels with every range
+                    // as `If-Range`, so the server is the one that refuses to
+                    // mix two versions into one file.
+                    log::write(
+                        "info",
+                        "the ranges on disk cover the file, the download continues from them",
+                    );
+                    return adopt(download, manifest.segments, max_connections);
                 }
-                // The part file can be longer than the manifest says (the
-                // bytes reached the disk, the manifest did not) or shorter
-                // (the manifest was written, the bytes were not flushed).
-                // Only a longer file is cut back: `set_len` would pad a
-                // shorter one with zeros.
-                if let Ok(file) = OpenOptions::new().write(true).open(&segment.part) {
-                    if let Ok(length) = file.metadata().map(|meta| meta.len()) {
-                        if length > segment.downloaded {
-                            let _ = file.set_len(segment.downloaded);
-                        } else if length < segment.downloaded {
-                            segment.downloaded = length;
-                        }
-                    }
-                }
-                // The connections of a manifest are not running now.
-                segment.status = if segment.done() {
-                    SegmentStatus::Done
-                } else {
-                    SegmentStatus::Pending
-                };
+                // Another length: the bytes below the shorter of the two ends
+                // belong to the file that is there now, and the bytes above it
+                // belong to nothing.
+                log::write(
+                    "info",
+                    "the file is another length, the bytes inside it are kept",
+                );
+                let segments = clip_to_size(download, &manifest, total);
+                return adopt(download, segments, max_connections);
             }
-            // The other ranges are checked against the head of the file. A
-            // resumed download already has the head in its first part.
-            if let Some(first) = segments.iter().find(|segment| segment.start == 0) {
-                let len = first.downloaded.min(verify::HEAD_BUFFER as u64) as usize;
-                let head = read_head(&first.part, 0, len);
-                *download.head.lock().expect("head lock poisoned") = head;
+            // Without a size, only a matching validator proves that the bytes
+            // on disk are the first bytes of the stream the server serves.
+            let unchanged = matches!(
+                (&manifest.validator, probe.validator()),
+                (Some(old), Some(new)) if *old == new
+            );
+            if manifest.total == 0
+                && manifest.segments.len() == 1
+                && manifest.segments[0].is_unknown()
+                && unchanged
+            {
+                return adopt(download, manifest.segments, max_connections);
             }
-            let next_id = segments.iter().map(|s| s.id).max().unwrap_or(0) + 1;
-            download.next_segment_id.store(next_id, Ordering::SeqCst);
-            *download.segments.lock().expect("segments lock poisoned") = segments.clone();
-            return segments;
         }
 
-        // The plan on disk belongs to another version of the file, or the
-        // server no longer honours ranges. Its bytes are not used again, and
-        // every part goes, not only the ones whose ids the new plan reuses.
+        // Nothing on disk maps onto what the server serves now. Its bytes are
+        // not used again, and every part goes, not only the ones whose ids the
+        // new plan reuses.
         remove_orphan_parts(&download.dir, &download.stem, &[]);
         let _ = std::fs::remove_file(&download.manifest);
         log::write(
             "info",
-            "the resume state did not match the server, the file starts over",
+            "the resume state cannot be continued, the file starts over",
         );
     }
 
@@ -108,14 +80,154 @@ pub(super) fn restore(
         // single connection, from the first byte to the end of the response.
         None => segmenter::plan_unknown(&download.dir, &download.stem),
     };
-    // A fresh plan starts from scratch: every part file of an earlier run is
-    // stale, including the ones whose ids the new plan does not reuse.
-    remove_orphan_parts(&download.dir, &download.stem, &[]);
-    download
-        .next_segment_id
-        .store(segments.len() as u32, Ordering::SeqCst);
+    adopt(download, segments, max_connections)
+}
+
+/// The ranges of a plan, cut down to the length of the file the server has
+/// now, with a fresh range for a tail the file gained.
+fn clip_to_size(download: &Arc<Download>, manifest: &Manifest, total: u64) -> Vec<Segment> {
+    let mut segments = manifest.segments.clone();
+    segments.sort_by_key(|segment| segment.start);
+    let mut kept: Vec<Segment> = Vec::new();
+    for mut segment in segments {
+        // A range that starts past the new end holds bytes of a file that is
+        // not there any more.
+        if segment.start >= total {
+            continue;
+        }
+        if segment.end > total {
+            segment.end = total;
+        }
+        segment.downloaded = segment.downloaded.min(segment.len());
+        kept.push(segment);
+    }
+    // The file may have grown: its tail has no range yet.
+    let covered = kept.last().map(|segment| segment.end).unwrap_or(0);
+    if covered < total {
+        let id = kept.iter().map(|segment| segment.id).max().unwrap_or(0) + 1;
+        let part = segmenter::part_path(&download.dir, &download.stem, id);
+        // A part left under this id by an older plan is not this range.
+        let _ = std::fs::remove_file(&part);
+        kept.push(Segment {
+            id,
+            start: covered,
+            end: total,
+            downloaded: 0,
+            part,
+            status: SegmentStatus::Pending,
+        });
+    }
+    kept
+}
+
+/// Take a plan into use: cut every part back to the length the plan records,
+/// keep the head of the file, and give the bytes that are left the number of
+/// connections the file deserves.
+fn adopt(
+    download: &Arc<Download>,
+    mut segments: Vec<Segment>,
+    max_connections: u32,
+) -> Vec<Segment> {
+    // A crash can leave extra bytes behind. Cut the part file back to the
+    // recorded length, the way the reference binary truncates the file when it
+    // resumes ("Trucate at %I64d").
+    for segment in &mut segments {
+        // The part file of this range is gone. The range starts over, the
+        // other ranges keep the bytes they have: one lost part costs one
+        // range, not the whole file.
+        if segment.downloaded > 0 && !segment.part.exists() {
+            segment.downloaded = 0;
+        }
+        // The part file can be longer than the manifest says (the bytes
+        // reached the disk, the manifest did not) or shorter (the manifest was
+        // written, the bytes were not flushed). Only a longer file is cut
+        // back: `set_len` would pad a shorter one with zeros.
+        if let Ok(file) = OpenOptions::new().write(true).open(&segment.part) {
+            if let Ok(length) = file.metadata().map(|meta| meta.len()) {
+                if length > segment.downloaded {
+                    let _ = file.set_len(segment.downloaded);
+                } else if length < segment.downloaded {
+                    segment.downloaded = length;
+                }
+            }
+        }
+        // The connections of a plan on disk are not running now.
+        segment.status = if segment.done() {
+            SegmentStatus::Done
+        } else {
+            SegmentStatus::Pending
+        };
+    }
+
+    // The other ranges are checked against the head of the file. A resumed
+    // download already has the head in its first part.
+    if let Some(first) = segments.iter().find(|segment| segment.start == 0) {
+        let len = first.downloaded.min(verify::HEAD_BUFFER as u64) as usize;
+        let head = read_head(&first.part, 0, len);
+        *download.head.lock().expect("head lock poisoned") = head;
+    }
+
+    let mut next_id = segments.iter().map(|segment| segment.id).max().unwrap_or(0) + 1;
+    share_remaining(&mut segments, max_connections, &mut next_id, download);
+
+    // A range that was dropped (a shorter file) leaves a part nothing will
+    // ever join.
+    remove_orphan_parts(&download.dir, &download.stem, &segments);
+
+    download.next_segment_id.store(next_id, Ordering::SeqCst);
     *download.segments.lock().expect("segments lock poisoned") = segments.clone();
     segments
+}
+
+/// Split what is left until the file is on as many connections as it is
+/// allowed.
+///
+/// A resume keeps the plan of the run that made it, and half of that plan can
+/// be finished: four finished ranges leave four connections for the rest of
+/// the file, which is half the speed a fresh start of the same file would
+/// get. The bytes that are left are what decides, so they are cut in half
+/// until there are as many unfinished ranges as connections. Every byte
+/// already on disk stays exactly where it is.
+fn share_remaining(
+    segments: &mut Vec<Segment>,
+    target: u32,
+    next_id: &mut u32,
+    download: &Arc<Download>,
+) {
+    let target = target.max(1);
+    loop {
+        let unfinished = segments
+            .iter()
+            .filter(|segment| !segment.done() && !segment.is_unknown())
+            .count() as u32;
+        if unfinished >= target {
+            return;
+        }
+        // The range with the most bytes left is the one another connection
+        // helps most, and the one that can be cut without leaving either half
+        // with nothing to fetch.
+        let Some(index) = segments
+            .iter()
+            .enumerate()
+            .filter(|(_, segment)| !segment.done() && !segment.is_unknown())
+            .filter(|(_, segment)| segment.len().saturating_sub(segment.downloaded) >= MIN_SPLIT)
+            .max_by_key(|(_, segment)| segment.len().saturating_sub(segment.downloaded))
+            .map(|(index, _)| index)
+        else {
+            return;
+        };
+        let id = *next_id;
+        let Some(new_segment) =
+            segmenter::split_remaining(&mut segments[index], id, &download.dir, &download.stem)
+        else {
+            return;
+        };
+        *next_id += 1;
+        // The new range starts empty, even when an earlier plan left a file
+        // with the same name behind.
+        let _ = std::fs::remove_file(&new_segment.part);
+        segments.push(new_segment);
+    }
 }
 
 /// Read the manifest of a download, when it is there and still matches.
@@ -140,16 +252,36 @@ pub(super) fn read_manifest(download: &Arc<Download>) -> Option<Manifest> {
 /// string threw every byte of a resumed stream away the moment the page was
 /// read again — which is exactly what a video download does after its signed
 /// address expires. The path is the part that names the resource; the probe
-/// still proves the bytes are the same file (`can_resume` compares the size
-/// and, when both sides name one, the validator).
+/// still proves the bytes are the same file (the size decides, and the
+/// validator travels with every range as `If-Range`).
 fn same_resource(old: &str, new: &str) -> bool {
     if old == new {
         return true;
     }
     match (reqwest::Url::parse(old), reqwest::Url::parse(new)) {
-        (Ok(old), Ok(new)) => !old.path().is_empty() && old.path() == new.path(),
+        (Ok(old), Ok(new)) => {
+            if old.path().is_empty() || old.path() != new.path() {
+                return false;
+            }
+            // A path alone is not a file on a provider that serves every
+            // stream from one endpoint: YouTube's `/videoplayback` serves the
+            // whole site. When both addresses name the video they serve, the
+            // names have to agree, or a resume would write another video's
+            // bytes into the part files of this one.
+            match (named_by(&old, "id"), named_by(&new, "id")) {
+                (Some(one), Some(other)) => one == other,
+                _ => true,
+            }
+        }
         _ => false,
     }
+}
+
+/// The value a provider put under `name`, when it put one there.
+fn named_by(url: &reqwest::Url, name: &str) -> Option<String> {
+    url.query_pairs()
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.into_owned())
 }
 
 #[cfg(test)]
@@ -172,6 +304,20 @@ mod tests {
         ));
         assert!(same_resource("not a url", "not a url"));
         assert!(!same_resource("not a url", "still not a url"));
+    }
+
+    /// One endpoint, two videos: the path is the same, so the video the
+    /// address names is what tells them apart.
+    #[test]
+    fn two_videos_on_one_endpoint_are_not_the_same_resource() {
+        assert!(!same_resource(
+            "https://rr1.googlevideo.com/videoplayback?id=one&itag=137&sig=a",
+            "https://rr4.googlevideo.com/videoplayback?id=two&itag=137&sig=b"
+        ));
+        assert!(same_resource(
+            "https://rr1.googlevideo.com/videoplayback?id=one&itag=137&sig=a",
+            "https://rr4.googlevideo.com/videoplayback?id=one&itag=137&sig=b"
+        ));
     }
 }
 

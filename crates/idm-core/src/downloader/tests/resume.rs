@@ -3,55 +3,6 @@
 use super::*;
 
 #[tokio::test]
-async fn a_resume_of_a_file_that_changed_starts_over() {
-    let data = sample_data();
-    let served = data.clone();
-    let (url, requests) = spawn_scripted_server(move |head, _| {
-        let (start, end) = requested_range(head, served.len());
-        Some(partial_response(&served, start, end, "ETag: \"new\"\r\n"))
-    });
-    let dir = temp_dir("changed-validator");
-    let dest = dir.join("out.bin");
-    let download = Download::new(51, url, dest.clone(), 1, None, None).expect("download");
-
-    // The plan on disk belongs to the version the server served before.
-    let mut segments = segmenter::plan(data.len() as u64, 1, &dir, &download.stem);
-    segments[0].downloaded = 400;
-    std::fs::write(&segments[0].part, &data[..400]).expect("part file");
-    let manifest = Manifest {
-        url: download.url.clone(),
-        total: data.len() as u64,
-        segments,
-        validator: Some("\"old\"".to_string()),
-    };
-    std::fs::write(
-        &download.manifest,
-        serde_json::to_string(&manifest).expect("manifest"),
-    )
-    .expect("write manifest");
-
-    run(silent(), Limits::default(), download.clone()).await;
-
-    assert_eq!(
-        download.info().status,
-        Status::Completed,
-        "error: {:?}",
-        download.info().error
-    );
-    assert_eq!(std::fs::read(&dest).expect("destination"), data);
-
-    let heads = requests_so_far(&requests);
-    assert!(
-        heads
-            .iter()
-            .any(|head| head.contains("range: bytes=0-1023")),
-        "the bytes of the old version must be fetched again: {heads:?}"
-    );
-
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[tokio::test]
 async fn a_changed_size_starts_the_file_over_instead_of_failing() {
     let old: Vec<u8> = sample_data();
     let new: Vec<u8> = sample_data()

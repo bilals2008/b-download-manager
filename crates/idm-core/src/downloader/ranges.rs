@@ -21,7 +21,18 @@ pub(super) fn maybe_grow(
     epoch: u64,
 ) {
     let mut segments = download.segments.lock().expect("segments lock poisoned");
-    if segments.len() as u32 >= download.max_connections {
+    // Only the ranges that are still moving count. A plan is written once and
+    // a resume keeps it, so half of it can be finished while the file still
+    // deserves every connection it is allowed. Counting the whole plan here
+    // left a resumed download on the connections of its unfinished ranges —
+    // half a plan done meant half the speed — and no range could ever be
+    // added back, because the plan already numbered as many ranges as the
+    // limit allows.
+    let unfinished = segments
+        .iter()
+        .filter(|segment| !segment.done() && !segment.is_unknown())
+        .count() as u32;
+    if unfinished >= download.max_connections {
         return;
     }
     // A server that was seen to ignore a range request does not get any
@@ -30,51 +41,26 @@ pub(super) fn maybe_grow(
         return;
     }
 
-    // The slowest unfinished segment, by the share of its range that has
-    // arrived. The fastest one sets the bar the slowest one has to fall
-    // behind before another connection is worth its keep.
-    let mut slowest: Option<usize> = None;
-    let mut slowest_ratio = f64::MAX;
-    let mut fastest_ratio = 0.0f64;
-    let mut unfinished = 0usize;
-
-    for (index, segment) in segments.iter().enumerate() {
-        if segment.done() {
-            continue;
-        }
-        let len = segment.len();
-        if len == 0 || len == UNKNOWN_END {
-            continue;
-        }
-        unfinished += 1;
-        let ratio = segment.downloaded as f64 / len as f64;
-        if ratio > fastest_ratio {
-            fastest_ratio = ratio;
-        }
-        if ratio < slowest_ratio {
-            slowest_ratio = ratio;
-            slowest = Some(index);
-        }
-    }
-
-    let Some(index) = slowest else { return };
-    let segment = &segments[index];
-    let left = segment.len() - segment.downloaded;
-    if left < MIN_SPLIT {
+    // The range with the most bytes left is the one another connection helps
+    // most, and the one that can be cut without leaving either half with
+    // nothing to fetch. There is no progress-ratio test here: a free
+    // connection slot is the evidence that the file is short of connections,
+    // which is exactly the state a resume leaves it in.
+    let Some(index) = segments
+        .iter()
+        .enumerate()
+        .filter(|(_, segment)| !segment.done() && !segment.is_unknown())
+        .filter(|(_, segment)| segment.len().saturating_sub(segment.downloaded) >= MIN_SPLIT)
+        .max_by_key(|(_, segment)| segment.len().saturating_sub(segment.downloaded))
+        .map(|(index, _)| index)
+    else {
         return;
-    }
-    // A single unfinished range has nothing to lag behind: the next
-    // alternative connection is what gives the file another one. With more
-    // than one, a new connection is only worth it when the slowest really
-    // lags the fastest, or every range would be split in half for no gain.
-    if unfinished > 1 && slowest_ratio > fastest_ratio * 0.8 {
-        return;
-    }
+    };
 
     let source_id = segments[index].id;
     let new_id = download.next_segment_id.fetch_add(1, Ordering::SeqCst);
     let Some(new_segment) =
-        segmenter::split(&mut segments[index], new_id, &download.dir, &download.stem)
+        segmenter::split_remaining(&mut segments[index], new_id, &download.dir, &download.stem)
     else {
         return;
     };

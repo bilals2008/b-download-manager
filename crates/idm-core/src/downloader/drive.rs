@@ -197,6 +197,14 @@ pub(super) async fn drive(
                                     ));
                                     continue;
                                 }
+                            } else {
+                                // The file is on one connection now, so this
+                                // range belonged to the plan that was given
+                                // up: what it saw cannot fail the download
+                                // that replaced it. The one connection asks
+                                // for the whole file and cannot be handed the
+                                // wrong part of it.
+                                continue;
                             }
                         }
                         // A resume that asked for a range the server no longer

@@ -203,6 +203,44 @@ pub fn split(seg: &mut Segment, new_id: u32, dir: &Path, stem: &str) -> Option<S
     })
 }
 
+/// Split the bytes a range has *not* fetched yet in half and hand the second
+/// half to a new connection.
+///
+/// The connection that is already on the range keeps every byte it wrote and
+/// stops at the midpoint of what is left; the new range starts there and runs
+/// to the old end. Both halves are then fetched at the same time, which is
+/// what adding a connection means: handing the whole tail over (the way a
+/// stalled range is shed) leaves the file on the same number of connections it
+/// had before.
+///
+/// A remainder smaller than [`MIN_SPLIT`] is not split: half of it is a range
+/// too small to be worth a request of its own.
+pub fn split_remaining(seg: &mut Segment, new_id: u32, dir: &Path, stem: &str) -> Option<Segment> {
+    if seg.is_unknown() {
+        return None;
+    }
+    let left = seg.len().saturating_sub(seg.downloaded);
+    if left < MIN_SPLIT {
+        return None;
+    }
+    let split_at = seg.next_offset() + left / 2;
+    if split_at <= seg.start || split_at >= seg.end {
+        return None;
+    }
+
+    let old_end = seg.end;
+    seg.end = split_at;
+
+    Some(Segment {
+        id: new_id,
+        start: split_at,
+        end: old_end,
+        downloaded: 0,
+        part: part_path(dir, stem, new_id),
+        status: SegmentStatus::Pending,
+    })
+}
+
 /// Path of the temporary part file that holds one segment's bytes.
 pub fn part_path(dir: &Path, stem: &str, id: u32) -> PathBuf {
     dir.join(format!("{stem}.part{id}"))
@@ -306,5 +344,50 @@ mod tests {
         assert_eq!(new_segment.start, 100);
         assert_eq!(segments[0].downloaded, 100);
         assert!(segments[0].done());
+    }
+
+    #[test]
+    fn split_remaining_halves_the_bytes_that_are_left() {
+        let dir = Path::new("/tmp");
+        let mut segments = plan(4 * MIN_SPLIT, 1, dir, "file");
+        segments[0].downloaded = MIN_SPLIT;
+        let before = segments[0].downloaded;
+
+        let tail = split_remaining(&mut segments[0], 7, dir, "file").expect("split");
+
+        // One of the four megabytes is on disk, three are left: the head stops
+        // in the middle of those three, and the tail runs to the old end.
+        assert_eq!(
+            segments[0].downloaded, before,
+            "no byte on disk is given up"
+        );
+        assert_eq!(
+            segments[0].end,
+            segments[0].start + MIN_SPLIT + 3 * MIN_SPLIT / 2
+        );
+        assert_eq!(tail.start, segments[0].end);
+        assert_eq!(tail.end, 4 * MIN_SPLIT);
+        assert_eq!(tail.downloaded, 0);
+        assert!(!segments[0].done(), "the head still has bytes to fetch");
+    }
+
+    #[test]
+    fn a_range_with_too_little_left_is_not_split() {
+        let dir = Path::new("/tmp");
+        let mut segments = plan(4 * MIN_SPLIT, 1, dir, "file");
+        // Seven eighths of the range are in: what is left is smaller than the
+        // smallest useful range, and a half of it would be smaller still.
+        segments[0].downloaded = 4 * MIN_SPLIT - MIN_SPLIT / 2;
+
+        assert!(split_remaining(&mut segments[0], 7, dir, "file").is_none());
+    }
+
+    #[test]
+    fn a_range_whose_end_is_unknown_is_not_split() {
+        let dir = Path::new("/tmp");
+        let mut segments = plan_unknown(dir, "file");
+        segments[0].downloaded = 4 * MIN_SPLIT;
+
+        assert!(split_remaining(&mut segments[0], 7, dir, "file").is_none());
     }
 }
