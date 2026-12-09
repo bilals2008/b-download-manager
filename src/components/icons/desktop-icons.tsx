@@ -34,7 +34,6 @@ import {
   defaultCategoryIcon,
   type CategoryGlyphId,
   type CategoryIcon,
-  type CategoryPaint,
   type CategoryPalette,
 } from "@/lib/category-icons";
 import type { CategoryName, DownloadStatus } from "@/lib/downloads";
@@ -53,51 +52,29 @@ import { fileKind, type FileKind } from "@/lib/file-icons";
 const cssColor = (value: string) =>
   value.startsWith("--") ? `var(${value})` : value;
 
-/** The mark of a file type, drawn on the 24-unit grid. */
-const GLYPHS: Record<
-  CategoryGlyphId,
-  (colors: CategoryPaint) => ReactNode
-> = {
+/** The mark of a file type, drawn on the 24-unit grid as flat strokes. */
+const GLYPHS: Record<CategoryGlyphId, () => ReactNode> = {
   folder: () => (
-    <path d="M5.2 7.1a1.7 1.7 0 0 1 1.7-1.7h3.2l1.8 2h5.9a1.7 1.7 0 0 1 1.7 1.7v7.8a1.7 1.7 0 0 1-1.7 1.7H6.9a1.7 1.7 0 0 1-1.7-1.7z" />
+    <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l1.8 2h7.6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
   ),
-  page: (colors) => (
+  page: () => (
     <g>
       <path d="M8.6 6.2h6.8v11.6H8.6z" />
-      <path
-        d="M12.2 6.4v2.7h2.8"
-        fill="none"
-        stroke={cssColor(colors.deep)}
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10.6 12.2h2.8M10.6 14.6h2.8"
-        fill="none"
-        stroke={cssColor(colors.deep)}
-        strokeWidth="1"
-        strokeLinecap="round"
-      />
+      <path d="M12.2 6.4v2.7h2.8" />
+      <path d="M10.6 12.2h2.8M10.6 14.6h2.8" />
     </g>
   ),
-  video: () => <path d="M9.8 7.1 16.6 12l-6.8 4.9z" />,
+  video: () => <path d="M9.8 7.1l6.8 4.9-6.8 4.9z" />,
   music: () => (
     <g>
-      <circle cx="9.2" cy="15.2" r="1.9" />
-      <rect x="10.8" y="7.4" width="1.7" height="7.8" rx="0.4" />
-      <path d="M10.8 7.4h4.4v2h-4.4z" />
+      <circle cx="9.2" cy="15.2" r="1.6" />
+      <path d="M10.8 7.4v7.8M10.8 7.4h4.4v2h-4.4" />
     </g>
   ),
-  document: (colors) => (
+  document: () => (
     <g>
       <path d="M8.4 6.2h7.2v11.6H8.4z" />
-      <path
-        d="M10.4 9.6h3.2M10.4 12.2h3.2M10.4 14.8h2.2"
-        fill="none"
-        stroke={cssColor(colors.deep)}
-        strokeWidth="1.1"
-        strokeLinecap="round"
-      />
+      <path d="M10.4 9.6h3.2M10.4 12.2h3.2M10.4 14.8h2.2" />
     </g>
   ),
   program: () => (
@@ -108,98 +85,65 @@ const GLYPHS: Record<
       <rect x="13.2" y="13.2" width="4.2" height="4.2" rx="1" />
     </g>
   ),
-  game: (colors) => (
+  game: () => (
     <g>
       <path d="M7.7 8.7h8.6a3.2 3.2 0 0 1 3.12 3.9l-.6 2.95a2.3 2.3 0 0 1-4.02 1.1l-.98-1.2h-3.64l-.98 1.2a2.3 2.3 0 0 1-4.02-1.1l-.6-2.95a3.2 3.2 0 0 1 3.12-3.9z" />
-      <path
-        d="M9 10.5h1.3v1.3h1.3v1.3h-1.3v1.3H9v-1.3H7.7v-1.3H9z"
-        fill={cssColor(colors.deep)}
-      />
-      <circle cx="14.6" cy="11.4" r=".85" fill={cssColor(colors.deep)} />
-      <circle cx="16.2" cy="13.3" r=".85" fill={cssColor(colors.deep)} />
+      <path d="M9 10.5h1.3v1.3h1.3v1.3h-1.3v1.3H9v-1.3H7.7v-1.3H9z" fill="currentColor" stroke="none" />
+      <circle cx="14.6" cy="11.4" r=".85" fill="currentColor" stroke="none" />
+      <circle cx="16.2" cy="13.3" r=".85" fill="currentColor" stroke="none" />
     </g>
   ),
-  archive: (colors) => (
+  archive: () => (
     <g>
       <path d="M5.6 5.6h12.8v3.1H5.6z" />
       <path d="M6.6 9.9h10.8v8.5H6.6z" />
-      <rect
-        x="10.3"
-        y="11.6"
-        width="3.4"
-        height="2.8"
-        rx=".7"
-        fill={cssColor(colors.deep)}
-      />
+      <rect x="10.3" y="11.6" width="3.4" height="2.8" rx=".7" />
     </g>
   ),
   ellipsis: () => (
-    <g>
+    <g fill="currentColor" stroke="none">
       <circle cx="7.4" cy="12" r="1.15" />
       <circle cx="12" cy="12" r="1.15" />
       <circle cx="16.6" cy="12" r="1.15" />
     </g>
   ),
-  image: (colors) => (
+  image: () => (
     <g>
       <rect x="5.2" y="6.2" width="13.6" height="11.6" rx="1.8" />
-      <circle cx="9.2" cy="10.2" r="1.2" fill={cssColor(colors.deep)} />
-      <path
-        d="m6.6 16.4 3.5-3.8 2.3 2.4 2-2.2 3.1 3.6z"
-        fill={cssColor(colors.deep)}
-      />
+      <circle cx="9.2" cy="10.2" r="1.2" />
+      <path d="m6.6 16.4 3.5-3.8 2.3 2.4 2-2.2 3.1 3.6z" />
     </g>
   ),
-  code: (colors) => (
-    <g
-      fill="none"
-      stroke={cssColor(colors.base)}
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
+  code: () => (
+    <g>
       <path d="m9.4 8.2-3.5 3.8 3.5 3.8" />
       <path d="m14.6 8.2 3.5 3.8-3.5 3.8" />
-      <path d="M12.9 7.4 11.1 16.6" strokeWidth="1.5" />
+      <path d="M12.9 7.4 11.1 16.6" />
     </g>
   ),
-  book: (colors) => (
+  book: () => (
     <g>
       <path d="M6.5 6.3h4.3a2 2 0 0 1 1.2.4 2 2 0 0 1 1.2-.4h4.3v10.6h-4.3a2 2 0 0 0-1.2.4 2 2 0 0 0-1.2-.4H6.5z" />
-      <path
-        d="M12 6.9v10.2"
-        fill="none"
-        stroke={cssColor(colors.deep)}
-        strokeWidth="1"
-      />
+      <path d="M12 6.9v10.2" />
     </g>
   ),
   cloud: () => (
     <path d="M9.1 17.3h7a2.8 2.8 0 0 0 .3-5.58 4.3 4.3 0 0 0-8.25-.93A3.4 3.4 0 0 0 9.1 17.3z" />
   ),
-  globe: (colors) => (
+  globe: () => (
     <g>
       <circle cx="12" cy="12" r="5.4" />
-      <g fill="none" stroke={cssColor(colors.deep)} strokeWidth=".9">
-        <ellipse cx="12" cy="12" rx="2.4" ry="5.4" />
-        <path d="M6.7 12h10.6" />
-      </g>
+      <ellipse cx="12" cy="12" rx="2.4" ry="5.4" />
+      <path d="M6.7 12h10.6" />
     </g>
   ),
   star: () => (
     <path d="m12 6.1 1.78 3.6 3.97.58-2.87 2.8.68 3.95L12 15.17l-3.56 1.86.68-3.95-2.87-2.8 3.97-.58z" />
   ),
-  box: (colors) => (
+  box: () => (
     <g>
       <path d="m12 5.5 6.2 3.3v6.4L12 18.5l-6.2-3.3V8.8z" />
-      <g
-        fill="none"
-        stroke={cssColor(colors.deep)}
-        strokeWidth=".9"
-        strokeLinejoin="round"
-      >
-        <path d="M5.8 8.8 12 12l6.2-3.2M12 12v6.5" />
-      </g>
+      <path d="M5.8 8.8 12 12l6.2-3.2M12 12v6.5" />
     </g>
   ),
 };
@@ -207,20 +151,6 @@ const GLYPHS: Record<
 /** The saved icon of a category, or the one its name has always had. */
 function artFor(category: CategoryName, icon?: CategoryIcon): CategoryIcon {
   return icon ?? defaultCategoryIcon(category);
-}
-
-/** One gradient per drawing instance, so the gloss never leaks between rows. */
-function useArtIds(prefix: string): {
-  front: string;
-  back: string;
-  gloss: string;
-} {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  return {
-    front: `${prefix}-front-${id}`,
-    back: `${prefix}-back-${id}`,
-    gloss: `${prefix}-gloss-${id}`,
-  };
 }
 
 /**
@@ -266,18 +196,18 @@ export function FileTypeIcon({
     <svg
       viewBox="0 0 24 24"
       className={className}
+      style={{ color: cssColor(colors.base) }}
       aria-hidden="true"
       focusable="false"
     >
       <g
-        fill={cssColor(colors.base)}
-        stroke={cssColor(colors.deep)}
-        strokeWidth=".9"
-        strokeLinejoin="round"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
         strokeLinecap="round"
-        transform="translate(12 12) scale(1.2) translate(-12 -12)"
+        strokeLinejoin="round"
       >
-        {GLYPHS[art.glyph](colors)}
+        {GLYPHS[art.glyph]()}
       </g>
     </svg>
   );
@@ -443,28 +373,11 @@ function fileIconSource(name: string, kind: FileKind): string {
 }
 
 /**
- * The folder's back plate: the tab and the body the pocket wraps around. Its
- * edges sit inside the pocket's, so the folder reads as two sheets.
- */
-const FOLDER_BACK =
-  "M3 6.6a2.1 2.1 0 0 1 2.1-2.1h3.6c.56 0 1.1.22 1.5.62l1.4 1.38h7.3A2.1 2.1 0 0 1 21 8.7v9.1a2.1 2.1 0 0 1-2.1 2.1H5.1A2.1 2.1 0 0 1 3 17.8z";
-
-/** The closed pocket, overhanging the plate on both sides. */
-const FOLDER_COVER =
-  "M2 10.4c0-1 .8-1.8 1.8-1.8h16.4c1 0 1.8.8 1.8 1.8v7.2a2.1 2.1 0 0 1-2.1 2.1H4.1A2.1 2.1 0 0 1 2 17.6z";
-
-/** The pocket swung open: its top edge drawn in, its sides splayed out. */
-const FOLDER_COVER_OPEN =
-  "M4.4 10.3h15.2l1.5 7.3a1.3 1.3 0 0 1-1.28 1.55H4.18A1.3 1.3 0 0 1 2.9 17.6z";
-
-/** The white plate the emblem sits on, the way a Windows 11 folder holds it. */
-const FOLDER_BADGE = { x: 8.3, y: 11.5, size: 7.4, radius: 2.1 };
-
-/**
- * A real folder, tab and all: a back plate, a pocket with a seam and a sheen,
- * and a white badge holding the category's mark, tinted for its category.
- * The open state tips the pocket forward so an expanded category reads at a
- * glance.
+ * A flat folder outline in the category's colour, with the category's mark
+ * drawn small inside it; an expanded category shows the pocket edge, so open
+ * and shut read apart at rail size. A physical save folder is the plain
+ * outline. One stroke weight, no gradients, so the mark stays sharp at every
+ * size it is used at.
  */
 export function CategoryFolderIcon({
   category,
@@ -483,90 +396,32 @@ export function CategoryFolderIcon({
 }) {
   const art = artFor(category, icon);
   const colors = categoryPaint(art);
-  const ids = useArtIds("folder");
-  const cover = open ? FOLDER_COVER_OPEN : FOLDER_COVER;
-  const mark = FOLDER_BADGE;
-  const markCenter = mark.y + mark.size / 2;
   return (
     <svg
       viewBox="0 0 24 24"
       className={className}
+      style={{ color: cssColor(colors.base) }}
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <linearGradient id={ids.back} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: cssColor(colors.base) }} />
-          <stop offset="1" style={{ stopColor: cssColor(colors.deep) }} />
-        </linearGradient>
-        <linearGradient id={ids.front} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: cssColor(colors.bright) }} />
-          <stop offset=".7" style={{ stopColor: cssColor(colors.base) }} />
-          <stop offset="1" style={{ stopColor: cssColor(colors.deep) }} />
-        </linearGradient>
-        <linearGradient id={ids.gloss} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: "#fff", stopOpacity: 0.3 }} />
-          <stop offset=".55" style={{ stopColor: "#fff", stopOpacity: 0 }} />
-        </linearGradient>
-      </defs>
-      <path
-        d={FOLDER_BACK}
-        fill={`url(#${ids.back})`}
-        stroke={cssColor(colors.deep)}
-        strokeOpacity=".6"
-        strokeWidth=".6"
-        strokeLinejoin="round"
-      />
-      <path
-        d={cover}
-        fill={`url(#${ids.front})`}
-        stroke={cssColor(colors.deep)}
-        strokeOpacity=".45"
-        strokeWidth=".6"
-        strokeLinejoin="round"
-      />
-      <path d={cover} fill={`url(#${ids.gloss})`} />
-      <path
-        d={open ? "M5.4 10.65h13.2" : "M2.4 10.5h19.2"}
-        stroke="#fff"
-        strokeOpacity=".4"
-        strokeWidth=".6"
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
         strokeLinecap="round"
-      />
-      <path
-        d={open ? "M4.5 11.9h15" : "M2.4 11.5h19.2"}
-        stroke={cssColor(colors.deep)}
-        strokeOpacity=".3"
-        strokeWidth=".55"
-        strokeLinecap="round"
-      />
-      {badge ? (
-        <>
-          <rect
-            x={mark.x}
-            y={mark.y}
-            width={mark.size}
-            height={mark.size}
-            rx={mark.radius}
-            fill="#fff"
-            fillOpacity=".96"
-            stroke={cssColor(colors.deep)}
-            strokeOpacity=".22"
-            strokeWidth=".5"
-          />
+        strokeLinejoin="round"
+      >
+        <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l1.8 2h7.6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+        {open ? <path d="M3.5 10h17" strokeWidth="1.2" /> : null}
+        {badge && art.glyph !== "folder" ? (
           <g
-            fill={cssColor(colors.base)}
-            stroke={cssColor(colors.deep)}
-            strokeOpacity=".5"
-            strokeWidth=".6"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            transform={`translate(12 ${markCenter}) scale(.48) translate(-12 -12)`}
+            strokeWidth="2.2"
+            transform="translate(12 13.2) scale(0.5) translate(-12 -12)"
           >
-            {GLYPHS[art.glyph](colors)}
+            {GLYPHS[art.glyph]()}
           </g>
-        </>
-      ) : null}
+        ) : null}
+      </g>
     </svg>
   );
 }
@@ -580,7 +435,7 @@ const VIEW_PALETTES = {
 
 export type ViewKind = keyof typeof VIEW_PALETTES;
 
-/** The glyph of the four download views. */
+/** The glyph of the four download views, flat strokes in the view's colour. */
 export function ViewIcon({
   view,
   className,
@@ -593,46 +448,38 @@ export function ViewIcon({
     <svg
       viewBox="0 0 24 24"
       className={className}
+      style={{ color: cssColor(palette.base) }}
       aria-hidden="true"
       focusable="false"
     >
       <g
-        fill={cssColor(palette.base)}
-        stroke={cssColor(palette.deep)}
-        strokeWidth=".9"
-        strokeLinejoin="round"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
         strokeLinecap="round"
-        transform="translate(12 12) scale(1.2) translate(-12 -12)"
+        strokeLinejoin="round"
       >
         {view === "all" ? (
           <>
-            <path d="M10.7 5.4h2.6v4.9h2.6L12 15.2l-3.9-4.9h2.6z" />
-            <path d="M5.4 15.8h13.2v1.7a2 2 0 0 1-2 2H7.4a2 2 0 0 1-2-2z" />
+            <path d="M12 4v10" />
+            <path d="m8 10 4 4 4-4" />
+            <path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" />
           </>
         ) : view === "unfinished" ? (
           <>
-            <circle cx="12" cy="12" r="5.1" />
-            <path
-              d="M12 8.7V12l2.5 1.6"
-              fill="none"
-              stroke={cssColor(palette.deep)}
-              strokeWidth="1.7"
-              strokeLinecap="round"
-            />
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 8v4.4l2.6 1.6" />
           </>
         ) : view === "paused" ? (
           <>
-            <circle cx="12" cy="12" r="5.6" />
-            <path
-              d="M10.4 9.2v5.6M13.6 9.2v5.6"
-              fill="none"
-              stroke={cssColor(palette.deep)}
-              strokeWidth="1.9"
-              strokeLinecap="round"
-            />
+            <circle cx="12" cy="12" r="8" />
+            <path d="M10 9.5v5M14 9.5v5" />
           </>
         ) : (
-          <path d="m6.5 12.4 2.2-2.2 2.6 2.6 5.1-5.3 2.2 2.2-7.3 7.5z" />
+          <>
+            <circle cx="12" cy="12" r="8" />
+            <path d="m8.5 12.5 2.5 2.5 4.5-5" />
+          </>
         )}
       </g>
     </svg>
