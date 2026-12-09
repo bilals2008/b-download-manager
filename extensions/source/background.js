@@ -378,6 +378,10 @@ browser.downloads.onCreated.addListener(async (item) => {
 
   await browser.downloads.cancel(item.id).catch(() => {});
   await eraseWhenSettled(item.id);
+  // The app has the file: say so where the reader is looking, and bring the
+  // app forward when they asked for that.
+  if (settings.notice) flash(item.tabId, "✓");
+  if (settings.focus) await bdmBridgeFocus().catch(() => {});
 });
 
 /* ------------------------------------------------------- the video button */

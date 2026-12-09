@@ -4,8 +4,24 @@
 const switches = {
   intercept: document.getElementById("intercept"),
   ask: document.getElementById("ask"),
+  focus: document.getElementById("focus"),
+  notice: document.getElementById("notice"),
   overlay: document.getElementById("overlay"),
 };
+
+/** The browser this page runs in, so the header names it. */
+function browserName() {
+  const agent = navigator.userAgent;
+  if (/Edg\//.test(agent)) return "Edge integration";
+  if (/OPR\//.test(agent)) return "Opera integration";
+  if (/Brave/.test(agent)) return "Brave integration";
+  if (/Firefox\//.test(agent)) return "Firefox integration";
+  if (/Chrome\//.test(agent)) return "Chrome integration";
+  if (/Safari\//.test(agent)) return "Safari integration";
+  return "Browser integration";
+}
+
+document.getElementById("browser-name").textContent = browserName();
 
 const themeGroup = document.querySelector(".segmented");
 const themeButtons = [...document.querySelectorAll(".segmented [data-theme]")];

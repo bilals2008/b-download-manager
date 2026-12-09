@@ -13,6 +13,10 @@ const BDM_DEFAULT_SETTINGS = Object.freeze({
   overlay: true,
   /* Open the app's add dialog instead of starting the download at once. */
   ask: false,
+  /* Bring the app's window forward when a download is handed over. */
+  focus: false,
+  /* Show a short mark on the page after a hand-over. */
+  notice: true,
   /* File types to take over. Empty means every type. */
   types: [],
   /* Hosts the browser keeps, with their subdomains. */
@@ -66,6 +70,8 @@ function bdmNormalizeSettings(raw) {
     intercept,
     overlay,
     ask: source.ask === true,
+    focus: source.focus === true,
+    notice: source.notice !== false,
     types: [...new Set(list(source.types).map(bdmCleanType).filter(Boolean))],
     skipSites: [...new Set(list(source.skipSites).map(bdmCleanSite).filter(Boolean))],
     theme:

@@ -16,6 +16,8 @@ const defaults = bdmNormalizeSettings({});
 assert.equal(defaults.intercept, true, "interception is on by default");
 assert.equal(defaults.overlay, true, "the video overlay is on by default");
 assert.equal(defaults.ask, false, "a download starts without asking by default");
+assert.equal(defaults.focus, false, "the app is not brought forward by default");
+assert.equal(defaults.notice, true, "a hand-over is confirmed by default");
 assert.equal(defaults.theme, "auto");
 assert.deepEqual([...defaults.types], []);
 assert.deepEqual([...defaults.skipSites], []);
@@ -33,6 +35,12 @@ const typed = bdmNormalizeSettings({
 assert.deepEqual([...typed.types], ["mp4", "mkv", "zip"], "types are cleaned and deduped");
 assert.deepEqual([...typed.skipSites], ["example.org", "example.net"], "a site is a host");
 assert.equal(typed.theme, "dark");
+assert.equal(bdmNormalizeSettings({ focus: true }).focus, true, "the app forward is a switch");
+assert.equal(
+  bdmNormalizeSettings({ notice: false }).notice,
+  false,
+  "the hand-over mark is a switch",
+);
 assert.equal(bdmNormalizeSettings({ theme: "sepia" }).theme, "auto", "an unknown theme falls back");
 
 assert.ok(bdmShouldIntercept(defaults, "https://example.org/a.bin", "https://example.org/page"));

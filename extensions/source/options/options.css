@@ -1,6 +1,8 @@
-/* The settings page: one document, no boxes. Groups are separated by space,
-   and a row is a label with the control on the right, the way the app's own
-   settings window reads. */
+/* The settings page: one column of cards under a small header.
+   The page is short, so every section is on it at once and no list of
+   sections is needed. Every colour, space and radius comes from theme.css,
+   so a new theme needs no change here. No borders are drawn to fake depth: a
+   card sits on the canvas with a soft shadow. */
 
 body {
   margin: 0;
@@ -10,40 +12,62 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.page {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 32px 24px 48px;
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: 20px 20px 40px;
 }
 
-/* ------------------------------------------------------------------ head */
+/* ------------------------------------------------------------------- top */
 
-.head {
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.top-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-block-end: 28px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .mark {
   flex: none;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
 }
 
-.head-text {
-  flex: 1;
+.brand-text {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-h1 {
-  margin: 0;
-  font-size: var(--text-title);
+.brand-text strong {
+  overflow: hidden;
+  font-size: var(--text-body);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.head-text p {
-  margin: 1px 0 0;
+.brand-text span {
   color: var(--text-muted);
   font-size: var(--text-micro);
 }
@@ -76,39 +100,86 @@ h1 {
   background: var(--danger);
 }
 
-.status[data-state="offline"] #status-text {
-  color: var(--danger);
-}
-
 #status-text {
   color: var(--text-muted);
 }
 
-/* ---------------------------------------------------------------- groups */
-
-.group {
-  padding-block: 20px;
+.status[data-state="offline"] #status-text {
+  color: var(--danger);
 }
 
-.group + .group {
-  border-block-start: 1px solid var(--line);
+.socials {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.socials a {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-chip);
+  color: var(--text-muted);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.socials a:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.socials svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* --------------------------------------------------------------- content */
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  padding: 18px 20px 8px;
+  border-radius: var(--radius);
+  /* A card lifts off the canvas by a tint of the text colour, so it reads as
+     the same design in a light theme and a dark one. */
+  background: color-mix(in srgb, var(--text) 4%, var(--surface));
+  box-shadow:
+    0 1px 1px -1px rgb(0 0 0 / 0.28),
+    0 10px 24px -18px rgb(0 0 0 / 0.55);
+  scroll-margin-block-start: 16px;
+}
+
+.card-head {
+  padding-block-end: 6px;
 }
 
 h2 {
-  margin: 0 0 10px;
-  color: var(--text-muted);
-  font-size: 10px;
+  margin: 0;
+  font-size: var(--text-body);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
 }
+
+.card-head p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------------------ rows */
 
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding-block: 7px;
+  padding-block: 9px;
 }
 
 .row-text {
@@ -116,20 +187,13 @@ h2 {
 }
 
 .row-text > span {
+  color: var(--text);
   font-size: var(--text-small);
   font-weight: 500;
-  color: var(--text);
 }
 
 .row-text p {
   margin: 1px 0 0;
-  color: var(--text-muted);
-  font-size: var(--text-micro);
-  line-height: 1.45;
-}
-
-.hint {
-  margin: -2px 0 10px;
   color: var(--text-muted);
   font-size: var(--text-micro);
   line-height: 1.45;
@@ -140,42 +204,41 @@ h2 {
 .switch {
   position: relative;
   flex: none;
-  width: 36px;
+  width: 34px;
   height: 20px;
   margin: 0;
   padding: 2px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 999px;
-  background: var(--canvas);
+  background: var(--active);
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease;
 }
 
 .switch > span {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--text-muted);
-  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease;
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease;
+}
+
+.switch:hover > span {
+  background: var(--text);
 }
 
 .switch[aria-checked="true"] {
-  border-color: var(--primary);
-  background: var(--primary);
+  background: var(--progress);
 }
 
 .switch[aria-checked="true"] > span {
-  background: var(--on-primary);
-  transform: translateX(16px);
+  background: var(--canvas);
+  transform: translateX(14px);
 }
 
-.switch:hover {
-  border-color: var(--text-muted);
-}
-
-.switch[aria-checked="true"]:hover {
-  border-color: var(--primary);
+.switch[aria-checked="true"]:hover > span {
+  background: var(--canvas);
 }
 
 /* ---------------------------------------------------------------- chips */
@@ -184,6 +247,7 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  padding-block: 2px 4px;
 }
 
 .chips:empty {
@@ -196,7 +260,6 @@ h2 {
   gap: 2px;
   max-width: 100%;
   padding: 2px 3px 2px 8px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-chip);
   background: var(--hover);
   font-size: var(--text-micro);
@@ -231,14 +294,11 @@ h2 {
 .chip-remove svg {
   width: 10px;
   height: 10px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
 }
 
 .empty {
   margin: 0;
+  padding-block: 2px;
   color: var(--text-muted);
   font-size: var(--text-micro);
 }
@@ -252,7 +312,7 @@ h2 {
 .add-row {
   display: flex;
   gap: 8px;
-  margin-block-start: 10px;
+  padding-block: 8px 4px;
 }
 
 .input {
@@ -262,7 +322,7 @@ h2 {
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   color: var(--text);
-  background: var(--surface);
+  background: var(--canvas);
   font: inherit;
   font-size: var(--text-small);
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -273,15 +333,8 @@ h2 {
   opacity: 0.7;
 }
 
-/* A pairing code is one long run of characters: monospace keeps it legible. */
-.input.mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  letter-spacing: 0.01em;
-}
-
 .input:hover {
-  border-color: color-mix(in srgb, var(--line) 45%, var(--text-muted));
+  border-color: color-mix(in srgb, var(--line) 40%, var(--text-muted));
 }
 
 .input:focus {
@@ -293,24 +346,28 @@ h2 {
 .button {
   flex: none;
   padding: 6px 12px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-control);
   color: var(--text);
-  background: transparent;
+  background: var(--active);
   font: inherit;
   font-size: var(--text-micro);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 120ms ease, transform 120ms ease;
 }
 
 .button:hover {
-  background: var(--hover);
-  border-color: var(--text-muted);
+  background: color-mix(in srgb, var(--active) 55%, var(--hover));
+}
+
+.button:active {
+  transform: scale(0.96);
 }
 
 .note {
   min-height: 0;
-  margin: 6px 0 0;
+  margin: 0;
+  padding-block-end: 4px;
   color: var(--danger);
   font-size: var(--text-micro);
 }
@@ -326,13 +383,13 @@ h2 {
   flex: none;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-control);
+  background: var(--canvas);
 }
 
 .segmented button {
   margin: 0;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border: 0;
   border-radius: 6px;
   color: var(--text-muted);
@@ -350,7 +407,8 @@ h2 {
 
 .segmented button[aria-checked="true"] {
   color: var(--text);
-  background: var(--active);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
 }
 
 /* ----------------------------------------------------------------- foot */
@@ -359,9 +417,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-block-start: 12px;
-  padding-block-start: 16px;
-  border-block-start: 1px solid var(--line);
+  padding: 4px 4px 0;
 }
 
 .saved {
@@ -378,11 +434,11 @@ h2 {
   user-select: text;
 }
 
-.text-button {
+.link {
   margin: 0;
-  padding: 3px 6px;
+  padding: 2px 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--text-muted);
   background: transparent;
   font: inherit;
@@ -390,46 +446,13 @@ h2 {
   cursor: pointer;
 }
 
-.text-button:hover {
+.link:hover {
   color: var(--text);
   background: var(--hover);
 }
 
 .reset.confirming {
   color: var(--danger);
-}
-
-/* --------------------------------------------------------------- socials */
-
-.socials {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-}
-
-.socials a {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-chip);
-  color: var(--text-muted);
-  transition: color 120ms ease, background-color 120ms ease;
-}
-
-.socials a:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.socials a:active {
-  background: var(--active);
-}
-
-.socials svg {
-  width: 15px;
-  height: 15px;
 }
 
 /* --------------------------------------------------------------- states */
@@ -439,9 +462,13 @@ h2 {
   outline-offset: 2px;
 }
 
-@media (max-width: 520px) {
-  .page {
-    padding: 24px 16px 40px;
+@media (max-width: 720px) {
+  .shell {
+    padding: 16px 14px 32px;
+  }
+
+  .card {
+    padding: 16px 16px 6px;
   }
 
   .row {
