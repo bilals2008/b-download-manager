@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "B Download Manager",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "description": "Send downloads and video from Safari to B Download Manager.",
   "browser_specific_settings": {
     "safari": {
