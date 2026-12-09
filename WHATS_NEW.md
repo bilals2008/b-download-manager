@@ -8,7 +8,29 @@
   section for its own version, and the release page uses the same words.
 -->
 
-## 2.2.0 — 6 December 2026
+## 2.2.1 - 9 December 2026
+
+### A smarter assistant setup
+
+- Settings can copy a short setup prompt for an AI assistant, and the AI permission rows say what each one allows.
+- The remove tool follows the same file rule as the rest, and the setup prompt is corrected.
+
+### The browser extension
+
+- The extension settings page is one column, with switches for focus and notices.
+- Chrome, Edge, Brave, Firefox and Safari now all carry the same extension version.
+- When Chrome reports only the folder for a link, the file name is read from the link itself.
+
+### Downloads
+
+- A stopped video download lets go of its track so it can start again, and a resumed download keeps the bytes it already saved.
+- The workspace reopens on the section you left it on.
+
+### The look
+
+- Category and view marks are one flat outline set, the categories rail folds away, and there are more themes to choose from.
+
+## 2.2.0 - 6 December 2026
 
 ### Rules that file downloads for you
 
