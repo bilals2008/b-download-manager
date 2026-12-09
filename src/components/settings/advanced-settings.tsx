@@ -11,7 +11,7 @@ import {
 import { Tooltip } from "@/components/ui/tooltip";
 import { describeError, isDesktop } from "@/lib/errors";
 import { appPaths, openPath, type AppPaths } from "@/lib/ipc";
-import { mcpEnabled, setMcpEnabled } from "@/lib/ipc-mcp";
+import { mcpOptions, setMcpOption, type McpOptions } from "@/lib/ipc-mcp";
 import { DIALOG_SIZES, type DialogSize, type Settings } from "@/lib/settings";
 
 interface AdvancedSettingsProps {
@@ -20,6 +20,14 @@ interface AdvancedSettingsProps {
   /** Restore every preference, after the second click. */
   onReset: () => void;
 }
+
+/** What an assistant may do, once the door is open. */
+const MCP_PERMISSIONS: { option: keyof McpOptions; label: string }[] = [
+  { option: "add", label: "Start a new download" },
+  { option: "control", label: "Pause and resume a download" },
+  { option: "remove", label: "Remove a download from the list" },
+  { option: "delete", label: "Delete a finished file from disk" },
+];
 
 /**
  * Advanced: where the application keeps its data, the door an AI assistant
@@ -33,33 +41,35 @@ export function AdvancedSettings({
   const [paths, setPaths] = useState<AppPaths | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
-  const [assistants, setAssistants] = useState(false);
+  const [assistants, setAssistants] = useState<McpOptions | null>(null);
 
   useEffect(() => {
     if (!isDesktop()) {
       return;
     }
     let active = true;
-    void mcpEnabled()
+    void mcpOptions()
       .then((answer) => {
         if (active) {
           setAssistants(answer);
         }
       })
       .catch(() => {
-        // The switch stays off when the engine cannot say.
+        // Every switch stays off when the engine cannot say.
       });
     return () => {
       active = false;
     };
   }, []);
 
-  function toggleAssistants(on: boolean) {
-    setAssistants(on);
-    void setMcpEnabled(on).catch((failure: unknown) => {
-      setProblem(describeError(failure));
-      setAssistants(!on);
-    });
+  function toggleAssistants(option: keyof McpOptions, on: boolean) {
+    setAssistants((current) => (current ? { ...current, [option]: on } : current));
+    void setMcpOption(option, on)
+      .then(setAssistants)
+      .catch((failure: unknown) => {
+        setProblem(describeError(failure));
+        void mcpOptions().then(setAssistants).catch(() => undefined);
+      });
   }
 
   useEffect(() => {
@@ -192,15 +202,28 @@ export function AdvancedSettings({
         >
           <Switch
             label="Let AI assistants drive this app"
-            checked={assistants}
-            onChange={toggleAssistants}
+            checked={assistants?.enabled ?? false}
+            onChange={(on) => toggleAssistants("enabled", on)}
           />
         </SettingRow>
         <p className="pt-1 text-chrome-micro leading-4 text-chrome-muted">
-          Off by default. An assistant starts the idm-mcp program beside this app
-          and may list, add, pause, resume and remove downloads. Deleting a
-          file from disk needs a second, explicit call.
+          Off by default. An assistant starts the idm-mcp program and sees the
+          download list.
         </p>
+        {MCP_PERMISSIONS.map((permission) => (
+          <SettingRow
+            key={permission.option}
+            settingId={`setting-mcp-${permission.option}`}
+            label={permission.label}
+          >
+            <Switch
+              label={permission.label}
+              checked={assistants?.[permission.option] ?? false}
+              disabled={!assistants?.enabled}
+              onChange={(on) => toggleAssistants(permission.option, on)}
+            />
+          </SettingRow>
+        ))}
       </Section>
 
       <Section id="setting-reset" title="Reset">

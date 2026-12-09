@@ -135,6 +135,15 @@ pub struct EngineSettings {
     /// and remove downloads through the MCP server beside the bridge.
     /// Off by default: the door opens only when the reader opens it.
     pub mcp_enabled: bool,
+    /// Whether an assistant may start a new download through the door.
+    pub mcp_allow_add: bool,
+    /// Whether an assistant may pause or resume a download.
+    pub mcp_allow_control: bool,
+    /// Whether an assistant may take a download out of the list.
+    pub mcp_allow_remove: bool,
+    /// Whether an assistant may delete a finished file from disk. Off by
+    /// default: destroying a byte has its own switch, apart from the door.
+    pub mcp_allow_delete: bool,
     /// Whether a phone on the same home network may list, add, pause, resume
     /// and remove downloads after a one-time pairing. Off by default: the
     /// listener binds only when the reader turns it on.
@@ -202,6 +211,10 @@ impl Default for EngineSettings {
             open_when_done: String::new(),
             debrid_auto_unlock: false,
             mcp_enabled: false,
+            mcp_allow_add: true,
+            mcp_allow_control: true,
+            mcp_allow_remove: true,
+            mcp_allow_delete: false,
 
             torrent_seeding: false,
             torrent_upload_kbps: 0,

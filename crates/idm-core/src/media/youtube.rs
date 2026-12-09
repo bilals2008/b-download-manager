@@ -196,6 +196,26 @@ fn query_values(entry: &str) -> Option<HashMap<String, String>> {
     (!values.is_empty()).then_some(values)
 }
 
+/// Whether an address belongs to YouTube's media servers.
+///
+/// Those servers accept one request at a time on a signed address: a second
+/// connection opened on the same address while the first is still running is
+/// refused with `403`, which is exactly what a track fetched in parallel used
+/// to look like — the first range answered and every other one was refused,
+/// even on a freshly resolved page and a healthy network. The bytes are the
+/// same either way, so such a track is fetched one connection at a time.
+pub fn one_connection_only(url: &str) -> bool {
+    let Ok(url) = Url::parse(url) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    if host == "googlevideo.com" || host.ends_with(".googlevideo.com") {
+        return true;
+    }
+    // A media address served through another host keeps the player's path.
+    url.path().ends_with("/videoplayback")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,5 +264,23 @@ mod tests {
     #[test]
     fn an_entry_without_a_url_is_skipped() {
         assert!(parse_fmt_stream_map("itag=137&s=abc").is_empty());
+    }
+
+    #[test]
+    fn a_youtube_media_address_takes_one_connection() {
+        // Every googlevideo edge, including a mirror served from the manifest
+        // host, refuses a second simultaneous request on one signed address.
+        assert!(one_connection_only(
+            "https://rr6---sn-1vob-aixe.googlevideo.com/videoplayback?itag=160&sig=a"
+        ));
+        assert!(one_connection_only(
+            "https://manifest.googlevideo.com/api/manifest/hls_variant/itag/0"
+        ));
+        assert!(one_connection_only(
+            "https://cdn.example.org/videoplayback?itag=18"
+        ));
+        // An ordinary file still uses every connection the reader allowed.
+        assert!(!one_connection_only("https://example.org/video.mp4"));
+        assert!(!one_connection_only("not a url"));
     }
 }

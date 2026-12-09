@@ -1,0 +1,100 @@
+/*
+  Nord Frost. The familiar cool blue-grey of the Nord palette: polar-night
+  granite for the canvas, frost-blue for the accent, and snow-storm text. Quiet
+  and professional, with the accent only on the one action that matters.
+*/
+:root[data-theme="nord-frost"],
+[data-theme="nord-frost"]:not(:root) {
+  color-scheme: dark;
+
+  --radius: 0.625rem;
+
+  --background: #2e3440;
+  --foreground: #e5e9f0;
+  --card: #333b4b;
+  --card-foreground: #e5e9f0;
+  --popover: #343b4a;
+  --popover-foreground: #e5e9f0;
+
+  --primary: #88c0d0;
+  --primary-foreground: #2e3440;
+  --progress: #88c0d0;
+
+  --progress-track: rgb(136 192 208 / 0.16);
+  --progress-active-from: #8fbcbb;
+  --progress-active-via: #88c0d0;
+  --progress-active-to: #81a1c1;
+  --progress-complete-from: #a3be8c;
+  --progress-complete-to: #8fbcbb;
+  --progress-paused-from: #81a1c1;
+  --progress-paused-to: #94b5d4;
+  --progress-failed-from: #d98a92;
+  --progress-failed-to: #e2a0a7;
+
+  --secondary: #3b4252;
+  --secondary-foreground: #e5e9f0;
+
+  --muted: #343b4a;
+  --muted-foreground: #a9b6c6;
+
+  --accent: #3b4252;
+  --accent-foreground: #e5e9f0;
+
+  --success: #a3be8c;
+  --success-foreground: #2e3440;
+
+  --destructive: #b14a54;
+  --destructive-foreground: #ffffff;
+
+  --border: #434c5e;
+  --input: #7a8699;
+  --ring: #88c0d0;
+
+  --float-shadow:
+    0 18px 40px -18px rgb(14 17 23 / 0.72), 0 4px 12px -6px rgb(14 17 23 / 0.46);
+
+  --chrome-title: #2e3440;
+  --chrome-title-text: #e5e9f0;
+  --chrome-menu: #2e3440;
+  --chrome-menu-text: #e5e9f0;
+  --chrome-menu-hover: #3b4252;
+  --chrome-menu-active: #3f4757;
+  --chrome-toolbar: #2e3440;
+  --chrome-toolbar-text: #e5e9f0;
+  --chrome-toolbar-hover: #3b4252;
+  --chrome-toolbar-active: #3f4757;
+  --chrome-popup: #343b4a;
+  --chrome-popup-hover: #3b4252;
+  --chrome-row-alt: #2c323e;
+  --chrome-muted: #b0bccb;
+  --chrome-canvas: #2e3440;
+  --chrome-panel: #333b4b;
+  --chrome-line: #434c5e;
+  --chrome-focus: #88c0d0;
+  --chrome-danger: #b14a54;
+  --chrome-danger-text: #ffffff;
+  --chrome-error: #e39aa2;
+
+  --icon-green: #a3be8c;
+  --icon-green-bright: #b6d19f;
+  --icon-green-deep: #6f8f5c;
+  --icon-red: #bf616a;
+  --icon-red-bright: #d08793;
+  --icon-red-deep: #8a3f47;
+  --icon-silver: #a9b6c6;
+  --icon-silver-bright: #d8e1ec;
+  --icon-silver-deep: #6b7889;
+  --icon-purple: #b48ead;
+  --icon-purple-bright: #d0aecb;
+  --icon-purple-deep: #7c5c77;
+  --icon-blue: #81a1c1;
+  --icon-blue-bright: #a3c1dd;
+  --icon-blue-deep: #54718a;
+  --icon-amber: #ebcb8b;
+  --icon-amber-bright: #f4dcae;
+  --icon-amber-deep: #b08f4c;
+
+  --file-paper: #e5e9f0;
+  --file-paper-edge: #7a8699;
+  --file-mark: #ffffff;
+}

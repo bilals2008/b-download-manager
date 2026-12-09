@@ -568,7 +568,11 @@ export type ThemePreference =
   | "sage-linen"
   | "obsidian-ember"
   | "midnight-pine"
-  | "midnight-harbor";
+  | "midnight-harbor"
+  | "nord-frost"
+  | "slate-ink"
+  | "slate-ink-dark"
+  | "high-contrast";
 
 /** The saved values, in one place so the loader and the picker agree. */
 const THEME_PREFERENCES: readonly ThemePreference[] = [
@@ -591,6 +595,10 @@ const THEME_PREFERENCES: readonly ThemePreference[] = [
   "obsidian-ember",
   "midnight-pine",
   "midnight-harbor",
+  "nord-frost",
+  "slate-ink",
+  "slate-ink-dark",
+  "high-contrast",
 ];
 
 /**
@@ -655,6 +663,29 @@ export function saveToolbarSize(size: ToolbarSize): void {
     window.localStorage.setItem(TOOLBAR_KEY, size);
   } catch {
     // Storage can be blocked; the toolbar still changes for this session.
+  }
+}
+
+/**
+ * Whether the categories pane is folded, a View choice of its own. It is kept
+ * beside the toolbar size rather than in `Settings`: the options window does
+ * not own it, and the next start opens the way the reader left it.
+ */
+const CATEGORIES_KEY = "idm-clone.categories-folded.v1";
+
+export function loadCategoriesFolded(): boolean {
+  try {
+    return window.localStorage.getItem(CATEGORIES_KEY) === "folded";
+  } catch {
+    return false;
+  }
+}
+
+export function saveCategoriesFolded(folded: boolean): void {
+  try {
+    window.localStorage.setItem(CATEGORIES_KEY, folded ? "folded" : "open");
+  } catch {
+    // Storage can be blocked; the pane still folds for this session.
   }
 }
 

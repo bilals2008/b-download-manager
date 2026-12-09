@@ -127,6 +127,9 @@ export function Toolbar({
     </>
   );
 
+  // The bar wraps instead of scrolling. A narrow window then keeps every
+  // button in view, on a second row, rather than pushing it past the edge
+  // with no cue that it is there.
   return (
     <div
       role="toolbar"
@@ -135,8 +138,8 @@ export function Toolbar({
       data-glow={pack.style.glow ? "true" : undefined}
       style={toolbarPackStyleVars(pack) as CSSProperties}
       className={
-        "toolbar-pack flex items-center overflow-x-auto px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden " +
-        (large ? "h-16" : "h-12")
+        "toolbar-pack flex flex-wrap content-center items-center gap-y-0.5 px-1.5 py-0.5 " +
+        (large ? "min-h-16" : "min-h-12")
       }
     >
       {rows.length === 0 ? (

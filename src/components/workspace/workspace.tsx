@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { QueuePane } from "@/components/queue/queue-pane";
 import { CategoriesPane } from "@/components/workspace/categories-pane";
 import { DeleteConfirmDialog } from "@/components/workspace/delete-confirm-dialog";
@@ -5,6 +7,7 @@ import { DownloadList } from "@/components/workspace/download-list";
 import { FileExistsDialog } from "@/components/workspace/file-exists-dialog";
 import { StatusBar } from "@/components/workspace/status-bar";
 import { TorrentClosedHint } from "@/components/windows/torrent/torrent-closed-hint";
+import { loadCategoriesFolded, saveCategoriesFolded } from "@/lib/settings";
 import { useDownloads } from "@/state/download-store";
 
 interface WorkspaceProps {
@@ -29,6 +32,16 @@ export function Workspace({
   onOpenSchedule,
 }: WorkspaceProps) {
   const { conflict, answerConflict, cancelConflict } = useDownloads();
+  // The pane folds to an icon rail rather than vanishing, so the way back is
+  // always in the same corner the way out was. The choice outlives the window.
+  const [categoriesCollapsed, setCategoriesCollapsed] = useState(
+    loadCategoriesFolded,
+  );
+
+  function setFolded(folded: boolean) {
+    setCategoriesCollapsed(folded);
+    saveCategoriesFolded(folded);
+  }
 
   return (
     <main
@@ -36,7 +49,12 @@ export function Workspace({
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex min-h-0 flex-1 gap-1.5 px-1.5 pt-1.5 pb-1.5">
-        {categoriesVisible ? <CategoriesPane /> : null}
+        {categoriesVisible ? (
+          <CategoriesPane
+            collapsed={categoriesCollapsed}
+            onToggleCollapsed={() => setFolded(!categoriesCollapsed)}
+          />
+        ) : null}
         <DownloadList onAddDownload={onAddDownload} />
         {queueVisible ? (
           <QueuePane

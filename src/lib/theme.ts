@@ -33,7 +33,9 @@ export function isLightTheme(theme: ResolvedTheme): boolean {
     theme === "bloom" ||
     theme === "porcelain-ember" ||
     theme === "arctic-breeze" ||
-    theme === "sage-linen"
+    theme === "sage-linen" ||
+    theme === "slate-ink" ||
+    theme === "high-contrast"
   );
 }
 

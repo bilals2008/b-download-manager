@@ -279,7 +279,8 @@ type Request = http::Request;
 /// through a second, explicit call that says `deleteFile: true`.
 fn mcp_route(app: &AppHandle, request: &Request) -> (u16, Value) {
     let state = app.state::<AppState>();
-    if !state.engine_settings().mcp_enabled {
+    let settings = state.engine_settings();
+    if !settings.mcp_enabled {
         return (
             403,
             error_body(
@@ -295,18 +296,40 @@ fn mcp_route(app: &AppHandle, request: &Request) -> (u16, Value) {
             200,
             ok(serde_json::to_value(state.queue().snapshot()).unwrap_or(Value::Null)),
         ),
-        ("POST", "/v1/mcp/downloads") => mcp_add_download(app, &state, &request.body),
+        ("POST", "/v1/mcp/downloads") => {
+            if !settings.mcp_allow_add {
+                return mcp_refused("start a new download");
+            }
+            mcp_add_download(app, &state, &request.body)
+        }
         ("POST", path) if path.starts_with("/v1/mcp/downloads/") && path.ends_with("/pause") => {
+            if !settings.mcp_allow_control {
+                return mcp_refused("pause or resume a download");
+            }
             mcp_control(app, &state, path, "pause")
         }
         ("POST", path) if path.starts_with("/v1/mcp/downloads/") && path.ends_with("/resume") => {
+            if !settings.mcp_allow_control {
+                return mcp_refused("pause or resume a download");
+            }
             mcp_control(app, &state, path, "resume")
         }
         ("POST", path) if path.starts_with("/v1/mcp/downloads/") && path.ends_with("/remove") => {
-            mcp_remove(app, &state, path, &request.body)
+            mcp_remove(app, &state, &settings, path, &request.body)
         }
         _ => (404, error_body("not_found", "no such route")),
     }
+}
+
+/// The answer for a permission the reader has not given this assistant.
+fn mcp_refused(what: &str) -> (u16, Value) {
+    (
+        403,
+        error_body(
+            "forbidden",
+            format!("the reader has not let AI assistants {what}"),
+        ),
+    )
 }
 
 /// The id in a `/v1/mcp/downloads/<id>/<action>` path.
@@ -416,7 +439,13 @@ fn mcp_add_download(app: &AppHandle, state: &AppState, body: &[u8]) -> (u16, Val
 
 /// Remove a download. The file on disk goes only with the second, explicit
 /// call that says `deleteFile: true`.
-fn mcp_remove(app: &AppHandle, state: &AppState, path: &str, body: &[u8]) -> (u16, Value) {
+fn mcp_remove(
+    app: &AppHandle,
+    state: &AppState,
+    settings: &crate::settings_store::EngineSettings,
+    path: &str,
+    body: &[u8],
+) -> (u16, Value) {
     let Some(id) = mcp_id(path, "/remove") else {
         return (400, error_body("bad_request", "a download id is a number"));
     };
@@ -428,6 +457,9 @@ fn mcp_remove(app: &AppHandle, state: &AppState, path: &str, body: &[u8]) -> (u1
     }
     let request: Remove = serde_json::from_slice(body).unwrap_or(Remove { delete_file: false });
     if request.delete_file {
+        if !settings.mcp_allow_delete {
+            return mcp_refused("delete a file from disk");
+        }
         // Destroying a byte is the second call and never the first: the
         // download stops, and only a finished file is removed from disk.
         let _ = crate::actions::cancel(app, state, id);
@@ -435,6 +467,9 @@ fn mcp_remove(app: &AppHandle, state: &AppState, path: &str, body: &[u8]) -> (u1
             Ok(()) => (200, ok(json!({ "id": id, "deleted": true }))),
             Err(message) => (409, error_body("conflict", message)),
         };
+    }
+    if !settings.mcp_allow_remove {
+        return mcp_refused("take a download out of the list");
     }
     // A row that leaves the list leaves nothing behind: the parts and the
     // manifest are the resume state of a row that will not exist any more.

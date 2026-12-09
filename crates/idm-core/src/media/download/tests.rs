@@ -559,3 +559,22 @@ async fn the_bytes_of_the_same_representation_are_kept() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_segment_failure_is_named_once() {
+    // The engine already says "segment 0 failed"; the track must not put its
+    // own segment in front of that sentence a second time.
+    let engine = TrackError::denied(
+        "segment 0 failed: the server refused the request (403); the link may have expired",
+    );
+    let named = with_segment(engine.clone(), 0);
+    assert_eq!(named.message, engine.message);
+    assert_eq!(named.message.matches("segment 0 failed").count(), 1);
+
+    // A failure that names no segment is still given one.
+    let plain = TrackError::denied("the server refused the request (403)");
+    assert_eq!(
+        with_segment(plain, 2).message,
+        "segment 2 failed: the server refused the request (403)"
+    );
+}

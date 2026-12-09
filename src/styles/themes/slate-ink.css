@@ -1,0 +1,100 @@
+/*
+  Slate Ink. Office paper with slate ink: the pale grey-blue canvas and neutral
+  text of a document editor, and one cobalt accent for the primary action. The
+  light half of the Slate Ink pair; `slate-ink-dark` is the graphite side.
+*/
+:root[data-theme="slate-ink"],
+[data-theme="slate-ink"]:not(:root) {
+  color-scheme: light;
+
+  --radius: 0.625rem;
+
+  --background: #f7f8fa;
+  --foreground: #1f2328;
+  --card: #ffffff;
+  --card-foreground: #1f2328;
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --progress: #2563eb;
+
+  --progress-track: rgb(31 35 40 / 0.1);
+  --progress-active-from: #1d4ed8;
+  --progress-active-via: #0e7490;
+  --progress-active-to: #2563eb;
+  --progress-complete-from: #15803d;
+  --progress-complete-to: #166534;
+  --progress-paused-from: #5872a8;
+  --progress-paused-to: #445c88;
+  --progress-failed-from: #dc2626;
+  --progress-failed-to: #b91c1c;
+
+  --secondary: #eef0f4;
+  --secondary-foreground: #1f2328;
+
+  --muted: #f1f3f7;
+  --muted-foreground: #57606a;
+
+  --accent: #e8ebf0;
+  --accent-foreground: #1f2328;
+
+  --success: #1a7f37;
+  --success-foreground: #ffffff;
+
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+
+  --border: #dde1e7;
+  --input: #6b7280;
+  --ring: #2563eb;
+
+  --float-shadow:
+    0 18px 40px -22px rgb(31 35 40 / 0.26), 0 4px 12px -8px rgb(31 35 40 / 0.14);
+
+  --chrome-title: #eef0f4;
+  --chrome-title-text: #1f2328;
+  --chrome-menu: #f7f8fa;
+  --chrome-menu-text: #1f2328;
+  --chrome-menu-hover: #eef0f4;
+  --chrome-menu-active: #e3e7ed;
+  --chrome-toolbar: #f7f8fa;
+  --chrome-toolbar-text: #1f2328;
+  --chrome-toolbar-hover: #eef0f4;
+  --chrome-toolbar-active: #e3e7ed;
+  --chrome-popup: #ffffff;
+  --chrome-popup-hover: #f3f5f8;
+  --chrome-row-alt: #f2f4f7;
+  --chrome-muted: #57606a;
+  --chrome-canvas: #f7f8fa;
+  --chrome-panel: #ffffff;
+  --chrome-line: #dde1e7;
+  --chrome-focus: #2563eb;
+  --chrome-danger: #b91c1c;
+  --chrome-danger-text: #ffffff;
+  --chrome-error: #a31717;
+
+  --icon-green: #1a7f37;
+  --icon-green-bright: #146c2e;
+  --icon-green-deep: #0f5323;
+  --icon-red: #b93227;
+  --icon-red-bright: #a8281d;
+  --icon-red-deep: #7c1f18;
+  --icon-silver: #5b656c;
+  --icon-silver-bright: #d5dbe0;
+  --icon-silver-deep: #3f484e;
+  --icon-purple: #7052ad;
+  --icon-purple-bright: #5b3f94;
+  --icon-purple-deep: #3c2a63;
+  --icon-blue: #4a63a8;
+  --icon-blue-bright: #3d5498;
+  --icon-blue-deep: #2f4176;
+  --icon-amber: #8a5906;
+  --icon-amber-bright: #9c6608;
+  --icon-amber-deep: #5f3b03;
+
+  --file-paper: #ffffff;
+  --file-paper-edge: #6b7280;
+  --file-mark: #ffffff;
+}

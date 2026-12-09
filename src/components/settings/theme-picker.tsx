@@ -23,6 +23,8 @@ const LIGHT_THEMES: readonly ThemeChoice[] = [
   { value: "porcelain-ember", label: "Porcelain Ember" },
   { value: "arctic-breeze", label: "Arctic Breeze" },
   { value: "sage-linen", label: "Sage & Linen" },
+  { value: "slate-ink", label: "Slate Ink" },
+  { value: "high-contrast", label: "High Contrast" },
 ];
 
 const DARK_THEMES: readonly ThemeChoice[] = [
@@ -33,6 +35,8 @@ const DARK_THEMES: readonly ThemeChoice[] = [
   { value: "obsidian-ember", label: "Obsidian Ember" },
   { value: "midnight-pine", label: "Midnight Pine" },
   { value: "midnight-harbor", label: "Midnight Harbor" },
+  { value: "nord-frost", label: "Nord Frost" },
+  { value: "slate-ink-dark", label: "Slate Ink Dark" },
   { value: "cyberpunk", label: "Cyberpunk" },
   { value: "volt", label: "Volt" },
   { value: "softblack", label: "Soft Black" },

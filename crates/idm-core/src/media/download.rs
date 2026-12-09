@@ -452,7 +452,7 @@ pub async fn download_track_typed(
             Ok(()) => report(&state, &progress),
             Err(FetchFailure::Cancelled) => return Ok(TrackOutcome::Cancelled),
             Err(FetchFailure::Failed(error)) => {
-                return Err(error.wrapped(format!("segment {index} failed: ")))
+                return Err(with_segment(error, index));
             }
         }
     }
@@ -708,6 +708,20 @@ fn manifest_of(file: &Path) -> PathBuf {
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_else(|| "segment".to_string());
     file.with_file_name(format!("{name}.idm.json"))
+}
+
+/// One failure, named by the segment it happened in — once.
+///
+/// The engine already opens its own sentence with `segment N failed:` for the
+/// piece it was fetching. Adding the track's segment name in front of that
+/// left the row saying it twice, which told the reader nothing new and hid the
+/// part of the message that said what had actually gone wrong.
+fn with_segment(error: TrackError, index: usize) -> TrackError {
+    if error.message.starts_with("segment ") {
+        error
+    } else {
+        error.wrapped(format!("segment {index} failed: "))
+    }
 }
 
 /// A prefix that cannot leave the unfinished folder.

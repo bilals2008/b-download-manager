@@ -1,7 +1,7 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { CategoryFolderIcon, ViewIcon } from "@/components/icons/desktop-icons";
-import { PlusGlyph } from "@/components/icons/ui-icons";
+import { PlusGlyph, SidebarGlyph } from "@/components/icons/ui-icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CategoryContextMenu, type CategoryMenuTarget } from "@/components/workspace/category-context-menu";
 import {
@@ -47,13 +47,28 @@ type Row =
 
 type EditorFocus = "name" | "icon" | "color";
 
+/** The pane a header button folds, named once for its `aria-controls`. */
+export const CATEGORIES_PANE_ID = "categories-pane";
+
+interface CategoriesPaneProps {
+  /** Folded to a thin strip that keeps the way back in place. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+}
+
 /**
  * The navigation tree: four download views over the categories, each category
  * unfolding into the save folders its downloads actually live in. A category
  * with one save folder does not unfold — clicking the category already shows
  * every file in it, and a child row with the same name reads as a duplicate.
+ *
+ * The pane folds to a strip instead of disappearing, so the reader who made
+ * room for the list always sees how to bring it back.
  */
-export function CategoriesPane() {
+export function CategoriesPane({
+  collapsed = false,
+  onToggleCollapsed,
+}: CategoriesPaneProps) {
   const {
     categories,
     filter,
@@ -294,14 +309,70 @@ export function CategoriesPane() {
     );
   }
 
+  // Folded, the pane is a rail of icons: the same views and categories, one
+  // narrow column, so the reader still moves around the list.
+  const widths = "w-52 sm:w-60 lg:w-72";
+  const railRows = rows.filter((row) => row.kind !== "folder");
+
+  function renderRailRow(row: Row) {
+    const selected = isSelected(row);
+    return (
+      <Tooltip key={row.key} content={row.label} side="right">
+        <button
+          type="button"
+          aria-label={row.label}
+          aria-current={selected ? "true" : undefined}
+          onClick={() => select(row)}
+          className={cn(
+            "grid size-8 shrink-0 place-items-center rounded-chrome transition-colors focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none",
+            selected
+              ? "bg-chrome-menu-active text-chrome-title-text"
+              : "text-chrome-menu-text hover:bg-chrome-menu-hover",
+          )}
+        >
+          {row.kind === "view" ? (
+            <ViewIcon view={row.id} className="size-5" />
+          ) : row.kind === "category" ? (
+            <CategoryFolderIcon
+              category={row.id}
+              icon={row.icon}
+              className="size-5"
+            />
+          ) : null}
+        </button>
+      </Tooltip>
+    );
+  }
+
   return (
+    <div
+      className={cn(
+        "shrink-0 overflow-hidden rounded-lg transition-[width] duration-200 ease-out motion-reduce:transition-none",
+        collapsed ? "w-11" : widths,
+      )}
+    >
     <nav
+      id={CATEGORIES_PANE_ID}
       aria-label="Categories"
       data-shortcut-section="categories"
-      className="flex w-52 shrink-0 flex-col overflow-hidden rounded-lg bg-chrome-panel sm:w-60 lg:w-72"
+      className={cn(
+        "flex h-full flex-col overflow-hidden bg-chrome-panel",
+        collapsed ? "w-11" : widths,
+      )}
     >
-      <div className="flex h-9 shrink-0 items-center justify-between pl-2.5 pr-1.5">
-        <span className="flex min-w-0 items-center gap-1.5 text-chrome-micro font-medium tracking-wide text-chrome-muted">
+      <div
+        className={
+          collapsed
+            ? "flex h-9 shrink-0 items-center justify-center"
+            : "flex h-9 shrink-0 items-center justify-between pl-2.5 pr-1.5"
+        }
+      >
+        <span
+          className={cn(
+            "flex min-w-0 items-center gap-1.5 text-chrome-micro font-medium tracking-wide text-chrome-muted",
+            collapsed && "hidden",
+          )}
+        >
           <CategoryFolderIcon
             category="General"
             open
@@ -309,25 +380,48 @@ export function CategoriesPane() {
           />
           <span className="truncate">Categories</span>
         </span>
-        <Tooltip content="Add category" side="bottom">
-          <button
-            type="button"
-            aria-label="Add category"
-            onClick={() => setEditing({ name: "new", focus: "name" })}
-            className="grid size-6 shrink-0 place-items-center rounded-chrome text-chrome-muted hover:bg-chrome-menu-hover hover:text-chrome-menu-text focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none"
-          >
-            <PlusGlyph className="size-3.5" />
-          </button>
-        </Tooltip>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {collapsed ? (
+            <PaneButton
+              label="Show categories"
+              expanded={false}
+              onClick={onToggleCollapsed}
+            >
+              <SidebarGlyph className="size-4" />
+            </PaneButton>
+          ) : (
+            <>
+              <PaneButton
+                label="Add category"
+                onClick={() => setEditing({ name: "new", focus: "name" })}
+              >
+                <PlusGlyph className="size-3.5" />
+              </PaneButton>
+              <PaneButton
+                label="Hide categories"
+                expanded
+                onClick={onToggleCollapsed}
+              >
+                <SidebarGlyph className="size-4" />
+              </PaneButton>
+            </>
+          )}
+        </div>
       </div>
 
-      <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
-        <SectionLabel>Downloads</SectionLabel>
-        <ul className="flex flex-col gap-0.5">{viewRows.map(renderRow)}</ul>
+      {collapsed ? (
+        <div className="scrollbar-none flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1.5 py-2">
+          {railRows.map(renderRailRow)}
+        </div>
+      ) : (
+        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
+          <SectionLabel>Downloads</SectionLabel>
+          <ul className="flex flex-col gap-0.5">{viewRows.map(renderRow)}</ul>
 
-        <SectionLabel className="mt-3">Categories</SectionLabel>
-        <ul className="flex flex-col gap-0.5">{treeRows.map(renderRow)}</ul>
-      </div>
+          <SectionLabel className="mt-3">Categories</SectionLabel>
+          <ul className="flex flex-col gap-0.5">{treeRows.map(renderRow)}</ul>
+        </div>
+      )}
 
       {menu ? (
         <CategoryContextMenu
@@ -379,6 +473,34 @@ export function CategoriesPane() {
         />
       ) : null}
     </nav>
+    </div>
+  );
+}
+
+interface PaneButtonProps {
+  /** Both the tooltip and the screen-reader name, so they cannot disagree. */
+  label: string;
+  /** Set only on the button that folds the pane. */
+  expanded?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}
+
+/** A small header control of the pane, the size the add button already had. */
+function PaneButton({ label, expanded, onClick, children }: PaneButtonProps) {
+  return (
+    <Tooltip content={label} side="bottom">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={expanded}
+        aria-controls={expanded === undefined ? undefined : CATEGORIES_PANE_ID}
+        onClick={onClick}
+        className="grid size-6 shrink-0 place-items-center rounded-chrome text-chrome-muted hover:bg-chrome-menu-hover hover:text-chrome-menu-text focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none"
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 

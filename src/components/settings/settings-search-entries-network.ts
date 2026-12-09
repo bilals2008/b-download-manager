@@ -434,6 +434,9 @@ export const PAGE_ENTRIES_NETWORK: readonly SettingsCatalogEntry[] = [  {
       "assistants",
       "claude",
       "llm",
+      "permissions",
+      "control",
+      "delete",
     ],
   },
   {

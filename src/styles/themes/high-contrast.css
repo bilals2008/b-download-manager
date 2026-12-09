@@ -1,0 +1,101 @@
+/*
+  High Contrast. An accessibility appearance: paper-white canvas, pure black
+  text, and one strong blue accent, so every pair clears WCAG AAA where the
+  palette gate can measure it. Edges are drawn with a true line and the focus
+  ring is the accent itself, because a faint ring is the first thing lost.
+*/
+:root[data-theme="high-contrast"],
+[data-theme="high-contrast"]:not(:root) {
+  color-scheme: light;
+
+  --radius: 0.375rem;
+
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+
+  --primary: #0b57d0;
+  --primary-foreground: #ffffff;
+  --progress: #0b57d0;
+
+  --progress-track: rgb(0 0 0 / 0.14);
+  --progress-active-from: #0b57d0;
+  --progress-active-via: #1155b8;
+  --progress-active-to: #1b3fa0;
+  --progress-complete-from: #146c2e;
+  --progress-complete-to: #0f5323;
+  --progress-paused-from: #445c88;
+  --progress-paused-to: #34476b;
+  --progress-failed-from: #b3261e;
+  --progress-failed-to: #8c1d18;
+
+  --secondary: #f2f2f2;
+  --secondary-foreground: #000000;
+
+  --muted: #f7f7f7;
+  --muted-foreground: #3c4043;
+
+  --accent: #e8f0fe;
+  --accent-foreground: #000000;
+
+  --success: #146c2e;
+  --success-foreground: #ffffff;
+
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+
+  --border: #5f6368;
+  --input: #000000;
+  --ring: #0b57d0;
+
+  --float-shadow:
+    0 18px 40px -20px rgb(0 0 0 / 0.35), 0 4px 12px -6px rgb(0 0 0 / 0.2);
+
+  --chrome-title: #ffffff;
+  --chrome-title-text: #000000;
+  --chrome-menu: #ffffff;
+  --chrome-menu-text: #000000;
+  --chrome-menu-hover: #edf2fb;
+  --chrome-menu-active: #dde7f5;
+  --chrome-toolbar: #ffffff;
+  --chrome-toolbar-text: #000000;
+  --chrome-toolbar-hover: #edf2fb;
+  --chrome-toolbar-active: #dde7f5;
+  --chrome-popup: #ffffff;
+  --chrome-popup-hover: #f1f4fa;
+  --chrome-row-alt: #f5f5f5;
+  --chrome-muted: #3c4043;
+  --chrome-canvas: #ffffff;
+  --chrome-panel: #ffffff;
+  --chrome-line: #5f6368;
+  --chrome-focus: #0b57d0;
+  --chrome-danger: #b3261e;
+  --chrome-danger-text: #ffffff;
+  --chrome-error: #8c1d18;
+
+  --icon-green: #146c2e;
+  --icon-green-bright: #0f5323;
+  --icon-green-deep: #0a3d1a;
+  --icon-red: #b3261e;
+  --icon-red-bright: #8c1d18;
+  --icon-red-deep: #601310;
+  --icon-silver: #3c4043;
+  --icon-silver-bright: #d5dbe0;
+  --icon-silver-deep: #202124;
+  --icon-purple: #5b2c9e;
+  --icon-purple-bright: #4a2382;
+  --icon-purple-deep: #33175c;
+  --icon-blue: #0b57d0;
+  --icon-blue-bright: #0842a0;
+  --icon-blue-deep: #052e70;
+  --icon-amber: #7a4f07;
+  --icon-amber-bright: #613d05;
+  --icon-amber-deep: #452b03;
+
+  --file-paper: #ffffff;
+  --file-paper-edge: #3c4043;
+  --file-mark: #ffffff;
+}

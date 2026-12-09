@@ -166,12 +166,20 @@ async fn fetch_whole(
     let source = shared
         .http(&segment.url, proxy, referer, headers)
         .map_err(FetchFailure::media)?;
+    // A YouTube stream is signed for one request at a time; a second
+    // connection on the same address is refused with `403`, so its track is
+    // fetched by a single connection (see `media::youtube::one_connection_only`).
+    let connections = if crate::media::youtube::one_connection_only(&segment.url) {
+        1
+    } else {
+        connections.clamp(1, 32)
+    };
     let download = Download::new_in_with_source(
         index as u64,
         segment.url.clone(),
         file.to_path_buf(),
         file.parent(),
-        connections.clamp(1, 32),
+        connections,
         source,
         referer,
     )

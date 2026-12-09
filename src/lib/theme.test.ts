@@ -39,6 +39,10 @@ describe("resolveTheme", () => {
     expect(resolveTheme("obsidian-ember")).toBe("obsidian-ember");
     expect(resolveTheme("midnight-pine")).toBe("midnight-pine");
     expect(resolveTheme("midnight-harbor")).toBe("midnight-harbor");
+    expect(resolveTheme("nord-frost")).toBe("nord-frost");
+    expect(resolveTheme("slate-ink")).toBe("slate-ink");
+    expect(resolveTheme("slate-ink-dark")).toBe("slate-ink-dark");
+    expect(resolveTheme("high-contrast")).toBe("high-contrast");
   });
 
   it("follows the operating system in auto mode", () => {
@@ -58,6 +62,8 @@ describe("isLightTheme", () => {
     expect(isLightTheme("porcelain-ember")).toBe(true);
     expect(isLightTheme("arctic-breeze")).toBe(true);
     expect(isLightTheme("sage-linen")).toBe(true);
+    expect(isLightTheme("slate-ink")).toBe(true);
+    expect(isLightTheme("high-contrast")).toBe(true);
   });
 
   it("keeps the dark appearances off the light tray inks", () => {
@@ -73,6 +79,8 @@ describe("isLightTheme", () => {
     expect(isLightTheme("obsidian-ember")).toBe(false);
     expect(isLightTheme("midnight-pine")).toBe(false);
     expect(isLightTheme("midnight-harbor")).toBe(false);
+    expect(isLightTheme("nord-frost")).toBe(false);
+    expect(isLightTheme("slate-ink-dark")).toBe(false);
   });
 });
 

@@ -14,7 +14,6 @@ import {
   detectCategory,
   fileNameFromUrl,
   formatSize,
-  joinOnce,
   joinPath,
   preferredFileName,
   safeFileName,
@@ -24,9 +23,7 @@ import {
   type CategoryName,
 } from "@/lib/downloads";
 import { describeError, isDesktop } from "@/lib/errors";
-import { galleryDownload } from "@/lib/ipc-gallery";
 import { isYoutubePage } from "@/lib/media";
-import { grabberDownload } from "@/lib/grabber";
 import { debridAskUnlock, debridServices } from "@/lib/ipc-debrid";
 import {
   chooseFolder,
@@ -51,6 +48,7 @@ import { useDownloads } from "@/state/download-store";
 import { useDestinationHint } from "@/components/workspace/use-destination-hint";
 import { useLinkInspection } from "@/components/workspace/use-link-inspection";
 import { useSmartRulePreview } from "@/components/workspace/use-smart-rule-preview";
+import { usePageGallery } from "@/components/workspace/use-page-gallery";
 import { usePageVideo } from "@/components/workspace/use-page-video";
 import {
   isPlaylistUrl,
@@ -69,13 +67,6 @@ interface HandedOver {
   url: string;
   name: string;
   referer: string;
-}
-
-/** The member list with one address taken out, or added when it was absent. */
-function without(list: string[], url: string): string[] {
-  return list.includes(url)
-    ? list.filter((entry) => entry !== url)
-    : [...list, url];
 }
 
 export function useAddDownloadForm({
@@ -103,12 +94,6 @@ export function useAddDownloadForm({
   const [categoryAt, setCategoryAt] = useState<{ x: number; y: number } | null>(
     null,
   );
-  // The files of the page's media list the reader unticked. Everything the
-  // page names starts chosen, so only the edits are kept.
-  const [mediaRemoved, setMediaRemoved] = useState<string[]>([]);
-  // A page's pictures start untouched: choosing which ones to keep is the
-  // reader's decision, not a list of ticks already in place.
-  const [galleryChosen, setGalleryChosen] = useState<string[]>([]);
   const [debridAvailable, setDebridAvailable] = useState(false);
   const [debridUnlock, setDebridUnlock] = useState(false);
   const [destination, setDestination] = useState<DestinationInfo | null>(null);
@@ -176,8 +161,6 @@ export function useAddDownloadForm({
     baseFolder.current = "";
     setCategoryOverride(null);
     setCategoryAt(null);
-    setMediaRemoved([]);
-    setGalleryChosen([]);
     setDestination(null);
     setError(null);
     setTouched(false);
@@ -329,10 +312,6 @@ export function useAddDownloadForm({
     };
   }, [open]);
 
-  const mediaChoice = (gallery?.media.files ?? [])
-    .map((file) => file.url)
-    .filter((url) => !mediaRemoved.includes(url));
-  const galleryChoice = galleryChosen;
   // A video list is its own kind of address: its entries become separate
   // downloads. It is never sent to the single-video resolver.
   const playlistUrl = valid && isPlaylistUrl(address);
@@ -413,6 +392,22 @@ export function useAddDownloadForm({
   const media = playlistUrl || videoPage;
   const category = categoryOverride ?? (name || media ? detectCategory(media ? "video.mp4" : name, categories) : "General");
   const categoryIcon = categories.find((entry) => entry.name === category)?.icon;
+
+  // The files and the pictures the page names, and the folder they land in.
+  const pageGallery = usePageGallery({
+    open,
+    gallery,
+    address,
+    folder,
+    name,
+    category,
+    referer,
+    running,
+    setBusy,
+    setError,
+    onClose,
+    focusFolder: () => folderButton.current?.focus(),
+  });
 
   // A category starts the dialog in its own folder: the one set on it, or the
   // folder of that name under the default save folder. General and Other, and a
@@ -560,108 +555,6 @@ export function useAddDownloadForm({
     }
   }
 
-  async function downloadGallery() {
-    if (!gallery?.isGallery || running.current) {
-      return;
-    }
-    if (galleryChoice.length === 0) {
-      setError("Choose at least one image.");
-      return;
-    }
-    running.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const settings = loadSettings();
-      const base = folder.trim();
-      const group = gallery.folder.trim();
-      const target =
-        settings.multiItemFolder && group
-          ? base
-            ? joinOnce(base, group)
-            : undefined
-          : base || undefined;
-      await galleryDownload(
-        url.trim(),
-        target,
-        referer || undefined,
-        galleryChoice,
-      );
-      onClose();
-    } catch (failure) {
-      setError(describeError(failure));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  }
-
-  // The files the page names are ordinary downloads: the same hand-over the
-  // site grabber uses, so each one queues, resumes and categorises like any
-  // other file.
-  async function downloadMediaFiles() {
-    const chosen = (gallery?.media.files ?? []).filter((file) =>
-      mediaChoice.includes(file.url),
-    );
-    const target = folder.trim();
-    if (running.current || chosen.length === 0) {
-      return;
-    }
-    if (!target) {
-      setError("Choose a folder to save the files in.");
-      folderButton.current?.focus();
-      return;
-    }
-    running.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const settings = loadSettings();
-      const group = gallery?.folder.trim() || safeFileName(name);
-      const saveTo =
-        settings.multiItemFolder && group ? joinOnce(target, group) : target;
-      const results = await grabberDownload({
-        items: chosen.map((file) => ({
-          url: file.url,
-          name: file.name,
-          category,
-        })),
-        folder: saveTo,
-        referer: referer || undefined,
-      });
-      const started = results.filter(
-        (result) => result.status === "started" || result.status === "queued",
-      ).length;
-      if (started === 0) {
-        setError(results[0]?.message || "No file could be started.");
-        return;
-      }
-      saveLastFolder(folder.trim());
-      onClose();
-    } catch (failure) {
-      setError(describeError(failure));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  }
-
-  function toggleMedia(url: string) {
-    setMediaRemoved((current) => without(current, url));
-  }
-
-  function toggleGalleryImage(url: string) {
-    setGalleryChosen((current) => without(current, url));
-  }
-
-  function selectAllGallery() {
-    setGalleryChosen((gallery?.images ?? []).map((image) => image.url));
-  }
-
-  function selectNoneGallery() {
-    setGalleryChosen([]);
-  }
-
   function toggleCategoryMenu() {
     const box = categoryButton.current?.getBoundingClientRect();
     setCategoryAt(
@@ -774,23 +667,16 @@ export function useAddDownloadForm({
     close,
     pickFolder,
     submit,
-    downloadGallery,
-    galleryChoice,
-    toggleGalleryImage,
-    selectAllGallery,
-    selectNoneGallery,
+    ...pageGallery,
     playlistUrl,
     playlist,
     media: gallery?.media ?? null,
-    mediaChoice,
-    toggleMedia,
     videoPage,
     video: pageVideo.view,
     qualities: pageVideo.rows,
     qualityChoice: pageVideo.choice,
     chooseQuality: pageVideo.choose,
     qualityError: pageVideo.error,
-    downloadMediaFiles,
     dialogSize,
     toggleCategoryMenu,
     categoryRows,

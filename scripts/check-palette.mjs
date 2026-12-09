@@ -71,6 +71,10 @@ const APPEARANCES = [
   "obsidian-ember",
   "midnight-pine",
   "midnight-harbor",
+  "nord-frost",
+  "slate-ink",
+  "slate-ink-dark",
+  "high-contrast",
 ];
 for (const name of APPEARANCES) {
   if (name !== "dark" && !overrides.has(name)) {
