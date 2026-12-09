@@ -55,7 +55,7 @@ pub fn list() -> Vec<Tool> {
         },
         Tool {
             name: "remove_download",
-            description: "Take a download out of the list. The file on disk is kept, unless delete_file is true, which deletes it.",
+            description: "Take a download out of the list. The file on disk is kept, unless delete_file is true, which deletes it once the download has finished.",
             schema: json!({
                 "type": "object",
                 "properties": {
