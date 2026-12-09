@@ -308,6 +308,48 @@ export function fileNameFromUrl(url: string): string {
   }
 }
 
+/**
+ * The extension of a file name, without the dot, when it has a usable one.
+ *
+ * The server that hands out an installer often names it `download`, and a name
+ * with no extension leaves the category and the file type unknown.
+ */
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || dot === name.length - 1) {
+    return "";
+  }
+  const extension = name.slice(dot + 1);
+  return /^[a-z0-9]{1,12}$/i.test(extension) ? extension.toLowerCase() : "";
+}
+
+/**
+ * The name the add dialog starts with.
+ *
+ * The candidates come in the order the reader trusts them - the browser, the
+ * server, the list, the address - but a name with no extension gives way to
+ * one that has it, because a bare `download` says nothing about the file. When
+ * no candidate carries an extension, the one in the address goes onto the
+ * first name.
+ */
+export function preferredFileName(
+  candidates: readonly (string | null | undefined)[],
+  url: string,
+): string {
+  const names = candidates.filter(
+    (name): name is string => Boolean(name && name.trim()),
+  );
+  if (names.length === 0) {
+    return "download";
+  }
+  const named = names.find((name) => fileExtension(name) !== "");
+  if (named) {
+    return named;
+  }
+  const extension = fileExtension(fileNameFromUrl(url));
+  return extension ? `${names[0]}.${extension}` : names[0];
+}
+
 /** Split a destination path into its folder and file name. */
 export function splitPath(dest: string): { dir: string; base: string } {
   const trimmed = dest.replace(/[\\/]+$/, "");

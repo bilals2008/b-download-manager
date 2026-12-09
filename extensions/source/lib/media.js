@@ -273,6 +273,12 @@ function bdmPercentOf(download) {
 
 /** The file name of a destination path. */
 function bdmFileNameOfPath(path) {
-  const last = String(path || "").split(/[\\/]/).filter(Boolean).pop();
-  return last || "download";
+  // Chrome fills `item.filename` with the download folder, or with nothing,
+  // when the download is created; Firefox already holds the file name. A path
+  // that ends in a separator names a folder, so it gives back no name and the
+  // caller reads the one in the address instead.
+  const text = String(path || "");
+  if (!text || /[\\/]$/.test(text)) return "";
+  const last = text.split(/[\\/]/).filter(Boolean).pop();
+  return last || "";
 }

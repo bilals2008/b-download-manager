@@ -44,7 +44,10 @@ assert.equal(bdmPercentOf({ total: 0, downloaded: 50, status: "running" }), 0);
 assert.equal(bdmPercentOf({ total: 200, downloaded: 200, status: "completed" }), 100);
 assert.equal(bdmFormatSize(1536), "1.50 KB");
 assert.equal(bdmFileNameOfPath("C:\\Users\\me\\Downloads\\a.mp4"), "a.mp4");
-assert.equal(bdmFileNameOfPath(""), "download");
+// Chrome reports the folder, not the name, when a download is created.
+assert.equal(bdmFileNameOfPath("C:\\Users\\me\\Downloads\\"), "");
+assert.equal(bdmFileNameOfPath("/home/me/Downloads/"), "");
+assert.equal(bdmFileNameOfPath(""), "");
 
 /* A player's signed range request becomes one whole-file address per itag. */
 const ranged =

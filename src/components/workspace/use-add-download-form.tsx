@@ -16,6 +16,7 @@ import {
   formatSize,
   joinOnce,
   joinPath,
+  preferredFileName,
   safeFileName,
   sameAddress,
   splitPath,
@@ -358,8 +359,12 @@ export function useAddDownloadForm({
     : null;
   // The browser's name wins: the extension saw the page's own label (Facebook
   // HD/SD, YouTube's quality) and the server's name is only the file's last
-  // path segment, which drops it.
-  const name = browserName ?? servedName ?? listName ?? suggestedName;
+  // path segment, which drops it. A name with no extension - a server that
+  // answers "download" for an installer - gives way to one that has it.
+  const name = preferredFileName(
+    [browserName, servedName, listName, suggestedName],
+    address,
+  );
   const target =
     folder.trim() && name.trim() ? joinPath(folder.trim(), name.trim()) : "";
   const probedSize = probe.kind === "ready" ? probe.total : null;

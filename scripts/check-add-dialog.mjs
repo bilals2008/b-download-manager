@@ -11,9 +11,11 @@ import {
   downloadUrl,
   fileNameFromUrl,
   fileNameProblem,
+  fileExtension,
   formatSize,
   joinPath,
   MAX_FILE_NAME,
+  preferredFileName,
   probeWarning,
   safeFileName,
   sameAddress,
@@ -171,6 +173,36 @@ is(
 );
 is(fileNameFromUrl("https://example.org/"), "download", "a folder has no name");
 is(fileNameFromUrl("not a url"), "download", "a broken address");
+
+// A name without an extension says nothing about the file: the dialog takes
+// the next name that has one, and only then falls back to the extension in the
+// address. A server that answers "download" for an installer is the case.
+const installer =
+  "https://download.example.com/app/releases/latest/App-win-x64-user.exe?d=1";
+is(fileExtension("App-win-x64-user.exe"), "exe", "the extension");
+is(fileExtension("download"), "", "no extension");
+is(fileExtension("v1.2"), "2", "a dot in the name is not a type");
+is(
+  preferredFileName([null, "download", null, "App-win-x64-user.exe"], installer),
+  "App-win-x64-user.exe",
+  "a bare name gives way to one with an extension",
+  );
+is(
+  preferredFileName(["clip.mp4", "download"], installer),
+  "clip.mp4",
+  "the first name with an extension wins",
+);
+is(
+  preferredFileName(["download"], installer),
+  "download.exe",
+  "the extension of the address goes onto the only name",
+);
+is(
+  preferredFileName(["download"], "https://example.org/"),
+  "download",
+  "no name and no extension",
+);
+is(preferredFileName([], installer), "download", "no candidate at all");
 
 // A typed name is made safe, never left with a separator in it.
 is(sanitizeFileName('a<b>.zip'), "a_b_.zip", "characters a path cannot hold");

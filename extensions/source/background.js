@@ -359,6 +359,8 @@ browser.downloads.onCreated.addListener(async (item) => {
     return;
   }
 
+  // Chromium reports no file name at this point, only the download folder;
+  // Firefox reports the name. The address carries the name either way.
   const name = bdmFileNameOfPath(item.filename) || bdmNameFromUrl(item.url);
 
   try {
