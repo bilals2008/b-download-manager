@@ -10,6 +10,30 @@ edit one before its release ships if a bullet needs better words.
 
 ---
 
+## [2.2.1] - 9 December 2026
+
+### Added
+
+- **icons:** Draw category and view marks as one flat outline set
+- **settings:** Copy a short setup prompt for an AI assistant
+- **app:** Add AI permission rows, a foldable categories rail and more themes
+- **extension:** Rebuild the settings page as one column with focus and notice switches
+
+### Changed
+
+- Write the 2.2.1 notes
+
+### Fixed
+
+- **video:** Keep the track pair lint-clean
+- **mcp:** Correct the AI setup prompt and the remove tool's file rule
+- **extension:** Read the file name from the link when Chrome reports only the folder
+- **workspace:** Reopen the list on the section it was left on
+- **media:** Let a stopped video download release its track for a resume
+- **resume:** Keep the valid bytes and bring the file back to its connections
+- **extension:** Keep every browser on the same version
+
+
 ## [2.2.0] - 6 December 2026
 
 ### Added
