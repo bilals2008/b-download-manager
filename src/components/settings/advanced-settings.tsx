@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ListBox } from "@/components/ui/listbox";
 import { SettingsButton } from "@/components/settings/settings-button";
@@ -9,9 +9,11 @@ import {
   SettingsPage,
 } from "@/components/settings/settings-page";
 import { Tooltip } from "@/components/ui/tooltip";
+import { copyText } from "@/lib/clipboard";
 import { describeError, isDesktop } from "@/lib/errors";
 import { appPaths, openPath, type AppPaths } from "@/lib/ipc";
 import { mcpOptions, setMcpOption, type McpOptions } from "@/lib/ipc-mcp";
+import { MCP_PROMPT } from "@/lib/mcp-prompt";
 import { DIALOG_SIZES, type DialogSize, type Settings } from "@/lib/settings";
 
 interface AdvancedSettingsProps {
@@ -42,6 +44,10 @@ export function AdvancedSettings({
   const [problem, setProblem] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
   const [assistants, setAssistants] = useState<McpOptions | null>(null);
+  // "Copied" is a short confirmation, not a page state. The timer is kept so a
+  // second press restarts it instead of stacking two.
+  const [copied, setCopied] = useState<"" | "Copied" | "Not copied">("");
+  const copiedTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!isDesktop()) {
@@ -61,6 +67,15 @@ export function AdvancedSettings({
       active = false;
     };
   }, []);
+
+  /** Put the setup note on the clipboard, ready to paste into any assistant. */
+  function copyPrompt() {
+    void copyText(MCP_PROMPT).then((ok) => {
+      setCopied(ok ? "Copied" : "Not copied");
+      window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(""), 2000);
+    });
+  }
 
   function toggleAssistants(option: keyof McpOptions, on: boolean) {
     setAssistants((current) => (current ? { ...current, [option]: on } : current));
@@ -210,6 +225,26 @@ export function AdvancedSettings({
           Off by default. An assistant starts the idm-mcp program and sees the
           download list.
         </p>
+        <SettingRow
+          settingId="setting-mcp-prompt"
+          label="Prompt for an AI assistant"
+        >
+          <div className="flex items-center gap-2">
+            <span
+              role="status"
+              aria-live="polite"
+              className="text-chrome-micro text-chrome-muted"
+            >
+              {copied}
+            </span>
+            <Tooltip
+              content="A short note to paste into any AI assistant. It names the switch, the program and the tools."
+              side="top"
+            >
+              <SettingsButton onClick={copyPrompt}>Copy prompt</SettingsButton>
+            </Tooltip>
+          </div>
+        </SettingRow>
         {MCP_PERMISSIONS.map((permission) => (
           <SettingRow
             key={permission.option}
