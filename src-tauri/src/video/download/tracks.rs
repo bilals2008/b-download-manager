@@ -417,6 +417,7 @@ pub(super) async fn run_files(
 /// A track that fails stops the other one instead of letting it keep fetching
 /// bytes that will be thrown away, and the failure that stopped the run is the
 /// one the row says.
+#[allow(clippy::too_many_arguments)]
 async fn run_pair(
     app: &AppHandle,
     job_id: u64,
@@ -477,15 +478,11 @@ where
         tokio::select! {
             result = &mut first, if !first_done => {
                 first_done = true;
-                if let Err(outcome) = result {
-                    return Err(outcome);
-                }
+                result?;
             }
             result = &mut second, if !second_done => {
                 second_done = true;
-                if let Err(outcome) = result {
-                    return Err(outcome);
-                }
+                result?;
             }
         }
     }
@@ -543,9 +540,7 @@ fn pair_sink(
 ) -> ProgressSink {
     Arc::new(move |progress| {
         let (combined, fraction) = {
-            let mut held = pair
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut held = pair.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             match half {
                 Half::Video => held.video = progress,
                 Half::Audio => held.audio = progress,
@@ -685,16 +680,11 @@ mod pair_tests {
     use std::time::{Duration, Instant};
 
     /// A track that says when it starts, waits, then says it finished.
-    fn track(
-        started: Arc<AtomicUsize>,
-        finished: Arc<AtomicUsize>,
-    ) -> impl std::future::Future<Output = Result<(), Outcome>> {
-        async move {
-            started.fetch_add(1, Ordering::SeqCst);
-            tokio::time::sleep(Duration::from_millis(150)).await;
-            finished.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }
+    async fn track(started: Arc<AtomicUsize>, finished: Arc<AtomicUsize>) -> Result<(), Outcome> {
+        started.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        finished.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
 
     #[tokio::test]
