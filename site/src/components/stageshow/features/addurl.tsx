@@ -1,12 +1,13 @@
 import { Plus } from 'lucide-react'
 import { Button, Field } from '../kit'
-import { Fs, Row, ToggleRow } from './parts'
+import { Fs, Row, ToggleRow, type CaptureTheme } from './parts'
 
 // 1.2.0 small stuff — Add URL starts straight away, and archives unpack when
 // they finish, asking for a password only when one is needed.
-export default function AddUrl() {
+export default function AddUrl({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="addurl"
       lead="Add URL"
       toolbar={

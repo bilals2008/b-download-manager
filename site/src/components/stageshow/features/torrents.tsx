@@ -1,12 +1,13 @@
 import { Plus } from 'lucide-react'
 import { Button, Check } from '../kit'
-import { FileIcon, Fs, Label, Meter, Row, ToggleRow } from './parts'
+import { FileIcon, Fs, Label, Meter, Row, ToggleRow, type CaptureTheme } from './parts'
 
 // 1.2.1 — magnets and .torrent files: pick the files, then choose how long
 // the finished torrent keeps sharing.
-export default function Torrents() {
+export default function Torrents({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="torrents"
       lead="ubuntu-24.04.torrent"
       toolbar={

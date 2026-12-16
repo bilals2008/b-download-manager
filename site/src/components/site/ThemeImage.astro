@@ -1,0 +1,56 @@
+---
+// An app screenshot with a light and a dark cut. The src swaps when the site
+// theme changes (the toggle sets data-theme on <html>).
+interface Props {
+  light: string;
+  dark: string;
+  width: number;
+  height: number;
+  alt: string;
+  loading?: "eager" | "lazy";
+  fetchpriority?: "high";
+  class?: string;
+}
+
+const {
+  light,
+  dark,
+  width,
+  height,
+  alt,
+  loading = "lazy",
+  fetchpriority,
+  class: className,
+} = Astro.props;
+---
+
+<img
+  src={light}
+  data-theme-light={light}
+  data-theme-dark={dark}
+  width={width}
+  height={height}
+  alt={alt}
+  loading={loading}
+  decoding="async"
+  fetchpriority={fetchpriority}
+  class={className}
+/>
+
+<script>
+  const apply = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    for (const img of document.querySelectorAll<HTMLImageElement>(
+      "img[data-theme-light]",
+    )) {
+      const next = dark ? img.dataset.themeDark : img.dataset.themeLight;
+      if (next && img.getAttribute("src") !== next) img.src = next;
+    }
+  };
+
+  apply();
+  new MutationObserver(apply).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+</script>

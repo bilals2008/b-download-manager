@@ -1,10 +1,10 @@
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
 // The engine story: one file cut into byte ranges, each on its own
 // connection, with the per-site and global budget above the list.
-export default function Connections() {
+export default function Connections({ theme }: { theme?: CaptureTheme }) {
   return (
-    <Fs name="connections" lead="ubuntu-24.04.iso · Connections">
+    <Fs theme={theme} name="connections" lead="ubuntu-24.04.iso · Connections">
       <Row cols="minmax(0, 1fr) 150px 64px">
         <span className="fs-name">237 MB of 5.8 GB on disk</span>
         <Meter pct={68.35} />

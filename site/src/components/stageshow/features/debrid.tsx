@@ -1,12 +1,13 @@
 import { Plus } from 'lucide-react'
 import { Button, Check } from '../kit'
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
 // 1.2.0 — Real-Debrid, AllDebrid and Premiumize unlock the host links they
 // take, at their speed instead of the free tier's.
-export default function Debrid() {
+export default function Debrid({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="debrid"
       lead="Host accounts"
       toolbar={

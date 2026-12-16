@@ -1,10 +1,10 @@
 import { Segmented } from '../kit'
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
 // 1.2.0 — the window reads in four languages, and Arabic reads right to left.
-export default function Language() {
+export default function Language({ theme }: { theme?: CaptureTheme }) {
   return (
-    <Fs name="language" lead="Appearance">
+    <Fs theme={theme} name="language" lead="Appearance">
       <Label>Language</Label>
       <Segmented items={['English', 'Français', 'Deutsch', 'العربية']} value={3} />
       <Label>Preview</Label>

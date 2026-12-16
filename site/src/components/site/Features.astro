@@ -1,12 +1,13 @@
 ---
 import Button from "./Button.astro";
+import ThemeImage from "./ThemeImage.astro";
 
 type Feature = {
   kicker: string;
   title: string;
   body: string;
   bullets: string[];
-  image: string;
+  id: string;
   imageAlt: string;
 };
 
@@ -20,7 +21,7 @@ const features: Feature[] = [
       "Per-site and global caps",
       "Ranges sized at 16 MiB",
     ],
-    image: "/images/features/connections.webp",
+    id: "connections",
     imageAlt:
       "The connections pane: one file at 68 percent, six of its thirty-two connections listed with their byte ranges, downloaded amounts and live speeds.",
   },
@@ -33,7 +34,7 @@ const features: Feature[] = [
       "Overlaps and out-of-order ranges rejected",
       "FTP REST offsets for the same job",
     ],
-    image: "/images/features/resume.webp",
+    id: "resume",
     imageAlt:
       "A stopped download after a crash: the manifest's finished ranges as green blocks, 237 of 347 megabytes kept, and the next range to fetch.",
   },
@@ -46,7 +47,7 @@ const features: Feature[] = [
       "FTP data connection per range",
       "One-connection fallback",
     ],
-    image: "/images/features/probe.webp",
+    id: "probe",
     imageAlt:
       "The Add URL window probing an FTP link: probed size, ranges accepted, protocol, and the category folder the file will land in.",
   },
@@ -59,59 +60,57 @@ const features: Feature[] = [
       "KB/s or MB/s",
       "Applied per connection",
     ],
-    image: "/images/features/limits.webp",
+    id: "limits",
     imageAlt:
       "The speed limiter: a 4 MB/s cap for this download and 12 MB/s for the whole application, with six connections sharing 9.6 MB/s right now.",
   },
 ];
 ---
 
-<section id="features" class="section features" aria-labelledby="features-title">
-  <div class="container-page">
-    <header class="features-head reveal">
-      <p class="eyebrow">What it does</p>
+<section id="features" class="section goals" aria-labelledby="features-title">
+  <div class="container-page goals-inner">
+    <header class="sec-intro reveal">
       <h2 id="features-title" class="section-title">
         The hard part is finishing.
       </h2>
       <p class="section-copy">
         No account, no cloud, no editor you did not ask for. A focused engine
-        and a Windows-style queue that stays out of the way.
+        and a queue that stays out of the way.
       </p>
     </header>
 
-    <div class="feature-stack">
-      {
-        features.map((feature, index) => (
-          <article
-            class:list={["feature-row", index % 2 === 1 && "feature-row--reverse", "reveal"]}
-          >
-            <div class="feature-copy">
-              <p class="feature-kicker">{feature.kicker}</p>
-              <h3 class="feature-title">{feature.title}</h3>
-              <p class="feature-body">{feature.body}</p>
-              <ul class="feature-bullets">
-                {feature.bullets.map((bullet) => (
-                  <li>{bullet}</li>
-                ))}
-              </ul>
-            </div>
+    {
+      features.map((feature, index) => (
+        <article class:list={["goal", index % 2 === 1 && "goal--flip", "reveal"]}>
+          <div class="goal-text">
+            <p class="goal-kicker">{feature.kicker}</p>
+            <h3 class="goal-title">{feature.title}</h3>
+            <p class="goal-line">{feature.body}</p>
+            <ul class="goal-items">
+              {feature.bullets.map((bullet) => (
+                <li>
+                  <span class="goal-item">
+                    <b>{bullet}</b>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <figure class="goal-media">
+            <ThemeImage
+              light={`/images/features/${feature.id}-light.webp`}
+              dark={`/images/features/${feature.id}-dark.webp`}
+              width={1204}
+              height={762}
+              alt={feature.imageAlt}
+              loading={index === 0 ? "eager" : "lazy"}
+            />
+          </figure>
+        </article>
+      ))
+    }
 
-            <div class="feature-visual">
-              <img
-                src={feature.image}
-                width="1344"
-                height="864"
-                alt={feature.imageAlt}
-                loading={index === 0 ? "eager" : "lazy"}
-                decoding="async"
-              />
-            </div>
-          </article>
-        ))
-      }
-    </div>
-
-    <div class="features-more reveal">
+    <div class="goals-more reveal">
       <Button href="/features/" variant="secondary" icon="arrow-right">
         See more features
       </Button>
@@ -120,117 +119,112 @@ const features: Feature[] = [
 </section>
 
 <style>
-  .features-head {
-    max-width: 46rem;
-    margin-inline: auto;
-    text-align: center;
-  }
-
-  .features-head :global(.section-title),
-  .features-head :global(.section-copy) {
-    margin-inline: auto;
-  }
-
-  .feature-stack {
+  .goals-inner {
     display: grid;
-    gap: clamp(3.5rem, 7vw, 6rem);
-    margin-top: clamp(3rem, 6vw, 5rem);
+    gap: clamp(4rem, 8vw, 7rem);
+    align-items: start;
   }
 
-  .feature-row {
+  .sec-intro {
+    max-width: 48rem;
+  }
+
+  /* One goal: words on the board, the window beside them. */
+  .goal {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.75rem;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(2rem, 5vw, 5rem);
     align-items: center;
   }
 
-  .feature-kicker {
-    color: var(--muted);
-    font-size: var(--type-caption);
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    line-height: 1.3;
+  .goal--flip {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 
-  .feature-title {
-    margin-top: 0.8rem;
-    color: var(--ink);
+  .goal--flip .goal-text {
+    order: 2;
+  }
+
+  .goal-kicker {
+    margin-bottom: 10px;
+    color: var(--on-board-2);
+    font-size: 12px;
+    font-weight: 750;
+    font-stretch: 74%;
+    letter-spacing: 0.045em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .goal-title {
+    max-width: 13ch;
+    color: var(--on-board);
     font-family: var(--face-display);
-    font-size: var(--type-subsection);
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    line-height: 1.12;
+    font-size: clamp(2rem, 4.2vw, 3.5rem);
+    font-stretch: 72%;
+    font-weight: 900;
+    letter-spacing: -0.015em;
+    line-height: 0.99;
     text-wrap: balance;
   }
 
-  .feature-body {
-    max-width: 48ch;
-    margin-top: 1rem;
-    color: var(--muted);
-    font-size: var(--type-body);
-    line-height: 1.65;
-  }
-
-  .feature-bullets {
-    display: grid;
-    gap: 0.5rem;
-    margin: 1.3rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .feature-bullets li {
-    position: relative;
-    padding-left: 1.1rem;
-    color: var(--ink);
-    font-size: var(--type-small);
+  .goal-line {
+    max-width: 44ch;
+    margin-top: 20px;
+    color: var(--on-board-2);
+    font-size: 18px;
     line-height: 1.5;
   }
 
-  .feature-bullets li::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0.5em;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--accent);
+  .goal-items {
+    margin: 28px 0 0;
+    padding: 0;
+    border-top: 1.5px solid var(--on-board);
+    list-style: none;
   }
 
-  .feature-visual {
-    overflow: hidden;
-    border-radius: var(--radius-md);
-    background-color: var(--figure-bg);
-    box-shadow: var(--shadow-panel);
+  .goal-items li {
+    border-bottom: 1px solid color-mix(in srgb, var(--on-board) 26%, transparent);
   }
 
-  .feature-visual img {
+  .goal-item {
+    display: block;
+    padding: 13px 2px 14px;
+    color: var(--on-board);
+  }
+
+  .goal-item b {
+    font-size: 16.5px;
+    font-weight: 750;
+    line-height: 1.3;
+  }
+
+  .goal-media {
+    margin: 0;
+  }
+
+  .goal-media img {
     display: block;
     width: 100%;
     height: auto;
+    border-radius: 8px;
+    box-shadow: var(--shadow-lift);
   }
 
-  .features-more {
-    display: flex;
-    justify-content: center;
-    margin-top: clamp(2.5rem, 5vw, 3.75rem);
+  .goals-more {
+    justify-self: start;
   }
 
-  @media (min-width: 56rem) {
-    .feature-row {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-      gap: clamp(3rem, 6vw, 5.5rem);
+  @media (max-width: 61.25rem) {
+    .goal,
+    .goal--flip {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.75rem;
+      align-items: start;
     }
 
-    .feature-row--reverse .feature-copy {
-      grid-column: 2;
-      grid-row: 1;
-    }
-
-    .feature-row--reverse .feature-visual {
-      grid-column: 1;
-      grid-row: 1;
+    .goal--flip .goal-text {
+      order: 0;
     }
   }
 </style>

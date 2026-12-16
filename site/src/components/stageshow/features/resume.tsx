@@ -1,14 +1,15 @@
 import { Play } from 'lucide-react'
 import { Button } from '../kit'
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
 // Resume, not restart: the manifest's finished ranges are the green blocks;
 // the next run picks up at the first hole, never at zero.
 const BLOCKS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
-export default function Resume() {
+export default function Resume({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="resume"
       lead="product-shots-final.zip · Stopped"
       toolbar={

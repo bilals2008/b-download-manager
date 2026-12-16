@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react'
 import { Stage, Toggle, Window } from '../kit'
-import { APP_TOKENS } from '../app-tokens'
+import { APP_TOKENS, APP_TOKENS_LIGHT } from '../app-tokens'
 import './features.css'
 
 // Shared furniture for the feature stills: one 640x400 window on the app's
 // palette, bleeding off the bottom the way the real list does. Every scene
-// is a still (no script), filmed at 2x for the features page.
+// is a still (no script), filmed at 2x for the features page in both the
+// dark and the light appearance.
 
-export function Fs({ name, lead, toolbar, children, w = 640, h = 400, tokens }: { name: string; lead: string; toolbar?: ReactNode; children: ReactNode; w?: number; h?: number; tokens?: Record<string, string> }) {
+export type CaptureTheme = 'light' | 'dark'
+
+export function Fs({ name, lead, toolbar, children, w = 640, h = 400, tokens, theme = 'dark' }: { name: string; lead: string; toolbar?: ReactNode; children: ReactNode; w?: number; h?: number; tokens?: Record<string, string>; theme?: CaptureTheme }) {
+  const base = theme === 'light' ? APP_TOKENS_LIGHT : APP_TOKENS
   return (
-    <Stage width={w} height={h} theme="dark" tokens={{ ...APP_TOKENS, ...tokens }} className={`fs fs-${name}`}>
+    <Stage width={w} height={h} theme={theme} tokens={{ ...base, ...tokens }} className={`fs fs-${name}`}>
       {() => (
         <Window
           className="fs-win"

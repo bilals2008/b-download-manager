@@ -1,12 +1,13 @@
 import { Folder, RefreshCw } from 'lucide-react'
 import { Button } from '../kit'
-import { FileIcon, Fs, Row } from './parts'
+import { FileIcon, Fs, Row, type CaptureTheme } from './parts'
 
 // 1.2.0 — Drive files land as files, documents as PDF or Word, and image
 // boards as a folder of pictures.
-export default function Drive() {
+export default function Drive({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="drive"
       lead="Google Drive"
       toolbar={

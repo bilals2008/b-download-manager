@@ -1,11 +1,11 @@
 import { Field, Segmented } from '../kit'
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
 // 1.2.0 — encrypted name lookup, one network adapter, and every transfer
 // shows its server and its round trip.
-export default function Network() {
+export default function Network({ theme }: { theme?: CaptureTheme }) {
   return (
-    <Fs name="network" lead="Network">
+    <Fs theme={theme} name="network" lead="Network">
       <Label>Name lookup</Label>
       <Segmented items={['Encrypted', 'NextDNS', 'System']} value={1} />
       <div style={{ marginTop: 10 }}>

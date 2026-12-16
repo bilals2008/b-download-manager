@@ -1,11 +1,12 @@
 import { Field, Segmented, Toggle } from '../kit'
-import { Fs, Label, Row, ToggleRow } from './parts'
+import { Fs, Label, Row, ToggleRow, type CaptureTheme } from './parts'
 
 // 1.2.0 — the queue runs on the days and hours you set, and powers the
 // computer off only when you say so.
-export default function Scheduler() {
+export default function Scheduler({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="scheduler"
       lead="Queue schedule"
       toolbar={

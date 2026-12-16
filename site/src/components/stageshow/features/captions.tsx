@@ -1,12 +1,13 @@
 import { Download } from 'lucide-react'
 import { Button, Check, Segmented } from '../kit'
-import { Fs, Label, Row, ToggleRow } from './parts'
+import { Fs, Label, Row, ToggleRow, type CaptureTheme } from './parts'
 
 // 1.2.0 — pick the captions a page offers, or save just the sound of a video
 // as MP3, Opus or FLAC.
-export default function Captions() {
+export default function Captions({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="captions"
       lead="sundance-2026-keynote-1080p.mp4"
       toolbar={

@@ -1,11 +1,11 @@
 import { Field, Segmented } from '../kit'
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
 // A ceiling you choose: one cap per download, one for the whole application,
 // applied across every open connection.
-export default function Limits() {
+export default function Limits({ theme }: { theme?: CaptureTheme }) {
   return (
-    <Fs name="limits" lead="Speed limiter">
+    <Fs theme={theme} name="limits" lead="Speed limiter">
       <Label>This download</Label>
       <div className="fs-grid2">
         <Field value="4.0" />

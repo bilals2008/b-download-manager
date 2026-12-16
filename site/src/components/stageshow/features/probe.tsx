@@ -1,12 +1,13 @@
 import { Plus } from 'lucide-react'
 import { Button, Field } from '../kit'
-import { Fs, Label, Row } from './parts'
+import { Fs, Label, Row, type CaptureTheme } from './parts'
 
 // Range requests where they work: the probe reports size, resumability and
 // the folder before anything is written.
-export default function Probe() {
+export default function Probe({ theme }: { theme?: CaptureTheme }) {
   return (
     <Fs
+      theme={theme}
       name="probe"
       lead="Add URL"
       toolbar={

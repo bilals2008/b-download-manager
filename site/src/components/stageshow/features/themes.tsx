@@ -1,10 +1,11 @@
 import { RotateCcw } from 'lucide-react'
 import { Button } from '../kit'
-import { Fs, Label, Meter, Row } from './parts'
+import { Fs, Label, Meter, Row, type CaptureTheme } from './parts'
 
-// Sixteen appearances with a swatch each, plus Auto following the system;
-// picking one repaints every window at once. The pane is drawn in Bloom, the
-// light side of the palette, with the app's own token values.
+// Twenty-two appearances with a swatch each, plus Auto following the system;
+// picking one repaints every window at once. The light still is drawn in Bloom,
+// the light side of the palette; the dark still uses the app's default dark
+// tokens with the same list.
 const BLOOM = {
   '--ss-canvas': '#fff8f3',
   '--ss-surface': '#fbf2eb',
@@ -23,6 +24,14 @@ const BLOOM = {
   '--ss-accent-soft': 'rgb(138 81 0 / 0.12)',
   '--ss-accent-text': '#8a5100',
   '--ss-success': '#15803d',
+  '--ss-track': 'rgb(31 27 22 / 0.1)',
+  '--ss-progress-active-from': '#047857',
+  '--ss-progress-active-via': '#0e7490',
+  '--ss-progress-active-to': '#2563eb',
+  '--ss-progress-complete-from': '#047857',
+  '--ss-progress-complete-to': '#15803d',
+  '--ss-progress-paused-from': '#5872a8',
+  '--ss-progress-paused-to': '#445c88',
   '--ss-shadow-window': '0 0 0 1px rgb(31 27 22 / 0.08), 0 34px 64px -26px rgb(31 27 22 / 0.28)',
 }
 
@@ -30,10 +39,12 @@ const THEMES = [
   { name: 'Auto', swatch: 'linear-gradient(135deg, #f3f4f6 50%, #0b1416 50%)' },
   { name: 'Light', swatch: '#022c1e' },
   { name: 'Arke Orange', swatch: '#c2410c' },
-  { name: 'Bloom', swatch: '#8a5100', on: true },
+  { name: 'Bloom', swatch: '#8a5100' },
   { name: 'Porcelain Ember', swatch: '#a03d1f' },
   { name: 'Arctic Breeze', swatch: '#1f6f9e' },
   { name: 'Sage & Linen', swatch: '#4a6b4f' },
+  { name: 'Slate Ink', swatch: '#2563eb' },
+  { name: 'High Contrast', swatch: '#0b57d0' },
   { name: 'Dark', swatch: '#c8ff00' },
   { name: 'Arke Orange Dark', swatch: '#fb923c' },
   { name: 'Ayu Dark', swatch: '#e6b450' },
@@ -41,6 +52,8 @@ const THEMES = [
   { name: 'Obsidian Ember', swatch: '#e8834a' },
   { name: 'Midnight Pine', swatch: '#6fd39b' },
   { name: 'Midnight Harbor', swatch: '#5fb6e8' },
+  { name: 'Nord Frost', swatch: '#88c0d0' },
+  { name: 'Slate Ink Dark', swatch: '#58a6ff' },
   { name: 'Cyberpunk', swatch: '#00f0ff' },
   { name: 'Volt', swatch: '#c8ff00' },
   { name: 'Soft Black', swatch: '#e9e9e6' },
@@ -48,14 +61,16 @@ const THEMES = [
   { name: 'Hive', swatch: '#ffb95f' },
 ]
 
-export default function Themes() {
+export default function Themes({ theme = 'light' }: { theme?: CaptureTheme }) {
+  const picked = theme === 'light' ? 'Bloom' : 'Dark'
   return (
     <Fs
       name="themes"
+      theme={theme}
       lead="Appearance"
       w={1200}
       h={420}
-      tokens={BLOOM}
+      tokens={theme === 'light' ? BLOOM : undefined}
       toolbar={
         <Button variant="ghost" size="small" icon={<RotateCcw size={12} strokeWidth={2} />}>
           Reset
@@ -67,7 +82,7 @@ export default function Themes() {
           <Label>Theme</Label>
           <div className="fs-swatches">
             {THEMES.map((t) => (
-              <span className="fs-swatch" data-on={t.on || undefined} key={t.name}>
+              <span className="fs-swatch" data-on={t.name === picked || undefined} key={t.name}>
                 <i style={{ background: t.swatch }} />
                 {t.name}
               </span>
