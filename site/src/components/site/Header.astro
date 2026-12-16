@@ -1,7 +1,10 @@
 ---
 import Button from "./Button.astro";
 import ThemeToggle from "./ThemeToggle.astro";
-import { RELEASES_URL } from "../../lib/releases";
+import { RELEASES_URL, latestRelease, pickAsset } from "../../lib/releases";
+
+const release = await latestRelease();
+const installHref = pickAsset(release?.assets ?? [], "windows")?.url ?? RELEASES_URL;
 
 interface Props {
   /// Newest release tag, read from GitHub at build time. Empty hides the badge.
@@ -19,8 +22,8 @@ const { version = "" } = Astro.props;
       <img
         src="/images/app-icon.png"
         alt=""
-        width="28"
-        height="28"
+        width="32"
+        height="32"
         class="brand-mark"
       />
       <span class="brand-name">B Download Manager</span>
@@ -45,7 +48,7 @@ const { version = "" } = Astro.props;
     <div class="nav-actions">
       <ThemeToggle />
       <Button
-        href={RELEASES_URL}
+        href={installHref}
         variant="nav"
         icon="download"
         class="nav-install"
@@ -75,7 +78,7 @@ const { version = "" } = Astro.props;
             </a>
           </nav>
           <div class="nav-menu-foot">
-            <Button href={RELEASES_URL} variant="nav" icon="download" data-download>
+            <Button href={installHref} variant="nav" icon="download" data-download>
               Download
             </Button>
           </div>
@@ -95,31 +98,24 @@ const { version = "" } = Astro.props;
     pointer-events: none;
   }
 
+  /* The bar sits on the board, like the rest of the page. */
   .nav {
     position: sticky;
     top: 0;
     z-index: 40;
-    border-bottom: 1px solid transparent;
-    transition:
-      background-color var(--duration-base) var(--ease-out),
-      border-color var(--duration-base) var(--ease-out);
-  }
-
-  .nav.is-scrolled {
-    border-bottom-color: var(--line);
-    background-color: color-mix(in srgb, var(--page) 88%, transparent);
-    backdrop-filter: blur(16px) saturate(1.15);
+    border-bottom: 1px solid var(--board-edge);
+    background-color: var(--board);
+    color: var(--on-board);
   }
 
   .nav-inner {
     position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 1.75rem;
     width: 100%;
     max-width: var(--container);
-    min-height: 4rem;
+    min-height: 4.25rem;
     margin-inline: auto;
     padding-inline: var(--gutter);
   }
@@ -127,25 +123,22 @@ const { version = "" } = Astro.props;
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.65rem;
+    flex: none;
     min-width: 0;
-    color: var(--ink);
+    color: var(--on-board);
     font-family: var(--face-display);
-    font-size: var(--type-label);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: 1.125rem;
+    font-weight: 800;
+    font-stretch: 80%;
+    letter-spacing: -0.005em;
     line-height: 1.2;
     text-decoration: none;
-    transition: color var(--duration-fast) var(--ease-out);
-  }
-
-  .brand:hover {
-    color: var(--accent);
   }
 
   .brand-mark {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2rem;
+    height: 2rem;
     flex: none;
     border-radius: 0.45rem;
   }
@@ -158,22 +151,17 @@ const { version = "" } = Astro.props;
 
   .brand-version {
     flex: none;
-    padding: 0.08em 0.4em;
-    border-radius: var(--radius-xs);
-    background-color: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent);
-    font-family: var(--face-sans);
-    font-size: var(--type-micro);
+    color: var(--on-board-2);
+    font-family: var(--face-mono);
+    font-size: 0.75rem;
     font-weight: 500;
-    letter-spacing: 0.01em;
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   .nav-links {
     display: none;
     align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
+    gap: 0.15rem;
   }
 
   .nav-links a,
@@ -182,11 +170,11 @@ const { version = "" } = Astro.props;
     align-items: center;
     gap: 0.45rem;
     min-height: 2.5rem;
-    padding-inline: 0.8rem;
-    border-radius: 999px;
-    color: var(--muted);
+    padding-inline: 0.65rem;
+    border-radius: var(--radius-xs);
+    color: var(--on-board);
     font-size: var(--type-label);
-    font-weight: 500;
+    font-weight: 600;
     text-decoration: none;
     transition:
       color var(--duration-fast) var(--ease-out),
@@ -195,13 +183,13 @@ const { version = "" } = Astro.props;
 
   .nav-links a:hover,
   .nav-menu-links a:hover {
-    background-color: var(--surface);
-    color: var(--ink);
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
   }
 
   .nav-links a[aria-current="location"] {
-    background-color: var(--accent-soft);
-    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.5em;
   }
 
   .nav-github svg {
@@ -217,11 +205,11 @@ const { version = "" } = Astro.props;
   .nav-actions {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
-    justify-self: end;
+    gap: 0.35rem;
+    margin-inline-start: auto;
   }
 
-  .nav-install {
+  .nav .nav-install {
     display: none;
   }
 
@@ -233,24 +221,21 @@ const { version = "" } = Astro.props;
     display: grid;
     place-content: center;
     gap: 5px;
-    width: 2.4rem;
-    height: 2.4rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    color: var(--ink);
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--on-board);
     cursor: pointer;
-    transition:
-      border-color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out);
+    transition: background-color var(--duration-fast) var(--ease-out);
   }
 
   .nav-menu-toggle:hover {
-    border-color: var(--line-strong);
-    background-color: var(--surface);
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
   }
 
   .nav-menu-toggle span {
-    width: 0.95rem;
+    width: 1rem;
     height: 1.5px;
     background-color: currentColor;
     transition: transform var(--duration-fast) var(--ease-out);
@@ -269,11 +254,12 @@ const { version = "" } = Astro.props;
     right: 0;
     top: calc(100% + 0.6rem);
     width: min(19rem, calc(100vw - (var(--gutter) * 2)));
-    padding: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background-color: var(--page);
-    box-shadow: var(--shadow-panel);
+    padding: 0.4rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-lift);
   }
 
   .nav-menu-links {
@@ -284,28 +270,37 @@ const { version = "" } = Astro.props;
     display: flex;
     justify-content: space-between;
     border-radius: var(--radius-xs);
+    color: var(--ink);
     padding-inline: 0.7rem;
   }
 
+  .nav-menu-links a:hover {
+    background-color: var(--paper-2);
+  }
+
+  .nav-menu-links a:hover {
+    background-color: var(--paper-2);
+  }
+
   .nav-menu-foot {
-    margin-top: 0.5rem;
-    padding-top: 0.6rem;
+    margin-top: 0.4rem;
+    padding-top: 0.5rem;
     border-top: 1px solid var(--line);
   }
 
   .nav-menu-foot :global(.btn) {
     width: 100%;
-    border-radius: var(--radius-xs);
   }
 
-  @media (min-width: 56rem) {
-    .nav-inner {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      min-height: 4.25rem;
+  @media (max-width: 29.999rem) {
+    .brand-version {
+      display: none;
     }
+  }
 
+  @media (min-width: 69rem) {
     .nav-links,
-    .nav-install {
+    .nav .nav-install {
       display: flex;
     }
 

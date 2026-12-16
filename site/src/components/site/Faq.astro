@@ -89,7 +89,7 @@ const faqs: FaqItem[] = [
 <style>
   .faq-grid {
     display: grid;
-    gap: 2.75rem;
+    gap: clamp(2rem, 4vw, 4rem);
   }
 
   .faq-intro {
@@ -97,15 +97,29 @@ const faqs: FaqItem[] = [
   }
 
   .faq-link {
-    margin-top: 2rem;
+    margin-top: 1.75rem;
+    color: var(--on-board);
   }
 
+  .faq-link:hover {
+    color: var(--on-board);
+  }
+
+  /* The questions live on one label sheet, separated by hairlines. */
   .faq-list {
-    border-top: 1px solid var(--line);
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-sheet);
   }
 
   .faq-item {
     border-bottom: 1px solid var(--line);
+  }
+
+  .faq-item:last-child {
+    border-bottom: 0;
   }
 
   .faq-question {
@@ -114,16 +128,19 @@ const faqs: FaqItem[] = [
     justify-content: space-between;
     gap: 1.5rem;
     min-height: 3.75rem;
-    padding-block: 1.25rem;
+    padding: 1.1rem 1.25rem;
     color: var(--ink);
     font-size: var(--type-body);
-    font-weight: 500;
+    font-weight: 650;
     line-height: 1.45;
-    transition: color var(--duration-fast) var(--ease-out);
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
   }
 
   .faq-question:hover {
-    color: var(--accent);
+    background-color: var(--paper-2);
+    color: var(--link);
   }
 
   .faq-icon {
@@ -131,7 +148,7 @@ const faqs: FaqItem[] = [
     width: 0.875rem;
     height: 0.875rem;
     flex: none;
-    color: var(--muted);
+    color: var(--ink-3);
   }
 
   .faq-icon::before,
@@ -141,13 +158,13 @@ const faqs: FaqItem[] = [
     top: 50%;
     left: 50%;
     width: 100%;
-    height: 1px;
+    height: 1.5px;
     background-color: currentColor;
     transform: translate(-50%, -50%);
   }
 
   .faq-icon::after {
-    width: 1px;
+    width: 1.5px;
     height: 100%;
     transition: transform var(--duration-base) var(--ease-out);
   }
@@ -157,31 +174,30 @@ const faqs: FaqItem[] = [
   }
 
   .faq-answer {
-    max-width: 58ch;
-    padding-bottom: 1.4rem;
-    color: var(--muted);
+    max-width: 62ch;
+    padding: 0 1.25rem 1.25rem;
+    color: var(--ink-2);
     font-size: var(--type-small);
-    line-height: 1.7;
+    line-height: 1.65;
     animation: faq-open 240ms var(--ease-out) both;
   }
 
   .faq-answer-link {
     display: inline-block;
-    margin-top: 0.7rem;
-    color: var(--accent);
-    font-weight: 500;
-    text-underline-offset: 0.22em;
+    margin-top: 0.65rem;
+    color: var(--link);
+    font-weight: 650;
+    text-underline-offset: 3px;
     text-decoration-thickness: 1px;
   }
 
   .faq-answer-link:hover {
-    color: var(--ink);
+    text-decoration-thickness: 2px;
   }
 
   @media (min-width: 56rem) {
     .faq-grid {
       grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-      gap: clamp(3.5rem, 7vw, 6rem);
     }
   }
 

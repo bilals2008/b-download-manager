@@ -1,4 +1,5 @@
 ---
+import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 
 const links = [
@@ -28,6 +29,13 @@ const socials = [
 
 <footer class="site-footer">
   <div class="container-page">
+    <div class="footer-lead">
+      <p class="footer-statement">The download is yours. The queue keeps its place.</p>
+      <Button href="/getting-started/" variant="primary" icon="arrow-right">
+        Get started
+      </Button>
+    </div>
+
     <div class="footer-main">
       <a class="footer-brand" href="/" aria-label="B Download Manager home">
         <img
@@ -78,9 +86,33 @@ const socials = [
 </footer>
 
 <style>
+  /* The footer is ink in both themes, like the bar at the top. */
   .site-footer {
-    background-color: var(--footer-bg);
-    color: var(--footer-ink);
+    padding-block: clamp(3rem, 6vw, 5rem) 1.25rem;
+    background-color: var(--bar);
+    color: var(--bar-ink);
+  }
+
+  .footer-lead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.75rem 3rem;
+    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .footer-statement {
+    max-width: 16ch;
+    margin: 0;
+    color: var(--bar-ink);
+    font-family: var(--face-display);
+    font-size: var(--type-section);
+    font-stretch: 78%;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    text-wrap: balance;
   }
 
   .footer-main {
@@ -89,24 +121,22 @@ const socials = [
     align-items: center;
     justify-content: space-between;
     gap: 1.25rem 2rem;
-    padding-block: 1.75rem;
+    padding-block: 1.5rem;
+    border-top: 1px solid var(--bar-line);
   }
 
   .footer-brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    color: var(--footer-ink);
+    gap: 0.65rem;
+    color: var(--bar-ink);
     font-family: var(--face-display);
-    font-size: var(--type-label);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: 1.0625rem;
+    font-stretch: 82%;
+    font-weight: 800;
+    letter-spacing: 0;
     line-height: 1.2;
     text-decoration: none;
-  }
-
-  .footer-brand:hover {
-    color: var(--footer-accent);
   }
 
   .footer-mark {
@@ -117,21 +147,24 @@ const socials = [
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.2rem 1.2rem;
+    gap: 0.15rem 1.25rem;
   }
 
   .footer-links a {
     display: inline-flex;
     align-items: center;
     min-height: 2.5rem;
-    color: var(--footer-muted);
+    color: var(--bar-muted);
     font-size: var(--type-small);
+    font-weight: 500;
     text-decoration: none;
     transition: color var(--duration-fast) var(--ease-out);
   }
 
   .footer-links a:hover {
-    color: var(--footer-ink);
+    color: var(--bar-ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   .footer-top {
@@ -139,28 +172,21 @@ const socials = [
     align-items: center;
     gap: 0.4rem;
     min-height: 2.5rem;
-    padding: 0.4rem 0.8rem;
-    border: 1px solid var(--footer-line);
-    border-radius: 999px;
-    color: var(--footer-ink);
+    padding: 0 0.85rem;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1.5px var(--bar-line);
+    color: var(--bar-ink);
     font-size: var(--type-caption);
+    font-weight: 600;
     text-decoration: none;
     transition:
-      border-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
   }
 
   .footer-top:hover {
-    border-color: var(--footer-accent);
-    color: var(--footer-accent);
-  }
-
-  .footer-top :global(svg) {
-    transition: transform var(--duration-fast) var(--ease-out);
-  }
-
-  .footer-top:hover :global(svg) {
-    transform: translateY(-2px);
+    background-color: color-mix(in srgb, var(--bar-ink) 12%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--bar-muted);
   }
 
   .footer-base {
@@ -169,29 +195,27 @@ const socials = [
     align-items: center;
     justify-content: space-between;
     gap: 0.4rem 2rem;
-    padding-block: 1rem;
-    border-top: 1px solid var(--footer-line);
-    color: var(--footer-muted);
+    padding-block: 1rem 0;
+    border-top: 1px solid var(--bar-line);
+    color: var(--bar-muted);
     font-size: var(--type-caption);
     line-height: 1.5;
   }
 
   .footer-base a {
-    color: var(--footer-ink);
-    text-underline-offset: 0.2em;
-    text-decoration-color: var(--footer-line);
+    color: var(--bar-ink);
+    text-underline-offset: 3px;
   }
 
   .footer-base a:hover {
-    color: var(--footer-accent);
-    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
   }
 
   .footer-socials {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.2rem;
     margin-inline-end: -0.5rem;
   }
 
@@ -201,20 +225,16 @@ const socials = [
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
-    border-radius: var(--radius-xs);
-    color: var(--footer-muted);
+    border-radius: var(--radius-sm);
+    color: var(--bar-muted);
     transition:
       color var(--duration-fast) var(--ease-out),
       background-color var(--duration-fast) var(--ease-out);
   }
 
   .footer-socials a:hover {
-    background-color: color-mix(in srgb, var(--footer-ink) 6%, transparent);
-    color: var(--footer-ink);
-  }
-
-  .site-footer :focus-visible {
-    outline-color: var(--footer-accent);
+    background-color: color-mix(in srgb, var(--bar-ink) 12%, transparent);
+    color: var(--bar-ink);
   }
 
   @media (min-width: 48rem) {

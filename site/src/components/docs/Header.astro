@@ -68,16 +68,16 @@ const repo = "https://github.com/bilals2008/b-download-manager";
     width: 2.25rem;
     height: 2.25rem;
     padding: 0;
-    border: 1px solid var(--sl-color-hairline);
-    border-radius: 999px;
+    border: 1px solid var(--bar-line);
+    border-radius: var(--radius-sm);
     background-color: transparent;
-    color: var(--sl-color-gray-3);
+    color: var(--bar-muted);
   }
 
   .search :global(button[data-open-modal]:hover) {
-    border-color: var(--sl-color-gray-3);
+    border-color: var(--bar-muted);
     background-color: transparent;
-    color: var(--sl-color-white);
+    color: var(--bar-ink);
   }
 
   @media (min-width: 50rem) {
@@ -87,13 +87,15 @@ const repo = "https://github.com/bilals2008/b-download-manager";
       width: 12rem;
       padding-inline-start: 0.75rem;
       padding-inline-end: 0.5rem;
+      border-color: var(--bar-line);
       border-radius: var(--radius-sm);
-      background-color: var(--sl-color-bg);
-      color: var(--sl-color-gray-2);
+      background-color: color-mix(in srgb, var(--bar-ink) 8%, transparent);
+      color: var(--bar-muted);
     }
 
     .search :global(button[data-open-modal]:hover) {
-      background-color: var(--sl-color-bg);
+      background-color: color-mix(in srgb, var(--bar-ink) 14%, transparent);
+      color: var(--bar-ink);
     }
   }
 
@@ -103,9 +105,9 @@ const repo = "https://github.com/bilals2008/b-download-manager";
     place-items: center;
     width: 2.25rem;
     height: 2.25rem;
-    border: 1px solid var(--sl-color-hairline);
-    border-radius: 999px;
-    color: var(--sl-color-gray-3);
+    border: 1px solid var(--bar-line);
+    border-radius: var(--radius-sm);
+    color: var(--bar-muted);
     text-decoration: none;
     transition:
       color var(--duration-fast) var(--ease-out),
@@ -113,21 +115,17 @@ const repo = "https://github.com/bilals2008/b-download-manager";
   }
 
   .repo:hover {
-    border-color: var(--sl-color-gray-3);
-    color: var(--sl-color-white);
+    border-color: var(--bar-muted);
+    color: var(--bar-ink);
   }
 
   .repo:focus-visible {
-    outline: 2px solid var(--sl-color-text-accent);
+    outline: 3px solid var(--bar-ink);
     outline-offset: 2px;
   }
 
   .theme :global(.theme-toggle) {
-    border-color: var(--sl-color-hairline);
-  }
-
-  .theme :global(.theme-toggle:hover) {
-    border-color: var(--sl-color-gray-3);
+    color: var(--bar-ink);
   }
 
   /* Download needs room, so on narrow bars it lives in the mobile menu. */

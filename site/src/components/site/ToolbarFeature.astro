@@ -38,7 +38,6 @@ const styles = [
 <section id="toolbars" class="toolbar-feature" aria-labelledby="toolbar-feature-title">
   <div class="container-page">
     <header class="toolbar-head reveal">
-      <p class="eyebrow">Feature · Toolbar packs</p>
       <h1 id="toolbar-feature-title" class="toolbar-title">
         A bar that looks like yours.
       </h1>
@@ -98,52 +97,54 @@ const styles = [
 
 <style>
   .toolbar-feature {
-    padding-block: var(--section-space);
+    padding-block: clamp(2.5rem, 6vw, 4.5rem) 0;
   }
 
   .toolbar-head {
     max-width: 46rem;
-    margin-inline: auto;
-    text-align: center;
   }
 
   .toolbar-title {
-    margin-top: 1.1rem;
-    color: var(--ink);
+    color: var(--on-board);
     font-family: var(--face-display);
-    font-size: var(--type-section);
-    font-weight: 500;
-    letter-spacing: -0.035em;
-    line-height: 1.02;
+    font-size: var(--type-hero);
+    font-stretch: 74%;
+    font-weight: 850;
+    letter-spacing: -0.015em;
+    line-height: 0.98;
     text-wrap: balance;
   }
 
   .toolbar-copy {
-    max-width: 46ch;
-    margin: 1.25rem auto 0;
-    color: var(--muted);
-    font-size: var(--type-body);
-    line-height: 1.65;
+    max-width: 48ch;
+    margin-top: 1.25rem;
+    color: var(--on-board-2);
+    font-size: var(--type-lede);
+    line-height: 1.5;
   }
 
   .toolbar-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 0.85rem;
+    gap: 0.75rem;
     margin-top: 1.75rem;
   }
 
+  /* The switcher and its stage sit on a white label sheet. */
   .toolbar-showcase {
-    max-width: 60rem;
-    margin: clamp(2.5rem, 5vw, 4rem) auto 0;
+    max-width: 64rem;
+    margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+    padding: clamp(1rem, 2.4vw, 1.5rem);
+    border-radius: var(--radius-lg);
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-sheet);
   }
 
   .toolbar-switcher {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 0.4rem;
   }
 
@@ -160,50 +161,48 @@ const styles = [
   }
 
   .toolbar-switcher label {
-    padding: 0.45rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0 0.85rem;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1.5px currentColor;
+    color: var(--ink);
     font-size: var(--type-caption);
-    font-weight: 500;
+    font-stretch: 92%;
+    font-weight: 700;
     line-height: 1;
     cursor: pointer;
     transition:
       background-color var(--duration-fast) var(--ease-out),
-      border-color var(--duration-fast) var(--ease-out),
       color var(--duration-fast) var(--ease-out);
   }
 
   .toolbar-switcher label:hover {
-    border-color: var(--muted);
-    color: var(--ink);
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
   }
 
   .toolbar-radio:checked + label {
-    border-color: var(--ink);
     background-color: var(--ink);
-    color: var(--page);
+    color: var(--paper);
   }
 
   .toolbar-radio:focus-visible + label {
-    outline: 2px solid var(--focus);
-    outline-offset: 3px;
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
   }
 
   .toolbar-stage {
     margin-top: 1rem;
-    padding: 0.55rem;
     overflow-x: auto;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background-color: #0b1416;
+    border-radius: var(--radius-sm);
   }
 
   .toolbar-shot {
     display: none;
     width: 100%;
     height: auto;
-    border-radius: calc(var(--radius-md) - 2px);
+    border-radius: var(--radius-sm);
   }
 
   .toolbar-showcase:has(#toolbar-style-default:checked) .toolbar-shot--default,
@@ -215,11 +214,11 @@ const styles = [
   }
 
   .toolbar-caption {
-    margin-top: 0.8rem;
-    color: var(--muted);
+    margin-top: 0.85rem;
+    max-width: 48ch;
+    color: var(--ink-3);
     font-size: var(--type-caption);
     line-height: 1.5;
-    text-align: center;
   }
 
   @media (max-width: 47.999rem) {

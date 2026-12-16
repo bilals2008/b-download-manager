@@ -8,35 +8,33 @@ import Icon from "./Icon.astro";
   data-theme-toggle
   aria-label="Switch to light theme"
 >
-  <Icon name="sun" size={17} strokeWidth={1.4} class="theme-icon theme-icon--sun" />
-  <Icon name="moon" size={17} strokeWidth={1.4} class="theme-icon theme-icon--moon" />
+  <Icon name="sun" size={18} strokeWidth={1.5} class="theme-icon theme-icon--sun" />
+  <Icon name="moon" size={18} strokeWidth={1.5} class="theme-icon theme-icon--moon" />
 </button>
 
 <style>
   .theme-toggle {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
     flex: none;
-    border: 1px solid transparent;
-    border-radius: 999px;
+    border: 0;
+    border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--muted);
+    color: inherit;
     cursor: pointer;
     transition:
       color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out),
-      border-color var(--duration-fast) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out);
   }
 
   .theme-toggle:hover {
-    background-color: var(--line);
-    color: var(--ink);
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
   }
 
   .theme-toggle:active {
-    transform: scale(0.96);
+    transform: translateY(1px);
   }
 
   .theme-icon--sun {

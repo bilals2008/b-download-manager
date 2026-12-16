@@ -43,85 +43,68 @@ const {
 }
 
 <style>
+  /* The sticker: green is kept for the one action. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.55rem;
-    min-height: 2.75rem;
-    padding: 0.7rem 1.2rem;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    font-size: var(--type-small);
-    font-weight: 500;
+    height: 2.875rem;
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    font-family: var(--face-sans);
+    font-size: var(--type-label);
+    font-weight: 700;
+    font-stretch: 92%;
     line-height: 1;
     text-decoration: none;
     white-space: nowrap;
+    cursor: pointer;
     transition:
-      background-color var(--duration-fast) var(--ease-out),
-      border-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) ease,
       transform var(--duration-fast) var(--ease-out);
   }
 
-  .btn:hover {
-    transform: translateY(-1px);
-  }
-
   .btn:active {
-    transform: translateY(0) scale(0.99);
-  }
-
-  .btn :global(svg) {
-    transition: transform var(--duration-fast) var(--ease-out);
-  }
-
-  .btn:hover :global(.btn-icon) {
-    transform: translateX(2px);
+    transform: translateY(1px);
   }
 
   .btn--primary {
-    background-color: var(--action-bg);
-    color: var(--action-ink);
+    background-color: var(--go);
+    color: var(--go-ink);
+    box-shadow:
+      inset 0 -3px 0 rgb(0 0 0 / 0.18),
+      0 0 0 1.5px rgb(4 32 10 / 0.55);
   }
 
   .btn--primary:hover {
-    background-color: var(--action-hover);
+    background-color: var(--go-hover);
   }
 
   .btn--secondary {
-    border-color: var(--line-strong);
-    color: var(--ink);
+    background-color: transparent;
+    color: inherit;
+    box-shadow: inset 0 0 0 1.5px currentColor;
   }
 
   .btn--secondary:hover {
-    border-color: var(--muted);
-    background-color: var(--surface);
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
   }
 
   .btn--nav {
-    min-height: 2.25rem;
-    padding: 0.55rem 0.9rem;
-    background-color: var(--action-bg);
-    color: var(--action-ink);
-    font-size: var(--type-caption);
+    height: 2.5rem;
+    padding: 0 0.95rem;
+    background-color: var(--go);
+    color: var(--go-ink);
+    font-size: 0.875rem;
+    box-shadow:
+      inset 0 -3px 0 rgb(0 0 0 / 0.18),
+      0 0 0 1.5px rgb(4 32 10 / 0.55);
   }
 
   .btn--nav:hover {
-    background-color: var(--action-hover);
-  }
-
-  .btn--disabled {
-    cursor: default;
-    opacity: 0.55;
-  }
-
-  .btn--disabled:hover {
-    transform: none;
-  }
-
-  .btn--disabled:hover :global(svg) {
-    transform: none;
+    background-color: var(--go-hover);
   }
 
   .btn--nav :global(svg) {
@@ -129,12 +112,16 @@ const {
     height: 14px;
   }
 
-  .btn--secondary:hover :global(.btn-icon) {
-    transform: translateY(2px);
+  .btn--disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  .btn--disabled:active {
+    transform: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .btn:hover,
     .btn:active {
       transform: none;
     }
