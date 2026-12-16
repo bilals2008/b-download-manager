@@ -1,0 +1,397 @@
+---
+import ThemeFrame from "./ThemeFrame.astro";
+import { APP_THEMES } from "../../lib/app-themes";
+
+interface Props {
+  id?: string;
+}
+
+const { id = "themes" } = Astro.props;
+const headingId = `${id}-title`;
+const tokenMap = Object.fromEntries(
+  APP_THEMES.map((theme) => [theme.id, theme.tokens]),
+);
+const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0];
+---
+
+<section id={id} class="section theme-gallery" aria-labelledby={headingId}>
+  <div class="container-page">
+    <header class="tg-intro reveal">
+      <h2 id={headingId} class="section-title">Your app, your colours.</h2>
+      <p class="section-copy">
+        Twenty-two appearances and Auto. Pick one in Settings, Appearance, and
+        every window, the tray and the browser panel follow at once.
+      </p>
+    </header>
+
+    <div class="sheet tg-stage reveal" data-tg-stage>
+      <figure class="tg-preview">
+        <figcaption class="tg-head">
+          <b data-tg-name>Light</b>
+          <span data-tg-mode>Light</span>
+        </figcaption>
+        <ThemeFrame tokens={initial.tokens} class="tg-frame" />
+      </figure>
+
+      <div class="tg-pick">
+        <div class="tg-pick-head">
+          <p class="eyebrow">Theme</p>
+          <button
+            type="button"
+            class="tg-play"
+            data-tg-play
+            aria-pressed="true"
+            aria-label="Pause auto play"
+          >
+            <svg class="tg-ico-pause" viewBox="0 0 14 14" aria-hidden="true">
+              <rect x="3.5" y="2.5" width="2.5" height="9" rx="0.8" />
+              <rect x="8" y="2.5" width="2.5" height="9" rx="0.8" />
+            </svg>
+            <svg class="tg-ico-play" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M4.5 2.7 11.3 7l-6.8 4.3z" />
+            </svg>
+            <span>Auto play</span>
+          </button>
+        </div>
+        <div class="tg-swatches" role="group" aria-label="App theme">
+          <button
+            type="button"
+            class="tg-swatch"
+            data-theme-id="auto"
+            aria-pressed="false"
+          >
+            <i
+              style="background: linear-gradient(135deg, #f3f4f6 50%, #0b1416 50%)"
+            ></i>
+            <span>Auto</span>
+          </button>
+          {
+            APP_THEMES.map((theme) => (
+              <button
+                type="button"
+                class="tg-swatch"
+                data-theme-id={theme.id}
+                aria-pressed="false"
+              >
+                <i style={`background:${theme.swatch}`}></i>
+                <span>{theme.name}</span>
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+
+    <script
+      type="application/json"
+      id="app-theme-tokens"
+      set:html={JSON.stringify(tokenMap)}
+    />
+  </div>
+</section>
+
+<script>
+  import { APP_THEMES } from "../../lib/app-themes";
+
+  const stage = document.querySelector<HTMLElement>("[data-tg-stage]");
+  const dataEl = document.getElementById("app-theme-tokens");
+
+  if (stage && dataEl) {
+    const tokensById = JSON.parse(dataEl.textContent ?? "{}") as Record<
+      string,
+      Record<string, string>
+    >;
+    const meta = new Map(APP_THEMES.map((t) => [t.id, t]));
+    const frame = stage.querySelector<HTMLElement>(".tg-frame");
+    const nameEl = stage.querySelector<HTMLElement>("[data-tg-name]");
+    const modeEl = stage.querySelector<HTMLElement>("[data-tg-mode]");
+    const playEl = stage.querySelector<HTMLButtonElement>("[data-tg-play]");
+    const strip = stage.querySelector<HTMLElement>(".tg-swatches");
+    const buttons = [
+      ...stage.querySelectorAll<HTMLButtonElement>(".tg-swatch"),
+    ];
+
+    // The tour walks every fixed theme in order, one every 2 seconds.
+    const CYCLE = APP_THEMES.map((t) => t.id);
+    const STEP = 2000;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let playing = !reduce;
+    let hovering = false;
+    let inView = true;
+    let selected = "auto";
+
+    const siteTheme = () =>
+      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+
+    const syncPlay = () => {
+      if (!playEl) return;
+      playEl.setAttribute("aria-pressed", playing ? "true" : "false");
+      playEl.setAttribute(
+        "aria-label",
+        playing ? "Pause auto play" : "Start auto play",
+      );
+    };
+
+    const select = (id: string, center = false) => {
+      selected = id;
+      const actual = id === "auto" ? siteTheme() : id;
+      const theme = meta.get(actual);
+      const tokens = tokensById[actual];
+      if (!theme || !tokens || !frame) return;
+
+      for (const [key, value] of Object.entries(tokens)) {
+        frame.style.setProperty(key, value);
+      }
+
+      if (nameEl) nameEl.textContent = theme.name;
+      if (modeEl) {
+        modeEl.textContent =
+          id === "auto"
+            ? "Auto · follows the system"
+            : theme.mode === "light"
+              ? "Light"
+              : "Dark";
+      }
+
+      let active: HTMLButtonElement | undefined;
+      for (const button of buttons) {
+        const on = button.dataset.themeId === id;
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+        if (on) active = button;
+      }
+      stage.dataset.selected = id;
+
+      if (center && active && strip && strip.scrollWidth > strip.clientWidth + 4) {
+        strip.scrollTo({
+          left:
+            active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2,
+          behavior: reduce ? "auto" : "smooth",
+        });
+      }
+    };
+
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        playing = false;
+        syncPlay();
+        select(button.dataset.themeId ?? "auto");
+      });
+    }
+
+    playEl?.addEventListener("click", () => {
+      playing = !playing;
+      syncPlay();
+    });
+
+    stage.addEventListener("pointerenter", () => (hovering = true));
+    stage.addEventListener("pointerleave", () => (hovering = false));
+    stage.addEventListener("focusin", () => (hovering = true));
+    stage.addEventListener("focusout", () => (hovering = false));
+
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(
+        (entries) => {
+          inView = entries.some((entry) => entry.isIntersecting);
+        },
+        { threshold: 0.2 },
+      ).observe(stage);
+    }
+
+    window.setInterval(() => {
+      if (!playing || hovering || !inView) return;
+      const at = CYCLE.indexOf(selected);
+      select(CYCLE[(at + 1) % CYCLE.length], true);
+    }, STEP);
+
+    syncPlay();
+    select("auto");
+
+    // Auto follows the site theme when the visitor switches it.
+    new MutationObserver(() => {
+      if (selected === "auto") select("auto");
+    }).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+  }
+</script>
+
+<style>
+  .tg-intro {
+    max-width: 48rem;
+  }
+
+  .tg-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    align-items: center;
+    margin-top: clamp(2rem, 4vw, 3rem);
+    padding: clamp(1rem, 2.6vw, 1.75rem);
+  }
+
+  .tg-preview {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .tg-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+
+  .tg-head b {
+    font-family: var(--face-display);
+    font-size: 1.125rem;
+    font-stretch: 85%;
+    font-weight: 800;
+    letter-spacing: -0.005em;
+  }
+
+  .tg-head span {
+    color: var(--ink-3);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-stretch: 78%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .tg-pick {
+    min-width: 0;
+  }
+
+  .tg-pick-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .tg-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.35rem;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--link);
+    font-family: var(--face-sans);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-stretch: 85%;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .tg-play:hover {
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+  }
+
+  .tg-play:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 1px;
+  }
+
+  .tg-play svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+  }
+
+  .tg-play[aria-pressed="true"] .tg-ico-play,
+  .tg-play[aria-pressed="false"] .tg-ico-pause {
+    display: none;
+  }
+
+  .tg-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px 6px;
+  }
+
+  .tg-swatch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 2rem;
+    padding: 0 0.45rem;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--face-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: start;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .tg-swatch i {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+  }
+
+  .tg-swatch span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tg-swatch:hover {
+    background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
+  .tg-swatch:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 1px;
+  }
+
+  .tg-swatch[aria-pressed="true"] {
+    background-color: var(--ink);
+    color: var(--paper);
+  }
+
+  @media (max-width: 61.25rem) {
+    .tg-stage {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    .tg-preview {
+      order: -1;
+    }
+
+    .tg-swatches {
+      display: flex;
+      gap: 4px;
+      margin-inline: calc(var(--gutter) * -0.4);
+      padding: 2px 0.4rem 6px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .tg-swatch {
+      flex: none;
+      min-height: 2.25rem;
+      padding: 0 0.6rem;
+      background-color: color-mix(in srgb, var(--ink) 6%, transparent);
+    }
+  }
+</style>

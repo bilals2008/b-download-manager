@@ -1,0 +1,643 @@
+---
+// The main app window, drawn with one app theme's semantic tokens: title bar,
+// toolbar, category sidebar, a full download list and the status bar.
+interface Props {
+  tokens: Record<string, string>;
+  class?: string;
+}
+
+const { tokens, class: className } = Astro.props;
+const style = Object.entries(tokens)
+  .map(([key, value]) => `${key}:${value}`)
+  .join(";");
+
+const views = [
+  { label: "All Downloads", count: 16, on: true, tone: "go" },
+  { label: "Unfinished", count: 2, tone: "wait" },
+  { label: "Finished", count: 14, tone: "done" },
+];
+
+const categories = [
+  { label: "General", count: 0, tone: "general" },
+  { label: "Video", count: 5, tone: "video" },
+  { label: "Music", count: 1, tone: "music" },
+  { label: "Documents", count: 1, tone: "docs" },
+  { label: "Programs", count: 6, tone: "programs" },
+  { label: "Games", count: 0, tone: "games", extra: true },
+  { label: "Compressed", count: 3, tone: "archives", extra: true },
+];
+
+const rows = [
+  { name: "ubuntu-24.04.iso", icon: "disc", size: "5.8 GB", pct: "62.40", pctW: 62.4, tone: "run", speed: "12.6 MB/s", eta: "2 min 14 s", label: "Downloading" },
+  { name: "blender-4.2.1-x64.msi", icon: "exe", size: "342 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed" },
+  { name: "keynote-1080p.mp4", icon: "video", size: "1.4 GB", pct: "38.20", pctW: 38.2, tone: "paused", speed: "-", eta: "-", label: "Paused" },
+  { name: "annual-report-2026.pdf", icon: "pdf", size: "4.2 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed" },
+  { name: "product-shots-final.zip", icon: "zip", size: "318 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed" },
+  { name: "godot-4.4-stable.exe", icon: "exe", size: "118 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed" },
+  { name: "opencode-windows-x64.zip", icon: "zip", size: "86 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed", extra: true },
+  { name: "slides-valuation-v3.pptx", icon: "powerpoint", size: "27 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed", extra: true },
+  { name: "fonts-archive.zip", icon: "zip", size: "12 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed", extra: true },
+  { name: "budget-2026.xlsx", icon: "excel", size: "1.2 MB", pct: "100.00", pctW: 100, tone: "done", speed: "-", eta: "-", label: "Completed", extra: true },
+];
+---
+
+<div class:list={["tg-window", className]} style={style} aria-hidden="true">
+  <div class="tg-title">
+    <span class="tg-title-left">
+      <img src="/images/app-icon.png" width="13" height="13" alt="" />
+      <span>B Download Manager</span>
+    </span>
+    <span class="tg-controls"><i>─</i><i>□</i><i>×</i></span>
+  </div>
+
+  <div class="tg-menu">
+    <span>Tasks</span><span>File</span><span>Downloads</span><span>View</span><span>Help</span>
+  </div>
+
+  <div class="tg-tools">
+    <span class="tg-tool tg-tool--go">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+      Add URL
+    </span>
+    <span class="tg-tool">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5 12 8l-6.5 4.5z" /></svg>
+      Resume
+    </span>
+    <span class="tg-tool">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
+      Stop
+    </span>
+    <span class="tg-tool">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8" /></svg>
+      Delete
+    </span>
+    <span class="tg-tool">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4" /><path d="M8 2.5v1.6M8 11.9v1.6M2.5 8h1.6M11.9 8h1.6M4.1 4.1l1.1 1.1M10.8 10.8l1.1 1.1M11.9 4.1l-1.1 1.1M5.2 10.8l-1.1 1.1" /></svg>
+      Options
+    </span>
+    <span class="tg-tool tg-tool--tail">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" /><path d="M8 5v3.2l2.1 1.3" /></svg>
+      Scheduler
+    </span>
+  </div>
+
+  <div class="tg-body">
+    <div class="tg-side">
+      <p class="tg-side-title">Downloads</p>
+      {
+        views.map((view) => (
+          <div class:list={["tg-side-row", view.on && "tg-side-row--on"]}>
+            <i class:list={["tg-ic", `tg-ic--${view.tone}`]} />
+            <span>{view.label}</span>
+            <b>{view.count}</b>
+          </div>
+        ))
+      }
+      <p class="tg-side-title">Categories</p>
+      {
+        categories.map((cat) => (
+          <div class:list={["tg-side-row", cat.extra && "tg-side-extra"]}>
+            <i class:list={["tg-ic", `tg-ic--${cat.tone}`]} />
+            <span>{cat.label}</span>
+            <b>{cat.count}</b>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="tg-main">
+      <div class="tg-grid tg-thead">
+        <span class="col-name">File name</span>
+        <span class="tg-val col-size">Size</span>
+        <span class="col-prog">Progress</span>
+        <span class="tg-val col-speed">Speed</span>
+        <span class="tg-val col-eta">Time left</span>
+        <span class="col-status">Status</span>
+      </div>
+      {
+        rows.map((row) => (
+          <div class:list={["tg-grid", "tg-row", row.extra && "tg-row--extra"]}>
+            <span class="tg-name col-name">
+              <img
+                class="tg-ficon"
+                src={`/images/file-icons/${row.icon}.svg`}
+                width="13"
+                height="13"
+                alt=""
+              />
+              <span>{row.name}</span>
+            </span>
+            <span class="tg-val col-size">{row.size}</span>
+            <span class="tg-prog col-prog">
+              <span class="tg-meter">
+                <i
+                  class={`tg-fill--${row.tone}`}
+                  style={`width:${row.pctW}%`}
+                />
+              </span>
+              <span class="tg-pct">{row.pct}%</span>
+            </span>
+            <span class="tg-val col-speed">{row.speed}</span>
+            <span class="tg-val col-eta">{row.eta}</span>
+            <span class={`tg-status col-status tg-status--${row.tone}`}>
+              <i></i>
+              {row.label}
+            </span>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="tg-foot">
+    <span>16 downloads · 1 active</span>
+    <span>1.29 GB · 12.6 MB/s</span>
+  </div>
+</div>
+
+<style>
+  .tg-window {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--t-line);
+    border-radius: 10px;
+    background-color: var(--t-canvas);
+    color: var(--t-ink);
+    box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.5);
+    font-family: var(--face-sans);
+    font-size: 8.5px;
+    line-height: 1.2;
+    transition:
+      background-color 450ms ease,
+      border-color 450ms ease,
+      color 450ms ease,
+      box-shadow 450ms ease;
+  }
+
+  .tg-window * {
+    transition:
+      background-color 450ms ease,
+      border-color 450ms ease,
+      color 450ms ease,
+      box-shadow 450ms ease;
+  }
+
+  .tg-title {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 23px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--t-line);
+    background-color: var(--t-chrome);
+    color: var(--t-ink);
+  }
+
+  .tg-title-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .tg-title-left img {
+    flex: none;
+    display: block;
+    border-radius: 3px;
+  }
+
+  .tg-controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 9px;
+    color: var(--t-muted);
+    font-size: 7px;
+    line-height: 1;
+  }
+
+  .tg-controls i {
+    font-style: normal;
+  }
+
+  .tg-menu {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 15px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--t-line);
+    background-color: var(--t-chrome);
+    color: var(--t-muted);
+    font-size: 7.5px;
+    white-space: nowrap;
+  }
+
+  .tg-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 33px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--t-line);
+    background-color: var(--t-chrome);
+    color: var(--t-ink);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .tg-tool {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--t-muted);
+    font-size: 7px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .tg-tool svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .tg-tool--go {
+    color: var(--t-success);
+  }
+
+  .tg-tool--go svg {
+    stroke-width: 1.8;
+  }
+
+  .tg-tool--tail {
+    margin-left: auto;
+  }
+
+  .tg-body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 27% minmax(0, 1fr);
+    min-height: 0;
+    background-color: var(--t-canvas);
+  }
+
+  .tg-side {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-height: 0;
+    padding: 6px 4px;
+    overflow: hidden;
+    border-right: 1px solid var(--t-line);
+    background-color: var(--t-surface);
+  }
+
+  .tg-side-title {
+    margin: 0 0 2px;
+    padding: 0 5px;
+    color: var(--t-muted);
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .tg-side-title + .tg-side-row {
+    margin-bottom: 2px;
+  }
+
+  .tg-side-row + .tg-side-title {
+    margin-top: 6px;
+  }
+
+  .tg-side-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 4px;
+    color: var(--t-ink);
+    font-size: 8px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .tg-side-row span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tg-side-row b {
+    margin-left: auto;
+    color: var(--t-muted);
+    font-size: 7.5px;
+    font-weight: 500;
+  }
+
+  .tg-side-row--on {
+    background-color: var(--t-hover);
+  }
+
+  .tg-ic {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background-color: var(--t-muted);
+  }
+
+  .tg-ic--go {
+    background-color: var(--t-primary);
+  }
+
+  .tg-ic--wait {
+    background-color: #d99a2b;
+  }
+
+  .tg-ic--done {
+    background-color: var(--t-success);
+  }
+
+  .tg-ic--general {
+    background-color: #c98a2e;
+  }
+
+  .tg-ic--video {
+    background-color: #e05a4f;
+  }
+
+  .tg-ic--music {
+    background-color: #8b5cf6;
+  }
+
+  .tg-ic--docs {
+    background-color: #3b82f6;
+  }
+
+  .tg-ic--programs {
+    background-color: #3fa66a;
+  }
+
+  .tg-ic--games {
+    background-color: #e59a2f;
+  }
+
+  .tg-ic--archives {
+    background-color: #d4a72c;
+  }
+
+  .tg-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 7px;
+    overflow: hidden;
+  }
+
+  .tg-grid {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.45fr) 39px minmax(82px, 1.15fr) 45px 36px
+      62px;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .tg-thead {
+    flex: none;
+    height: 17px;
+    border-bottom: 1px solid var(--t-line);
+    color: var(--t-muted);
+    font-size: 7px;
+    font-weight: 600;
+  }
+
+  .tg-row {
+    flex: none;
+    height: 23px;
+    border-bottom: 1px solid color-mix(in srgb, var(--t-line) 55%, transparent);
+  }
+
+  .tg-name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--t-ink);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .tg-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tg-ficon {
+    flex: none;
+    display: block;
+    border-radius: 2px;
+  }
+
+  .tg-val {
+    color: var(--t-muted);
+    font-size: 7.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .col-size,
+  .col-speed,
+  .col-eta {
+    text-align: end;
+  }
+
+  .tg-prog {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .tg-meter {
+    display: block;
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: var(--t-track);
+  }
+
+  .tg-meter i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transition: width 450ms ease;
+  }
+
+  .tg-fill--run {
+    background: linear-gradient(
+      90deg,
+      var(--t-run-from),
+      var(--t-run-via),
+      var(--t-run-to)
+    );
+  }
+
+  .tg-fill--done {
+    background: linear-gradient(90deg, var(--t-done-from), var(--t-done-to));
+  }
+
+  .tg-fill--paused {
+    background: linear-gradient(
+      90deg,
+      var(--t-paused-from),
+      var(--t-paused-to)
+    );
+  }
+
+  .tg-pct {
+    flex: none;
+    width: 30px;
+    color: var(--t-muted);
+    font-size: 7.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tg-status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 7.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .tg-status i {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+
+  .tg-status--done {
+    color: var(--t-success);
+  }
+
+  .tg-status--run {
+    color: var(--t-primary);
+  }
+
+  .tg-status--paused {
+    color: var(--t-muted);
+  }
+
+  .tg-foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 16px;
+    padding: 0 8px;
+    border-top: 1px solid var(--t-line);
+    background-color: var(--t-chrome);
+    color: var(--t-muted);
+    font-size: 7px;
+    white-space: nowrap;
+  }
+
+  @container (max-width: 470px) {
+    .tg-body {
+      font-size: 7.5px;
+    }
+
+    .tg-menu,
+    .tg-tool--tail,
+    .col-size,
+    .col-speed,
+    .col-eta,
+    .tg-tool:nth-child(n + 4),
+    .tg-side-extra,
+    .tg-row--extra {
+      display: none;
+    }
+
+    .tg-grid {
+      grid-template-columns: minmax(0, 1fr) 74px 58px;
+      gap: 5px;
+    }
+
+    .tg-body {
+      grid-template-columns: 31% minmax(0, 1fr);
+    }
+
+    .tg-side-row {
+      height: 15px;
+      padding: 0 3px;
+      font-size: 7.5px;
+    }
+
+    .tg-row {
+      height: 18px;
+    }
+
+    .tg-thead {
+      height: 14px;
+      font-size: 6.5px;
+    }
+
+    .tg-val,
+    .tg-pct,
+    .tg-status {
+      font-size: 7px;
+    }
+
+    .tg-pct {
+      display: none;
+    }
+
+    .tg-tools {
+      height: 27px;
+      gap: 9px;
+    }
+
+    .tg-tool {
+      font-size: 6.5px;
+    }
+
+    .tg-title {
+      height: 20px;
+    }
+
+    .tg-foot {
+      height: 14px;
+      font-size: 6.5px;
+    }
+  }
+</style>
