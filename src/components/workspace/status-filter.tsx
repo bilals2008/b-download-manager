@@ -1,13 +1,11 @@
-import { useRef, useState } from "react";
-
-import { ChevronDown } from "@/components/icons/ui-icons";
-import { MenuPopup, type MenuRow } from "@/components/shell/menu-popup";
 import {
   STATUS_FILTER_LABELS,
   type DownloadStatus,
   type StatusFilter,
 } from "@/lib/downloads";
+import { cn } from "@/lib/utils";
 import { useDownloads } from "@/state/download-store";
+import { filterDownloads } from "@/state/download-store/list";
 
 const STATUSES: DownloadStatus[] = [
   "downloading",
@@ -19,71 +17,65 @@ const STATUSES: DownloadStatus[] = [
 ];
 
 /**
- * The status filter of the list, on top of the categories pane.
- *
- * It narrows whatever the tree already shows, so "Video" and "Error" can be
- * asked for together. The button names the current choice instead of hiding it
- * behind a generic word.
+ * The status filter of the list, drawn as a row of counts over the rows the
+ * categories pane already shows. It narrows whatever the tree holds, so
+ * "Video" and "Error" can be asked for together, and the count beside each
+ * word says whether it is worth a click.
  */
 export function StatusFilterControl() {
-  const { statusFilter, setStatusFilter } = useDownloads();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const {
+    downloads,
+    filter,
+    filterPath,
+    statusFilter,
+    setStatusFilter,
+  } = useDownloads();
 
-  const rows: MenuRow<StatusFilter>[] = [
-    { command: "all", label: STATUS_FILTER_LABELS.all, radio: true },
-    ...STATUSES.map((status) => ({
-      command: status,
-      label: STATUS_FILTER_LABELS[status],
-      radio: true,
-    })),
-  ];
-
-  function toggle() {
-    const box = trigger.current?.getBoundingClientRect();
-    setAt(at || !box ? null : { x: box.left, y: box.bottom + 4 });
+  const inSection = filterDownloads(downloads, filter, filterPath, "all");
+  const counts = new Map<StatusFilter, number>([["all", inSection.length]]);
+  for (const status of STATUSES) {
+    counts.set(status, 0);
+  }
+  for (const item of inSection) {
+    counts.set(item.status, (counts.get(item.status) ?? 0) + 1);
   }
 
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-chrome-micro text-chrome-muted">Status</span>
-      <button
-        ref={trigger}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={at !== null}
-        onClick={toggle}
-        // The menu closes on an outside pointerdown; without this the click on
-        // the trigger would find it already closed and open it again.
-        onPointerDown={(event) => event.stopPropagation()}
-        className="inline-flex h-7 items-center gap-1.5 rounded-chrome bg-chrome-canvas px-2.5 text-xs text-chrome-menu-text transition-colors hover:bg-chrome-menu-hover focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none"
-      >
-        {STATUS_FILTER_LABELS[statusFilter]}
-        <ChevronDown className="size-3.5 text-chrome-muted" />
-      </button>
+  const entries: StatusFilter[] = ["all", ...STATUSES];
 
-      {at ? (
-        <MenuPopup
-          id="status-filter-menu"
-          label="Filter by status"
-          rows={rows}
-          level={0}
-          focus="first"
-          at={at}
-          checked={{ [statusFilter]: true }}
-          onChoose={(row) => {
-            setStatusFilter(row.command);
-            setAt(null);
-            trigger.current?.focus();
-          }}
-          onClose={(reason) => {
-            setAt(null);
-            if (reason !== "pointer") {
-              trigger.current?.focus();
-            }
-          }}
-        />
-      ) : null}
+  return (
+    <div
+      role="group"
+      aria-label="Filter by status"
+      className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none"
+    >
+      {entries.map((status) => {
+        const active = statusFilter === status;
+        const count = counts.get(status) ?? 0;
+        return (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setStatusFilter(status)}
+            className={cn(
+              "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-chrome px-2 text-chrome-micro transition-colors focus-visible:ring-2 focus-visible:ring-chrome-focus focus-visible:ring-inset focus-visible:outline-none",
+              active
+                ? "bg-chrome-menu-active text-chrome-menu-text"
+                : "text-chrome-muted hover:bg-chrome-menu-hover hover:text-chrome-menu-text",
+            )}
+          >
+            {status === "all" ? "All" : STATUS_FILTER_LABELS[status]}
+            <span
+              className={cn(
+                "tabular-nums",
+                active ? "text-chrome-menu-text" : "opacity-70",
+              )}
+            >
+              {count}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

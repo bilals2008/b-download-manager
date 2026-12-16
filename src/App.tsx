@@ -14,6 +14,7 @@ import { UrlListDialog } from "@/components/shell/url-list-dialog";
 import { useShellShortcuts } from "@/components/shell/use-shell-shortcuts";
 import { cycleSectionFocus } from "@/components/shell/section-focus";
 import { TipOfTheDayDialog } from "@/components/tips/tip-of-the-day-dialog";
+import { AppOverlays } from "@/components/shell/app-overlays";
 import { AboutDialog } from "@/components/workspace/about-dialog";
 import { AddBatchDialog } from "@/components/workspace/add-batch-dialog";
 import { AddDownloadDialog } from "@/components/workspace/add-download-dialog";
@@ -34,7 +35,6 @@ import { openGrabberWindow } from "@/lib/grabber";
 import { showTorrentWindow } from "@/lib/ipc-torrent";
 import {
   defaultDestination,
-  desktopPreferences,
   hideMainWindow,
   onClipboardLink,
   onCloseRequested,
@@ -42,9 +42,6 @@ import {
   openUrl,
   quitApp,
   setClipboardCapture,
-  setTrayDarkMode,
-  setTrayHidden,
-  setUrlProtocols,
 } from "@/lib/ipc";
 import {
   hideMiniPanel,
@@ -55,14 +52,9 @@ import {
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { tellFriend } from "@/lib/invitation";
 import { nextTipIndex, saveTipCursor } from "@/lib/tips";
-import {
-  DEFAULT_TRAY_PREFERENCES,
-  normalizeUrlProtocols,
-  type TrayPreferences,
-  trayPreferencesFrom,
-} from "@/lib/tray";
 import { defaultToolbarLayoutFor } from "@/lib/toolbar-packs";
 import { useToolbars } from "@/state/use-toolbars";
+import { useTrayPreferences } from "@/state/use-tray-preferences";
 import { useBatchHandoff } from "@/components/workspace/batch-handoff";
 import { useTorrentHandoff } from "@/components/workspace/torrent-handoff";
 import { runCheck, type UpdateFound } from "@/lib/updates";
@@ -100,6 +92,8 @@ export default function App() {
   // The smart rules are a manager of their own, reached from Downloads: they
   // decide new starts, not the list, so they do not belong inside Options.
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -118,7 +112,8 @@ export default function App() {
   const toolbars = useToolbars();
   // The tray choices belong to the backend, which owns the icon and reads them
   // before this window has drawn anything. The menu shows what it saved.
-  const [tray, setTray] = useState<TrayPreferences>(DEFAULT_TRAY_PREFERENCES);
+  const { tray, chooseTrayHidden, chooseTrayDarkMode, saveUrlProtocols } =
+    useTrayPreferences();
   // The floating panel is a window of its own, so the menu follows the
   // backend rather than a local switch: closing it from its own title bar has
   // to uncheck this row too.
@@ -138,6 +133,8 @@ export default function App() {
     settingsOpen ||
     schedulerOpen ||
     rulesOpen ||
+    insightsOpen ||
+    paletteOpen ||
     aboutOpen ||
     tipsOpen ||
     updateOpen ||
@@ -193,6 +190,7 @@ export default function App() {
     "remove-selected": () => downloads.applyToSelection("delete"),
     "select-all": downloads.selectAll,
     "clear-selection": downloads.clearSelection,
+    "command-palette": () => setPaletteOpen(true),
     "start-queue": downloads.startQueue,
     "stop-queue": downloads.stopQueue,
     "open-settings": () => setSettingsOpen(true),
@@ -211,21 +209,6 @@ export default function App() {
       .then((folder) => openPath(folder))
       .catch((failure: unknown) => downloads.reportError(describeError(failure)));
   }
-
-  // The tray choices are kept with the close button's, in the backend's own
-  // file: the icon has to be right from the first second, before this page has
-  // read anything. The menu opens on what it actually holds.
-  useEffect(() => {
-    if (!isDesktop()) {
-      return;
-    }
-    void desktopPreferences()
-      .then((saved) => setTray(trayPreferencesFrom(saved)))
-      .catch(() => {
-        // The defaults are what the icon was built with, so showing them while
-        // the backend is not answering is not a lie.
-      });
-  }, []);
 
   // The panel can be opened from the menu, from Settings, or by the backend
   // restoring it at startup. The backend's event is the one account of what is
@@ -382,40 +365,6 @@ export default function App() {
     };
   }, []);
 
-  /**
-   * Move one tray choice. The backend owns the icon, so the request goes
-   * there; the menu shows the choice the row was given.
-   */
-  function changeTray(next: TrayPreferences, request: () => Promise<unknown>) {
-    setTray(next);
-    if (!isDesktop()) {
-      return;
-    }
-    void request().catch(() => {
-      // The same fall-back every other backend setting uses: the choice stands
-      // for this run and the next open reads what is on disk.
-    });
-  }
-
-  // With no icon there is no way back from a hidden window, so closing the
-  // window quits instead. `lifecycle::close_action` already decides that from
-  // whether the icon is there.
-  function chooseTrayHidden(hidden: boolean) {
-    changeTray({ ...tray, hidden }, () => setTrayHidden(hidden));
-  }
-
-  function chooseTrayDarkMode(darkMode: boolean) {
-    changeTray({ ...tray, darkMode }, () => setTrayDarkMode(darkMode));
-  }
-
-  /** The protocols the clipboard watch offers a copied address for. */
-  function saveUrlProtocols(protocols: string[]) {
-    changeTray(
-      { ...tray, urlProtocols: normalizeUrlProtocols(protocols) },
-      () => setUrlProtocols(protocols),
-    );
-  }
-
   // A copied link seeds one add dialog; closing it must not seed the next one.
   function closeAddDownload() {
     setAddDownloadOpen(false);
@@ -530,6 +479,15 @@ export default function App() {
       case "add-download":
         setAddDownloadOpen(true);
         break;
+      case "command-palette":
+        setPaletteOpen(true);
+        break;
+      case "insights":
+        setInsightsOpen(true);
+        break;
+      case "open-downloads-folder":
+        openDownloadsFolder();
+        break;
       case "add-torrent":
         torrent.openBlank();
         break;
@@ -608,6 +566,9 @@ export default function App() {
         break;
       case "pause-all":
         downloads.pauseAll();
+        break;
+      case "resume-all":
+        downloads.resumeAll();
         break;
       case "stop-all":
         downloads.stopAll();
@@ -719,6 +680,14 @@ export default function App() {
       {rulesOpen ? (
         <RulesDialog open onClose={() => setRulesOpen(false)} />
       ) : null}
+      <AppOverlays
+        paletteOpen={paletteOpen}
+        insightsOpen={insightsOpen}
+        downloads={downloads}
+        onCommand={handleCommand}
+        onClosePalette={() => setPaletteOpen(false)}
+        onCloseInsights={() => setInsightsOpen(false)}
+      />
       <AboutDialog
         open={aboutOpen}
         onClose={() => setAboutOpen(false)}

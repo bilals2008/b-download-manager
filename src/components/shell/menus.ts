@@ -100,6 +100,7 @@ export function buildMenus(
       "separator",
       { command: "find", label: "Find", shortcut: key("find") },
       { command: "find-next", label: "Find Next", shortcut: key("find-next") },
+      { command: "insights", label: "Insights..." },
       { command: "scheduler", label: "Scheduler..." },
       { command: "smart-rules", label: "Smart rules..." },
       "separator",
@@ -134,6 +135,12 @@ export function buildMenus(
     label: "View",
     accessKey: "v",
     rows: [
+      {
+        command: "command-palette",
+        label: "Command palette...",
+        shortcut: key("command-palette"),
+      },
+      "separator",
       { command: "categories", label: "Hide categories" },
       { command: "queue", label: "Download queue", checkbox: true },
       {

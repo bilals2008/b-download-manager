@@ -11,6 +11,7 @@ export type ShellCommand =
   | "add-batch"
   | "add-batch-clipboard"
   | "run-grabber"
+  | "open-downloads-folder"
   | "drop-target"
   | "export-list"
   | "export-text"
@@ -23,7 +24,10 @@ export type ShellCommand =
   | "resume"
   | "redownload"
   // Downloads
+  | "command-palette"
+  | "insights"
   | "pause-all"
+  | "resume-all"
   | "stop-all"
   | "delete-completed"
   | "find"

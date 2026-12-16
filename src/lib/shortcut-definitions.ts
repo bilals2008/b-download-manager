@@ -38,6 +38,7 @@ export type ShortcutId =
   | "start-queue"
   | "stop-queue"
   // The window
+  | "command-palette"
   | "open-settings"
   | "cycle-sections"
   | "cycle-sections-back";
@@ -189,6 +190,14 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     defaultBinding: null,
   },
   {
+    id: "command-palette",
+    label: "Open the command palette",
+    hint: "Searches every main command and the downloads in the list.",
+    group: "The window",
+    scope: "global",
+    defaultBinding: "Ctrl+K",
+  },
+  {
     id: "open-settings",
     label: "Open Settings",
     hint: "Opens the settings window.",
@@ -285,6 +294,8 @@ export const COMMAND_SHORTCUT: Partial<Record<ShellCommand, ShortcutId>> = {
   delete: "remove-selected",
   "pause-all": "pause-all",
   "stop-all": "stop-all",
+  "open-downloads-folder": "open-downloads-folder",
+  "command-palette": "command-palette",
   options: "open-settings",
   "start-queue": "start-queue",
   "stop-queue": "stop-queue",

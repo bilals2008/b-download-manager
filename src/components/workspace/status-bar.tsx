@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { formatSize, formatSpeed } from "@/lib/downloads";
 import { isDesktop } from "@/lib/errors";
 import { onNetworkState, networkState, type NetworkState } from "@/lib/ipc-network";
+import { SpeedSparkline } from "@/components/workspace/speed-sparkline";
 import { useScheduleStatus } from "@/components/workspace/use-schedule";
+import { useSpeedHistory } from "@/components/workspace/use-speed-history";
+import { Tooltip } from "@/components/ui/tooltip";
+import { speedStats } from "@/lib/speed-history";
 import { useT } from "@/i18n";
 import { useDownloads } from "@/state/download-store";
 
@@ -70,6 +74,12 @@ export function StatusBar() {
   const totalSpeed = visible.reduce((sum, item) => sum + item.speed, 0);
   const totalSize = visible.reduce((sum, item) => sum + item.size, 0);
   const active = downloads.filter((item) => item.status === "downloading").length;
+  const samples = useSpeedHistory(totalSpeed);
+  const stats = speedStats(samples);
+  const speedHistory =
+    stats.peak > 0
+      ? `Last minute: peak ${formatSpeed(stats.peak)}, average ${formatSpeed(Math.round(stats.average))}`
+      : "Speed over the last minute: idle";
 
   return (
     <footer className="flex h-7 shrink-0 items-stretch overflow-hidden bg-chrome-canvas text-chrome-micro text-chrome-muted">
@@ -107,6 +117,11 @@ export function StatusBar() {
         </span>
       ) : null}
       <span className="ml-auto flex items-stretch">
+        <Tooltip content={speedHistory} side="top">
+          <span className="hidden h-full items-center px-1.5 md:flex">
+            <SpeedSparkline samples={samples} />
+          </span>
+        </Tooltip>
         <span className={`${CELL} hidden sm:flex`}>
           {formatSize(totalSize)}
         </span>

@@ -289,7 +289,15 @@ export function DownloadList({ onAddDownload }: DownloadListProps) {
         />
       ) : null}
 
-      <div className="flex shrink-0 items-center justify-end border-b border-chrome-line px-3 py-1.5">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-chrome-line px-3 py-1.5">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="truncate text-xs font-medium text-chrome-menu-text">
+            {shownLabel}
+          </h2>
+          <span className="shrink-0 text-chrome-micro tabular-nums text-chrome-muted">
+            {visible.length} of {downloads.length}
+          </span>
+        </div>
         <StatusFilterControl />
       </div>
 
