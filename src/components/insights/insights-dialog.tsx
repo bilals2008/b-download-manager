@@ -42,6 +42,9 @@ export function InsightsDialog({
       className="w-[min(46rem,calc(100vw-2rem))]"
       bodyClassName="min-h-0 overflow-y-auto scrollbar-thin px-4 pb-4"
     >
+      <div data-autofocus tabIndex={-1} className="sr-only">
+        Download insights
+      </div>
       {empty ? (
         <p className="rounded-lg bg-chrome-canvas px-4 py-10 text-center text-xs text-chrome-muted">
           Download something and its numbers show up here.
@@ -106,10 +109,15 @@ export function InsightsDialog({
                 >
                   <span className="flex w-full flex-1 items-end justify-center">
                     <span
-                      className="block w-full max-w-8 rounded-t-sm bg-progress"
+                      className={
+                        "block w-full max-w-8 rounded-t-sm " +
+                        (day.count > 0 ? "bg-progress" : "bg-chrome-line")
+                      }
                       style={{
-                        height: `${Math.max(day.count > 0 ? 8 : 2, Math.round((day.count / busiestDay) * 100))}%`,
-                        opacity: day.count > 0 ? 1 : 0.18,
+                        height:
+                          day.count > 0
+                            ? `${Math.max(8, Math.round((day.count / busiestDay) * 100))}%`
+                            : "2px",
                       }}
                     />
                   </span>

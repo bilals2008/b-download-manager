@@ -117,11 +117,13 @@ export function StatusBar() {
         </span>
       ) : null}
       <span className="ml-auto flex items-stretch">
-        <Tooltip content={speedHistory} side="top">
-          <span className="hidden h-full items-center px-1.5 md:flex">
-            <SpeedSparkline samples={samples} />
-          </span>
-        </Tooltip>
+        {stats.peak > 0 ? (
+          <Tooltip content={speedHistory} side="top">
+            <span className="hidden h-full items-center px-1.5 md:flex">
+              <SpeedSparkline samples={samples} />
+            </span>
+          </Tooltip>
+        ) : null}
         <span className={`${CELL} hidden sm:flex`}>
           {formatSize(totalSize)}
         </span>
