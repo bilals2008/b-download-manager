@@ -1,266 +1,227 @@
 ---
 import Button from "./Button.astro";
 import PlatformIcon from "./PlatformIcon.astro";
-import { RELEASES_URL } from "../../lib/releases";
+import { RELEASES_URL, latestRelease, pickAsset } from "../../lib/releases";
+
+const release = await latestRelease();
 
 const platforms = [
   {
     id: "windows",
+    os: "windows",
+    label: "Windows",
     name: "Windows 10 and 11",
     meta: "WebView2 runtime",
     status: "Installer",
-    tuned: true,
   },
   {
     id: "apple",
+    os: "macos",
+    label: "macOS",
     name: "macOS 11 or later",
     meta: "Apple silicon · Intel",
     status: "Universal dmg",
-    tuned: true,
   },
   {
     id: "linux",
+    os: "linux",
+    label: "Linux",
     name: "Major distributions",
     meta: "AppImage · deb",
     status: "AppImage or deb",
-    tuned: true,
   },
 ] as const;
 ---
 
 <section id="download" class="section download" aria-labelledby="download-title">
   <div class="container-page">
-    <div class="download-band reveal">
-      <p class="eyebrow">Get the app</p>
-      <h2 id="download-title" class="download-title">
-        Install it, or build it.
-      </h2>
-      <p class="download-copy">
+    <header class="sec-intro reveal">
+      <h2 id="download-title" class="section-title">Install it, or build it.</h2>
+      <p class="section-copy">
         A Windows installer, Linux AppImage and deb packages, and a universal
-        macOS dmg, all published on GitHub Releases.
+        macOS dmg, all published on GitHub Releases. No account and no
+        telemetry.
       </p>
-      <div class="download-action">
-        <Button
-          href={RELEASES_URL}
-          variant="primary"
-          data-download
-          data-download-label
-        >
-          <span data-download-text>Download</span>
-          <span data-download-icon aria-hidden="true">
-            <PlatformIcon name="windows" size={15} />
-            <PlatformIcon name="apple" size={15} />
-            <PlatformIcon name="linux" size={15} />
-          </span>
-        </Button>
+    </header>
 
-        <Button href={RELEASES_URL} variant="secondary" icon="github">
-          All releases
-        </Button>
-      </div>
-      <p class="download-meta">
-        Windows, macOS, Linux and the browser extension · no account · no telemetry
-      </p>
-    </div>
-
-    <p class="requirements-label">Platforms and what they need</p>
-
-    <ul class="requirements" aria-label="Platform requirements">
+    <div class="sheet download-sheet reveal">
       {
         platforms.map((platform) => (
-          <li class="requirement">
-            <span class="requirement-mark">
-              <PlatformIcon name={platform.id} size={18} />
-            </span>
-
-            <span class="requirement-name">
-              {platform.name}
-              <span class="requirement-meta">{platform.meta}</span>
-            </span>
-
-            <span
-              class:list={[
-                "requirement-status",
-                platform.tuned && "requirement-status--tuned",
-              ]}
-            >
-              {platform.status}
-            </span>
-
-            <a class="requirement-link" href="/installation/">
-              Steps
+          <div class="download-row">
+            <div class="download-name">
+              <span class="download-ico">
+                <PlatformIcon name={platform.id} size={22} />
+              </span>
+              <div>
+                <h3>{platform.name}</h3>
+                <p class="download-tag">{platform.status}</p>
+              </div>
+            </div>
+            <p class="download-meta">{platform.meta}</p>
+            <a class="download-link" href="/installation/">
+              Install steps
             </a>
-          </li>
+            <div class="download-go">
+              <Button
+                href={pickAsset(release?.assets ?? [], platform.os)?.url ?? RELEASES_URL}
+                variant="primary"
+                data-download
+                data-download-os={platform.os}
+              >
+                <span class="download-btn">
+                  <PlatformIcon name={platform.id} size={16} />
+                  <span>Download for {platform.label}</span>
+                </span>
+              </Button>
+            </div>
+          </div>
         ))
       }
-    </ul>
+    </div>
+
+    <div class="download-foot reveal">
+      <p class="download-note">
+        Windows, macOS, Linux and the browser extension · no account · no telemetry
+      </p>
+      <Button href={RELEASES_URL} variant="secondary" icon="github">
+        All releases
+      </Button>
+    </div>
   </div>
 </section>
 
 <style>
-  .download-band {
-    padding: clamp(2.5rem, 6vw, 4rem) clamp(1.25rem, 5vw, 4rem);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background-color: var(--surface);
-    text-align: center;
+  .sec-intro {
+    max-width: 48rem;
+    margin-bottom: clamp(2rem, 4vw, 3rem);
   }
 
-  .download-title {
-    margin-top: 1rem;
-    color: var(--ink);
-    font-family: var(--face-display);
-    font-size: var(--type-section);
-    font-weight: 500;
-    letter-spacing: -0.035em;
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-
-  .download-copy {
-    max-width: 46ch;
-    margin: 1.25rem auto 0;
-    color: var(--muted);
-    font-size: var(--type-body);
-    line-height: 1.65;
-  }
-
-  .download-action {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.75rem;
-    margin-top: 1.9rem;
-  }
-
-  .download-action :global(.btn) {
-    min-height: 3.1rem;
-    padding-inline: 1.6rem;
-    border-radius: var(--radius-sm);
-    font-size: var(--type-body);
-  }
-
-  .download-meta {
-    margin-top: 1.1rem;
-    color: var(--muted);
-    font-size: var(--type-caption);
-    line-height: 1.5;
-  }
-
-  .requirements {
-    margin-top: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
+  .download-sheet {
     overflow: hidden;
   }
 
-  .requirements-label {
-    margin-top: clamp(2rem, 4vw, 2.75rem);
-    color: var(--muted);
-    font-size: var(--type-micro);
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  .requirement {
+  .download-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "mark name status"
-      "mark link link";
+      "name go"
+      "meta go"
+      "link go";
+    gap: 4px 20px;
     align-items: center;
-    gap: 0.35rem 0.9rem;
-    padding: 1rem 1.1rem;
-    transition: background-color var(--duration-fast) var(--ease-out);
+    padding: 18px clamp(18px, 3vw, 28px);
+    border-top: 1.5px solid var(--line);
   }
 
-  .requirement + .requirement {
-    border-top: 1px solid var(--line);
+  .download-row:first-child {
+    border-top: 0;
   }
 
-  .requirement:hover {
-    background-color: var(--surface);
-  }
-
-  .requirement-mark {
-    grid-area: mark;
-    display: grid;
-    place-items: center;
-    width: 2.4rem;
-    height: 2.4rem;
-    border: 1px solid var(--line);
-    border-radius: 0.6rem;
-    background-color: var(--surface);
-    color: var(--ink);
-  }
-
-  .requirement:hover .requirement-mark {
-    background-color: var(--page);
-  }
-
-  .requirement-name {
+  .download-name {
     grid-area: name;
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.15rem 0.6rem;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .download-ico {
+    display: inline-flex;
+    flex: none;
+    color: var(--link);
+  }
+
+  .download-name h3 {
     color: var(--ink);
-    font-size: var(--type-small);
-    font-weight: 500;
-    line-height: 1.35;
+    font-family: var(--face-sans);
+    font-size: 1.125rem;
+    font-stretch: 90%;
+    font-weight: 750;
+    letter-spacing: 0;
+    line-height: 1.25;
   }
 
-  .requirement-meta {
-    color: var(--muted);
-    font-family: var(--face-mono);
-    font-size: var(--type-micro);
-    font-weight: 400;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
+  .download-tag {
+    margin-top: 1px;
+    color: var(--ink-3);
+    font-size: 13.5px;
+    line-height: 1.4;
   }
 
-  .requirement-status {
-    grid-area: status;
-    color: var(--muted);
-    font-size: var(--type-caption);
-    line-height: 1.3;
-    text-align: right;
+  .download-meta {
+    grid-area: meta;
+    color: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.45;
   }
 
-  .requirement-status--tuned {
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  .requirement-link {
+  .download-link {
     grid-area: link;
+    justify-self: start;
+    color: var(--link);
+    font-size: 14.5px;
+    font-weight: 650;
+    line-height: 1.4;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .download-link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .download-go {
+    grid-area: go;
+    justify-self: end;
+  }
+
+  .download-btn {
     display: inline-flex;
     align-items: center;
-    justify-self: start;
-    min-height: 2rem;
-    padding-inline: 0.15rem;
-    color: var(--accent);
-    font-size: var(--type-caption);
-    font-weight: 500;
-    text-underline-offset: 0.25em;
+    gap: 0.5rem;
   }
 
-  .requirement-link:hover {
-    color: var(--ink);
+  .download-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem 1.5rem;
+    margin-top: 1.5rem;
   }
 
-  @media (min-width: 48rem) {
-    .requirement {
-      grid-template-columns: auto minmax(0, 1fr) auto auto;
-      grid-template-areas: "mark name status link";
-      gap: 1rem;
-      padding: 1.1rem 1.35rem;
+  .download-note {
+    color: var(--on-board-2);
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  /* On phones the long button sits under the text instead of beside it. */
+  @media (max-width: 30rem) {
+    .download-row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "name"
+        "meta"
+        "link"
+        "go";
+      gap: 6px 0;
+      padding-block: 20px;
     }
 
-    .requirement-link {
-      justify-self: end;
+    .download-go {
+      justify-self: start;
+      margin-top: 8px;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .download-row {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name meta go"
+        "name link go";
+      gap: 4px 24px;
     }
   }
 </style>

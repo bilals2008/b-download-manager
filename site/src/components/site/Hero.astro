@@ -1,233 +1,616 @@
 ---
 import Button from "./Button.astro";
+import Icon from "./Icon.astro";
 import PlatformIcon from "./PlatformIcon.astro";
-import HeroVideo from "./HeroVideo.astro";
-import { RELEASES_URL } from "../../lib/releases";
+import {
+  RELEASES_URL,
+  FIREFOX_ADDON_URL,
+  EXTENSION_INSTALL_URL,
+  latestRelease,
+  pickAsset,
+  type Platform,
+} from "../../lib/releases";
 
-const platforms = [
-  { name: "windows", label: "Windows" },
-  { name: "apple", label: "macOS" },
-  { name: "linux", label: "Linux" },
-] as const;
+const release = await latestRelease();
+const assetHref = (platform: Exclude<Platform, "other">) =>
+  pickAsset(release?.assets ?? [], platform)?.url ?? RELEASES_URL;
+const windowsHref = assetHref("windows");
+
+const facts = [
+  { value: "32", label: "connections per file" },
+  { value: "16 MiB", label: "ranges written straight to disk" },
+  { value: "0", label: "accounts, clouds or telemetry" },
+  { value: "100%", label: "of every file stays on your machine" },
+];
 ---
 
-<section class="hero" aria-labelledby="hero-title">
-  <div class="container-page">
-    <div class="hero-copy">
-      <p class="hero-eyebrow">
-        <span class="hero-eyebrow-dot" aria-hidden="true"></span>
-        Free · Open source
-      </p>
+<section class="parcel" aria-labelledby="hero-title">
+  <div class="container-page parcel-inner">
+    <figure class="parcel-window">
+      <img
+        src="/images/screens/app-home.webp"
+        width="1920"
+        height="1080"
+        alt="The B Download Manager main window: a category tree on the left and a queue of sixteen downloads on the right, with one file still downloading and the rest completed."
+        fetchpriority="high"
+        decoding="async"
+      />
+      <figcaption>The real app · every download in one list</figcaption>
+    </figure>
 
-      <h1 id="hero-title" class="hero-title">
-        Pick up where
-        <span class="hero-title-line">it stopped<span class="hero-title-dot">.</span></span>
-      </h1>
-
-      <p class="hero-lede">
-        Splits files across parallel connections and keeps every byte on disk.
-        Pause or restart: it continues where it stopped.
-      </p>
-
-      <div class="hero-actions">
-        <Button
-          href={RELEASES_URL}
-          variant="primary"
-          data-download
-          data-download-label
-        >
-          <span data-download-text>Download</span>
-          <span data-download-icon aria-hidden="true">
-            <PlatformIcon name="windows" size={15} />
-            <PlatformIcon name="apple" size={15} />
-            <PlatformIcon name="linux" size={15} />
-          </span>
-        </Button>
-        <Button href="#features" variant="secondary" icon="arrow-down">
-          See what it does
-        </Button>
+    <div class="waybill" data-print>
+      <div class="wb-band">
+        <img src="/images/app-icon.png" width="40" height="40" alt="" />
+        <span class="wb-from">
+          <b>B Download Manager</b>
+          <small>Free and open source · MIT</small>
+        </span>
       </div>
 
-      <ul class="hero-platforms" aria-label="Supported platforms">
-        {
-          platforms.map((platform) => (
-            <li>
-              <PlatformIcon name={platform.name} size={15} />
-              {platform.label}
-            </li>
-          ))
-        }
-      </ul>
-    </div>
+      <h1 id="hero-title" class="wb-head">Your downloads don't start over.</h1>
+      <p class="wb-sub">
+        It splits a file across connections, writes every byte to disk, and
+        picks up exactly where it stopped — after a pause, a crash or a restart.
+      </p>
 
-    <div
-      class="hero-figure reveal"
-      role="img"
-      aria-label="The B Download Manager window: a paused download is selected, resumed from the toolbar, and finishes with a green check."
-    >
-      <HeroVideo />
+      <div class="wb-act">
+        <div class="split">
+          <Button
+            href={windowsHref}
+            variant="primary"
+            class="split-main"
+            data-download
+            data-download-label
+          >
+            <span data-download-icon aria-hidden="true">
+              <PlatformIcon name="windows" size={16} />
+              <PlatformIcon name="apple" size={16} />
+              <PlatformIcon name="linux" size={16} />
+            </span>
+            <span data-download-text>Download for Windows</span>
+          </Button>
+          <details class="split-more">
+            <summary class="btn btn--primary" aria-label="Other systems and files">
+              <Icon name="arrow-down" size={18} />
+            </summary>
+            <ul class="split-menu" role="list">
+              <li>
+                <a href={windowsHref} data-download data-download-os="windows">
+                  <PlatformIcon name="windows" size={20} />
+                  <span>
+                    <b>Windows</b>
+                    <small>Installer · Windows 10 and 11</small>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a href={assetHref("macos")} data-download data-download-os="macos">
+                  <PlatformIcon name="apple" size={20} />
+                  <span>
+                    <b>macOS</b>
+                    <small>Universal dmg · Apple silicon and Intel</small>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a href={assetHref("linux")} data-download data-download-os="linux">
+                  <PlatformIcon name="linux" size={20} />
+                  <span>
+                    <b>Linux</b>
+                    <small>AppImage · deb</small>
+                  </span>
+                </a>
+              </li>
+              <li class="split-all">
+                <a href="#download">All files and platforms →</a>
+              </li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <p class="wb-fine">
+        For <a href="#download">Windows</a>, <a href="#download">macOS</a> and
+        <a href="#download">Linux</a> too.
+      </p>
+
+      <p class="wb-stores">
+        Browser extension: <a href={FIREFOX_ADDON_URL} target="_blank" rel="noreferrer"
+          >Add to Firefox</a
+        > and the <a href={EXTENSION_INSTALL_URL}>install guide</a> for Chrome, Edge and
+        Brave.
+      </p>
+
+      <dl class="fields">
+        <div>
+          <dt>Connections</dt>
+          <dd>32 <small>per file</small></dd>
+        </div>
+        <div>
+          <dt>Resume</dt>
+          <dd>Always <small>crash-safe manifest</small></dd>
+        </div>
+        <div>
+          <dt>System</dt>
+          <dd>Windows 10 and 11</dd>
+        </div>
+        <div>
+          <dt>Price</dt>
+          <dd>Free <small>MIT licence</small></dd>
+        </div>
+      </dl>
+
+      <div class="wb-code">
+        <svg
+          class="barcode"
+          viewBox="0 0 154 48"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="B Download Manager"
+        >
+          <path
+            fill="currentColor"
+            d="M10 0h2v48h-2zM13 0h1v48h-1zM16 0h1v48h-1zM21 0h1v48h-1zM23 0h3v48h-3zM27 0h2v48h-2zM32 0h1v48h-1zM34 0h2v48h-2zM39 0h1v48h-1zM43 0h1v48h-1zM45 0h3v48h-3zM49 0h2v48h-2zM54 0h2v48h-2zM57 0h2v48h-2zM61 0h2v48h-2zM65 0h1v48h-1zM68 0h3v48h-3zM72 0h2v48h-2zM76 0h1v48h-1zM79 0h2v48h-2zM83 0h3v48h-3zM87 0h2v48h-2zM91 0h3v48h-3zM95 0h1v48h-1zM98 0h1v48h-1zM101 0h2v48h-2zM105 0h3v48h-3zM109 0h1v48h-1zM112 0h3v48h-3zM116 0h2v48h-2zM120 0h1v48h-1zM123 0h1v48h-1zM126 0h2v48h-2zM131 0h2v48h-2zM136 0h3v48h-3zM140 0h1v48h-1zM142 0h2v48h-2z"
+          />
+        </svg>
+        <span>B DOWNLOAD MANAGER</span>
+      </div>
     </div>
+  </div>
+
+  <div class="container-page">
+    <ul class="hero-facts" aria-label="At a glance">
+      {
+        facts.map((fact) => (
+          <li>
+            <span class="fact-label">{fact.label}</span>
+            <span class="fact-value">{fact.value}</span>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </section>
 
 <style>
-  .hero {
+  .parcel {
+    padding: clamp(1.5rem, 4vw, 3rem) 0 0;
+  }
+
+  /* The window and its label share one cell, so the section is as tall as
+     whichever reaches lower. */
+  .parcel-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .parcel-window {
+    grid-area: 1 / 1;
+    width: min(84%, 1080px);
+    margin: 0;
+    margin-inline-start: auto;
+  }
+
+  .parcel-window img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    box-shadow: var(--shadow-lift);
+  }
+
+  .parcel-window figcaption {
+    margin-top: 14px;
+    font-size: 13.5px;
+    color: var(--on-board-2);
+    text-align: end;
+  }
+
+  /* The hero's label: a card stuck over the window's lower start corner,
+     tilted, its depth in the shadow under it. */
+  .waybill {
+    grid-area: 1 / 1 / 3 / 2;
     position: relative;
-    isolation: isolate;
-    padding-block: clamp(2.75rem, 6vw, 4.5rem) var(--section-space);
+    z-index: 2;
+    align-self: start;
+    justify-self: start;
+    width: max(340px, calc(35.6% + 2px));
+    margin-top: clamp(110px, 16vw, 230px);
+    border-radius: 12px;
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+    transform: rotate(-2deg);
+    transform-origin: 50% 30%;
   }
 
-  .hero::before {
-    content: "";
+  .wb-band {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border-radius: 12px 12px 0 0;
+    background-color: var(--ink);
+    color: var(--paper);
+  }
+
+  .wb-band img {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+  }
+
+  .wb-from b {
+    display: block;
+    font-size: 17px;
+    font-weight: 800;
+    font-stretch: 80%;
+    line-height: 1.15;
+  }
+
+  .wb-from small {
+    display: block;
+    font-size: 12.5px;
+    opacity: 0.78;
+  }
+
+  .wb-head {
+    padding: 20px 20px 0;
+    color: var(--ink);
+    font-family: var(--face-display);
+    font-size: clamp(1.875rem, 3vw, 2.5rem);
+    font-stretch: 72%;
+    font-weight: 850;
+    letter-spacing: -0.012em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  .wb-sub {
+    padding: 12px 20px 18px;
+    color: var(--ink-2);
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+
+  .wb-act {
+    padding: 0 20px 6px;
+  }
+
+  .split {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .split-main {
+    flex: 1;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* The menu anchors to the whole split button, so it lines up with its start. */
+  .split-more {
+    position: static;
+  }
+
+  .split-more summary {
+    display: grid;
+    place-items: center;
+    list-style: none;
+    height: 2.875rem;
+    width: 2.875rem;
+    padding: 0;
+    border: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    background-color: var(--go);
+    color: var(--go-ink);
+    cursor: pointer;
+    box-shadow:
+      inset 0 -3px 0 rgb(0 0 0 / 0.18),
+      inset 1px 0 0 rgb(0 0 0 / 0.22),
+      0 0 0 1.5px rgb(4 32 10 / 0.55);
+    transition: background-color var(--duration-fast) ease;
+  }
+
+  .split-more summary:hover,
+  .split-more[open] summary {
+    background-color: var(--go-hover);
+  }
+
+  .split-more summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .split-more summary :global(svg) {
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+
+  .split-more[open] summary :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .split-menu {
     position: absolute;
-    inset: -4rem 0 auto;
-    z-index: -1;
-    height: 30rem;
-    background: radial-gradient(
-      58% 62% at 50% 0%,
-      color-mix(in srgb, var(--accent) 9%, transparent),
-      transparent 72%
-    );
-    pointer-events: none;
+    z-index: 40;
+    top: calc(100% + 8px);
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    width: min(340px, calc(100vw - (var(--gutter) * 2) - 40px));
+    margin: 0;
+    padding: 6px;
+    border-radius: var(--radius-md);
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+    list-style: none;
   }
 
-  .hero-copy {
-    max-width: 54rem;
-    margin-inline: auto;
+  .split-menu a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-xs);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .split-menu a:hover {
+    background-color: var(--paper-2);
+  }
+
+  .split-menu a :global(svg) {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--ink);
+  }
+
+  .split-menu b {
+    display: block;
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.25;
+  }
+
+  .split-menu small {
+    display: block;
+    margin-top: 1px;
+    color: var(--ink-3);
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+
+  .split-all {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+
+  .split-all a {
+    display: block;
+    padding: 9px 12px;
+    color: var(--link);
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .wb-fine {
+    padding: 6px 20px 0;
+    color: var(--ink-3);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .wb-fine a {
+    color: var(--ink-2);
+    font-weight: 650;
+    text-underline-offset: 3px;
+  }
+
+  .wb-stores {
+    padding: 6px 20px 16px;
+    color: var(--ink-3);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .wb-stores a {
+    color: var(--ink-2);
+    font-weight: 650;
+    text-underline-offset: 3px;
+  }
+
+  /* The label's fields: name over value, hairline rules between. */
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  .fields > div {
+    min-width: 0;
+    padding: 10px 16px 11px;
+    border-top: 1.5px solid var(--ink);
+  }
+
+  .fields > div:nth-child(even) {
+    border-inline-start: 1.5px solid var(--ink);
+  }
+
+  .fields dt {
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 750;
+    font-stretch: 74%;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+  }
+
+  .fields dd {
+    margin: 2px 0 0;
+    color: var(--ink);
+    font-size: 16.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+
+  .fields dd small {
+    margin-inline-start: 4px;
+    color: var(--ink-3);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .wb-code {
+    padding: 14px 24px 16px;
+    border-top: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent);
     text-align: center;
   }
 
-  .hero-copy > * {
-    animation: hero-rise 820ms var(--ease-spring) both;
+  .barcode {
+    display: block;
+    width: 100%;
+    height: 48px;
+    color: var(--ink);
   }
 
-  .hero-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.35rem 0.7rem 0.35rem 0.55rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: var(--type-caption);
-    font-weight: 500;
-    line-height: 1.2;
-    animation-delay: 40ms;
+  .wb-code span {
+    display: block;
+    margin-top: 6px;
+    font-family: var(--face-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    line-height: 1;
   }
 
-  .hero-eyebrow-dot {
-    width: 0.4rem;
-    height: 0.4rem;
-    flex: none;
-    border-radius: 50%;
-    background-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+  /* The label feeds out once, like a thermal printer's. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-print] {
+      animation: feed 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+    }
+
+    @keyframes feed {
+      from {
+        clip-path: inset(0 0 100% 0 round 12px);
+        translate: 0 -18px;
+      }
+      to {
+        clip-path: inset(0 0 0 0 round 12px);
+        translate: 0 0;
+      }
+    }
   }
 
-  .hero-title {
-    margin-top: 1.4rem;
+  /* The facts sit on a white label sheet, as hairline fields. */
+  .hero-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5px;
+    margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background-color: var(--ink);
+    color: var(--ink);
+    box-shadow: var(--shadow-sheet);
+    list-style: none;
+  }
+
+  .hero-facts li {
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+    padding: 0.85rem 1rem 0.95rem;
+    background-color: var(--paper);
+  }
+
+  .fact-label {
+    color: var(--ink-3);
+    font-family: var(--face-sans);
+    font-size: 0.72rem;
+    font-weight: 750;
+    font-stretch: 74%;
+    letter-spacing: 0.045em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .fact-value {
     color: var(--ink);
     font-family: var(--face-display);
-    font-size: var(--type-hero);
-    font-optical-sizing: auto;
-    font-weight: 500;
-    letter-spacing: -0.045em;
-    line-height: 0.94;
-    text-wrap: balance;
-    animation-delay: 120ms;
+    font-size: clamp(1.6rem, 2.7vw, 2.25rem);
+    font-stretch: 80%;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    line-height: 1;
   }
 
-  .hero-title-line {
-    display: block;
-    color: var(--accent);
-  }
+  @media (max-width: 61.25rem) {
+    .parcel-inner {
+      display: flex;
+      flex-direction: column;
+    }
 
-  .hero-title-dot {
-    color: var(--ink);
-  }
+    .parcel-window {
+      display: contents;
+    }
 
-  .hero-lede {
-    max-width: 44ch;
-    margin: 1.6rem auto 0;
-    color: var(--muted);
-    font-size: var(--type-lede);
-    line-height: 1.55;
-    text-wrap: pretty;
-    animation-delay: 220ms;
-  }
+    .parcel-window img {
+      order: 1;
+      width: 100%;
+    }
 
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.65rem;
-    margin-top: 2rem;
-    animation-delay: 320ms;
-  }
+    .parcel-window figcaption {
+      order: 3;
+      margin-top: 18px;
+      text-align: start;
+    }
 
-  .hero-platforms {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem 1.4rem;
-    margin-top: 1.6rem;
-    color: var(--muted);
-    font-size: var(--type-caption);
-    line-height: 1.4;
-    animation-delay: 400ms;
-  }
-
-  .hero-platforms li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .hero-actions :global(.btn--primary) {
-    min-height: 3.15rem;
-    padding-inline: 1.6rem;
-    border-radius: var(--radius-sm);
-    font-size: var(--type-body);
-  }
-
-  .hero-actions :global(.btn--secondary) {
-    min-height: 3.15rem;
-    padding-inline: 1.35rem;
-    border-radius: var(--radius-sm);
-  }
-
-  .hero-platforms :global(svg) {
-    color: var(--ink-soft);
-  }
-
-  .hero-figure {
-    margin-top: clamp(2.5rem, 5vw, 4rem);
-    max-width: 70rem;
-    margin-inline: auto;
-  }
-
-  @media (min-width: 40rem) {
-    .hero-actions {
-      gap: 0.75rem;
+    .waybill {
+      order: 2;
+      position: relative;
+      width: min(100%, 520px);
+      margin: -48px auto 0;
+      align-self: center;
+      transform: rotate(-1.2deg);
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .hero-copy > * {
-      animation: none;
+  @media (min-width: 48rem) {
+    .hero-facts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-  }
 
-  @keyframes hero-rise {
-    from {
-      opacity: 0;
-      transform: translate3d(0, 16px, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
+    .hero-facts li {
+      padding: 1rem 1.15rem 1.1rem;
     }
   }
 </style>
+
+<script>
+  const more = document.querySelector<HTMLDetailsElement>(".split-more");
+
+  if (more) {
+    document.addEventListener("click", (event) => {
+      if (more.open && !more.contains(event.target as Node)) more.open = false;
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && more.open) {
+        more.open = false;
+        more.querySelector("summary")?.focus();
+      }
+    });
+
+    more.addEventListener("click", (event) => {
+      if ((event.target as HTMLElement).closest("a")) more.open = false;
+    });
+  }
+</script>
