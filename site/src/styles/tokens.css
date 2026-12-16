@@ -6,46 +6,42 @@
 @import "./palette.css";
 
 :root {
-  /* Type */
+  /* One face for the whole site, condensed where it carries a heading. */
   --face-display:
-    "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, system-ui,
-    sans-serif;
-  --face-sans:
-    "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    Roboto, sans-serif;
+    "Archivo", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+  --face-sans: var(--face-display);
   --face-mono:
-    ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono",
-    monospace;
+    "Cascadia Mono", Consolas, "SF Mono", ui-monospace, Menlo, monospace;
 
   /* Type scale */
-  --type-hero: clamp(2.7rem, 8.4vw, 6.5rem);
-  --type-section: clamp(2.1rem, 4.2vw, 3.4rem);
-  --type-subsection: clamp(1.55rem, 2.4vw, 2.05rem);
-  --type-step: 1.375rem;
-  --type-lede: clamp(1.0625rem, 1.5vw, 1.25rem);
+  --type-hero: clamp(2.9rem, 7.2vw, 5.9rem);
+  --type-section: clamp(2.1rem, 4.6vw, 3.6rem);
+  --type-subsection: clamp(1.5rem, 2.3vw, 2rem);
+  --type-step: 1.35rem;
+  --type-lede: clamp(1.1rem, 1.4vw, 1.3rem);
   --type-body: 1.0625rem;
   --type-feature: 1.0625rem;
-  --type-small: 0.9375rem;
-  --type-label: 0.875rem;
-  --type-caption: 0.8125rem;
-  --type-micro: 0.6875rem;
+  --type-small: 0.9875rem;
+  --type-label: 0.9375rem;
+  --type-caption: 0.84rem;
+  --type-micro: 0.72rem;
 
   /* Rhythm */
-  --container: 75rem;
-  --gutter: clamp(1.25rem, 4vw, 2.5rem);
-  --section-space: clamp(5rem, 10vw, 9rem);
-  --nav-offset: 5.5rem;
+  --container: 77.5rem;
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  --section-space: clamp(3.5rem, 7vw, 6rem);
+  --nav-offset: 4.5rem;
 
   /* Motion */
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --duration-fast: 160ms;
-  --duration-base: 260ms;
-  --duration-reveal: 720ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-reveal: 620ms;
 
   /* Radii */
   --radius-xs: 0.375rem;
-  --radius-sm: 0.625rem;
-  --radius-md: 1rem;
-  --radius-lg: 1.5rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
 }

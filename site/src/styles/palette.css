@@ -1,95 +1,109 @@
 /*
-  One palette, two appearances. Components read semantic names only. Warm
-  stone neutrals carry both themes; lime is the single accent, used as a fill.
+  One palette, two appearances. The world is a courier's waybill: the blue
+  board is the page, white label sheets carry what is read, black ink sits on
+  the sheets, and green is kept for the one action (Download) and for links
+  that lead nowhere else.
 
-  Both surfaces import this file: the landing page through tokens.css, the
-  docs through starlight.css. A colour changes here once.
+  Both surfaces import this file: the landing page through tokens.css, the docs
+  through starlight.css. A colour changes here once.
 */
 
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --page: #f6f4f1;
-  --surface: #efece7;
-  --ink: #14100d;
-  --ink-soft: #46403a;
-  --muted: #6b635c;
-  --line: #e2ddd6;
-  --line-strong: #ccc5bb;
-  --accent: #8a4b16;
-  --accent-soft: #ece5da;
-  --action-bg: #cdf25a;
-  --action-ink: #0c0a09;
-  --action-hover: #dcff74;
+  /* The board: the page. Text on it is --on-board or --on-board-2. */
+  --board: #1f63d6;
+  --board-deep: #1854bb;
+  --board-edge: #3b78e0;
+  --on-board: #ffffff;
+  --on-board-2: #e6eefd;
+
+  /* Thermal-label stock: what is read. */
+  --paper: #fcfcfb;
+  --paper-2: #f0f3f7;
+  --ink: #111318;
+  --ink-2: #434956;
+  --ink-3: #5f6676;
+  --line: #dde1e8;
+
+  /* The one action, and delivered. */
+  --go: #57cc5a;
+  --go-hover: #47b94a;
+  --go-ink: #08200b;
+  --link: #0d58c9;
+  --stamp: #1b7a26;
+
+  /* The bar and footer: always ink, whatever the theme. */
+  --bar: #111318;
+  --bar-ink: #fcfcfb;
+  --bar-muted: #b6bcc8;
+  --bar-line: #2a303c;
 
   /* Focus and artwork */
-  --focus: #14100d;
-  --figure-bg: #14100d;
-  --figure-border: #e2ddd6;
-  --figure-ink: #ecebe8;
-  --figure-muted: #948d86;
-  --figure-line: #2a2420;
-  --figure-soft: #1f1a15;
-  --figure-accent: #cdf25a;
-  --figure-danger: #e06c60;
-
-  /* Closing band */
-  --footer-bg: var(--surface);
-  --footer-ink: var(--ink);
-  --footer-muted: var(--muted);
-  --footer-line: var(--line);
-  --footer-accent: var(--accent);
-  --footer-action: var(--action-bg);
-  --footer-action-ink: var(--action-ink);
+  --focus: #0d58c9;
+  --figure-bg: #0d1117;
+  --figure-ink: #eef1f6;
+  --figure-muted: #98a1b1;
 
   /* Depth */
-  --shadow-figure:
-    0 40px 90px -52px rgb(20 16 13 / 0.28),
-    0 14px 30px -24px rgb(20 16 13 / 0.16);
-  --shadow-panel:
-    0 36px 80px -48px rgb(20 16 13 / 0.34),
-    0 12px 26px -20px rgb(20 16 13 / 0.2);
+  --shadow-sheet:
+    0 1px 0 rgb(6 22 60 / 0.14),
+    0 16px 32px -14px rgb(4 18 52 / 0.5);
+  --shadow-lift:
+    0 2px 0 rgb(6 22 60 / 0.16),
+    0 28px 48px -18px rgb(3 14 44 / 0.6);
+  --shadow-card:
+    0 1px 1px rgb(3 14 44 / 0.22),
+    0 6px 10px -4px rgb(3 14 44 / 0.3),
+    18px 34px 50px -16px rgb(3 14 44 / 0.55),
+    40px 70px 90px -40px rgb(3 14 44 / 0.45);
+
+  /* Aliases the docs and older components read. */
+  --page: var(--board);
+  --surface: var(--paper-2);
+  --muted: var(--ink-3);
+  --line-strong: var(--line);
+  --accent: var(--link);
+  --accent-soft: #e3edfd;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --page: #0c0a09;
-  --surface: #17130f;
-  --ink: #ecebe8;
-  --ink-soft: #c6c1bb;
-  --muted: #9b948d;
-  --line: #2a2420;
-  --line-strong: #3b342d;
-  --accent: #c3e96a;
-  --accent-soft: #201a14;
-  --action-bg: #cdf25a;
-  --action-ink: #0c0a09;
-  --action-hover: #ddff79;
+  --board: #0c1a33;
+  --board-deep: #081226;
+  --board-edge: #1c2e52;
+  --on-board: #f2f5fb;
+  --on-board-2: #c3cde0;
 
-  --focus: #d3f77a;
-  --figure-bg: #100d0b;
-  --figure-border: #2a2420;
-  --figure-ink: #e6e2dd;
-  --figure-muted: #948d86;
-  --figure-line: #241f1a;
-  --figure-soft: #17130f;
-  --figure-accent: #cdf25a;
-  --figure-danger: #e06c60;
+  --paper: #11151d;
+  --paper-2: #192030;
+  --ink: #eef1f6;
+  --ink-2: #c3cad6;
+  --ink-3: #98a1b1;
+  --line: #2a3242;
 
-  --footer-bg: #0a0908;
-  --footer-ink: #ecebe8;
-  --footer-muted: #9b948d;
-  --footer-line: #2a2420;
-  --footer-accent: #cdf25a;
-  --footer-action: #cdf25a;
-  --footer-action-ink: #0c0a09;
+  --link: #86b6ff;
+  --stamp: #6bdb6e;
 
-  --shadow-figure:
-    0 50px 120px -60px rgb(0 0 0 / 0.85),
-    0 18px 40px -30px rgb(0 0 0 / 0.6);
-  --shadow-panel:
-    0 46px 100px -52px rgb(0 0 0 / 0.9),
-    0 16px 34px -26px rgb(0 0 0 / 0.65);
+  --bar: #0a0e16;
+  --bar-ink: #f2f5fb;
+  --bar-muted: #9aa4b5;
+  --bar-line: #232b3a;
+
+  --focus: #86b6ff;
+
+  --shadow-sheet:
+    0 1px 0 rgb(0 0 0 / 0.5),
+    0 18px 36px -16px rgb(0 0 0 / 0.8);
+  --shadow-lift:
+    0 2px 0 rgb(0 0 0 / 0.5),
+    0 30px 50px -18px rgb(0 0 0 / 0.9);
+  --shadow-card:
+    0 1px 1px rgb(0 0 0 / 0.5),
+    0 6px 10px -4px rgb(0 0 0 / 0.55),
+    18px 34px 50px -16px rgb(0 0 0 / 0.75),
+    40px 70px 90px -40px rgb(0 0 0 / 0.7);
+
+  --accent-soft: #1a2740;
 }
