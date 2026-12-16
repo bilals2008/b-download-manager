@@ -4,7 +4,11 @@ import Button from "../components/site/Button.astro";
 import ToolbarFeature from "../components/site/ToolbarFeature.astro";
 import ThemeImage from "../components/site/ThemeImage.astro";
 import ThemeGallery from "../components/site/ThemeGallery.astro";
-import { RELEASES_URL } from "../lib/releases";
+import { RELEASES_URL, latestRelease, pickAsset } from "../lib/releases";
+
+const release = await latestRelease();
+const downloadHref =
+  pickAsset(release?.assets ?? [], "windows")?.url ?? RELEASES_URL;
 
 const features: {
   id: string;
@@ -176,7 +180,7 @@ const features: {
           on the releases page. Your phone and your assistant are next.
         </p>
         <div class="more-action">
-          <Button href={RELEASES_URL} variant="primary" icon="download">
+          <Button href={downloadHref} variant="primary" icon="download" data-download>
             Download
           </Button>
           <Button href={RELEASES_URL} variant="secondary" icon="arrow-right">

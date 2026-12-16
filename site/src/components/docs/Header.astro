@@ -4,8 +4,12 @@ import SiteTitle from "virtual:starlight/components/SiteTitle";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
 import Button from "../site/Button.astro";
 import Icon from "../site/Icon.astro";
+import { RELEASES_URL, latestRelease, pickAsset } from "../../lib/releases";
 
 const repo = "https://github.com/bilals2008/b-download-manager";
+const release = await latestRelease();
+const assets = release?.assets ?? [];
+const installHref = pickAsset(assets, "windows")?.url ?? RELEASES_URL;
 ---
 
 <div class="topbar">
@@ -27,10 +31,53 @@ const repo = "https://github.com/bilals2008/b-download-manager";
     </a>
 
     <span class="download">
-      <Button href="/#download" variant="nav" icon="download">Download</Button>
+      <Button href={installHref} variant="nav" icon="download" data-download>
+        Download
+      </Button>
     </span>
   </div>
 </div>
+
+<script
+  type="application/json"
+  id="docs-release-assets"
+  set:html={JSON.stringify(assets)}
+/>
+
+<script>
+  import {
+    detectPlatform,
+    latestRelease,
+    pickAsset,
+    type ReleaseAsset,
+  } from "../../lib/releases";
+
+  const detected = detectPlatform();
+  const platform = detected === "other" ? "windows" : detected;
+  const data = document.getElementById("docs-release-assets");
+  const baked: ReleaseAsset[] = data?.textContent
+    ? JSON.parse(data.textContent)
+    : [];
+
+  const apply = (assets: ReleaseAsset[]) => {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      "[data-download]",
+    )) {
+      const named = link.dataset.downloadOs;
+      const wanted =
+        named === "windows" || named === "macos" || named === "linux"
+          ? named
+          : platform;
+      const asset = pickAsset(assets, wanted);
+      if (asset) link.href = asset.url;
+    }
+  };
+
+  apply(baked);
+  void latestRelease().then((fresh) => {
+    if (fresh && fresh.assets.length) apply(fresh.assets);
+  });
+</script>
 
 <style>
   .topbar {

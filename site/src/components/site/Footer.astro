@@ -1,10 +1,15 @@
 ---
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
+import { RELEASES_URL, latestRelease, pickAsset } from "../../lib/releases";
+
+const release = await latestRelease();
+const downloadHref =
+  pickAsset(release?.assets ?? [], "windows")?.url ?? RELEASES_URL;
 
 const links = [
   { href: "#features", label: "Features" },
-  { href: "#download", label: "Download" },
+  { href: downloadHref, label: "Download", download: true },
   { href: "#extensions", label: "Extensions" },
   { href: "#faq", label: "FAQ" },
   { href: "/getting-started/", label: "Documentation" },
@@ -49,7 +54,16 @@ const socials = [
       </a>
 
       <nav class="footer-links" aria-label="Footer">
-        {links.map((link) => <a href={link.href}>{link.label}</a>)}
+        {
+          links.map((link) => (
+            <a
+              href={link.href}
+              data-download={"download" in link && link.download ? "" : undefined}
+            >
+              {link.label}
+            </a>
+          ))
+        }
       </nav>
 
       <a class="footer-top" href="#top">

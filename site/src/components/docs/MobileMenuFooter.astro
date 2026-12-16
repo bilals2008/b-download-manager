@@ -2,10 +2,17 @@
 // The mobile menu's bottom row. Download is the only control the narrow bar
 // cannot fit, so it lives here; the theme toggle now sits in the bar itself.
 import Button from "../site/Button.astro";
+import { RELEASES_URL, latestRelease, pickAsset } from "../../lib/releases";
+
+const release = await latestRelease();
+const installHref =
+  pickAsset(release?.assets ?? [], "windows")?.url ?? RELEASES_URL;
 ---
 
 <div class="menu-foot">
-  <Button href="/#download" variant="nav" icon="download">Download</Button>
+  <Button href={installHref} variant="nav" icon="download" data-download>
+    Download
+  </Button>
 </div>
 
 <style>
