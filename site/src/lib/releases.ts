@@ -1,8 +1,8 @@
 // Where the app is published, and which file a visitor should get.
 //
-// The page links to the releases page by default, so the buttons work without
-// JavaScript. The client script then swaps in the exact asset once it knows the
-// visitor's platform and the names of the newest release.
+// The build reads the newest release and the pages link straight to its files.
+// The client script also asks GitHub again at runtime and swaps in any newer
+// asset, while the baked links keep working when GitHub cannot be reached.
 
 export const REPO = "bilals2008/b-download-manager";
 export const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
@@ -67,20 +67,8 @@ export function pickAsset(
   return undefined;
 }
 
-/// The newest published release, cached for the browser session.
-///
-/// The GitHub API allows cross-origin reads but rate-limits them per address,
-/// so the answer is reused instead of fetched on every page view.
-export async function latestRelease(): Promise<Release | undefined> {
-  const cache = typeof sessionStorage === "undefined" ? undefined : sessionStorage;
-
-  try {
-    const cached = cache?.getItem(CACHE_KEY);
-    if (cached) return JSON.parse(cached) as Release;
-  } catch {
-    // A blocked sessionStorage costs the cache, not the download.
-  }
-
+/// The GitHub API allows cross-origin reads but rate-limits them per address.
+async function fetchFromApi(): Promise<Release | undefined> {
   try {
     const response = await fetch(API_URL, {
       headers: { Accept: "application/vnd.github+json" },
@@ -91,23 +79,90 @@ export async function latestRelease(): Promise<Release | undefined> {
       tag_name?: string;
       assets?: { name: string; browser_download_url: string }[];
     };
-    const release: Release = {
+    return {
       version: data.tag_name ?? "",
       assets: (data.assets ?? []).map((asset) => ({
         name: asset.name,
         url: asset.browser_download_url,
       })),
     };
-
-    try {
-      cache?.setItem(CACHE_KEY, JSON.stringify(release));
-    } catch {
-      // Same: caching is only an optimisation.
-    }
-
-    return release;
   } catch {
-    // Offline or blocked: the buttons keep the releases page.
+    // Offline or blocked.
     return undefined;
   }
+}
+
+/// The release page and its asset list as plain HTML. The API can be rate
+/// limited on a shared build address; the HTML pages are not, so the build
+/// still knows each file's direct link. Runs on the server only (no CORS).
+async function fetchFromHtml(): Promise<Release | undefined> {
+  if (typeof window !== "undefined") return undefined;
+
+  try {
+    const latest = await fetch(`https://github.com/${REPO}/releases/latest`, {
+      redirect: "follow",
+    });
+    if (!latest.ok) return undefined;
+
+    const tag = decodeURIComponent(latest.url.split("/tag/")[1] ?? "").split(
+      /[?#]/,
+    )[0];
+    if (!tag) return undefined;
+
+    const fragment = await fetch(
+      `https://github.com/${REPO}/releases/expanded_assets/${encodeURIComponent(tag)}`,
+    );
+    if (!fragment.ok) return undefined;
+
+    const html = await fragment.text();
+    const assets: ReleaseAsset[] = [];
+    const seen = new Set<string>();
+
+    for (const match of html.matchAll(
+      /href="(\/[^"]+\/releases\/download\/[^"]+)"/g,
+    )) {
+      const path = match[1].replace(/&amp;/g, "&");
+      const name = decodeURIComponent(path.split("/").pop() ?? "");
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      assets.push({ name, url: `https://github.com${path}` });
+    }
+
+    if (!assets.length) return undefined;
+    return { version: tag, assets };
+  } catch {
+    return undefined;
+  }
+}
+
+/// The newest published release, cached for the browser session and for the
+/// current build pass. The API is tried first; the HTML pages answer when the
+/// API is rate limited.
+let pending: Promise<Release | undefined> | undefined;
+
+async function loadLatestRelease(): Promise<Release | undefined> {
+  const cache = typeof sessionStorage === "undefined" ? undefined : sessionStorage;
+
+  try {
+    const cached = cache?.getItem(CACHE_KEY);
+    if (cached) return JSON.parse(cached) as Release;
+  } catch {
+    // A blocked sessionStorage costs the cache, not the download.
+  }
+
+  const release = (await fetchFromApi()) ?? (await fetchFromHtml());
+  if (!release) return undefined;
+
+  try {
+    cache?.setItem(CACHE_KEY, JSON.stringify(release));
+  } catch {
+    // Same: caching is only an optimisation.
+  }
+
+  return release;
+}
+
+export function latestRelease(): Promise<Release | undefined> {
+  if (!pending) pending = loadLatestRelease();
+  return pending;
 }

@@ -17,14 +17,14 @@ const release = await latestRelease();
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-platform="windows">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#f6f4f1" />
+    <meta name="theme-color" content="#1f63d6" />
     <meta name="generator" content={Astro.generator} />
 
     <meta property="og:type" content="website" />
@@ -38,14 +38,7 @@ const release = await latestRelease();
     <link rel="apple-touch-icon" href="/images/app-icon.png" />
     <link
       rel="preload"
-      href="/fonts/bricolage-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin="anonymous"
-    />
-    <link
-      rel="preload"
-      href="/fonts/instrument-sans-latin.woff2"
+      href="/fonts/archivo-latin.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -85,6 +78,15 @@ const release = await latestRelease();
           );
         }
 
+        // A closed notice stays closed, before the first paint.
+        try {
+          if (localStorage.getItem("bdm-ann") === "B") {
+            document.documentElement.classList.add("ann-off");
+          }
+        } catch {
+          // Storage blocked: the notice simply shows.
+        }
+
         if (
           "IntersectionObserver" in window &&
           !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -104,6 +106,29 @@ const release = await latestRelease();
 
   <body id="top">
     <a class="skip-link" href="#main">Skip to content</a>
+    <aside class="ann" aria-label="News">
+      <div class="container-page ann-inner">
+        <span class="ann-stamp">New</span>
+        <p class="ann-text">
+          <b>Torrents, a queue schedule, captions and Google Drive</b> are in the
+          app now. <span class="ann-sep" aria-hidden="true">·</span>
+          <a href="#download">Download it</a>
+          <span class="ann-sep" aria-hidden="true">·</span>
+          <a href="https://github.com/bilals2008/b-download-manager">Star it on GitHub</a>
+        </p>
+        <button
+          class="ann-x"
+          type="button"
+          aria-label="Hide this notice"
+          title="Hide"
+          data-ann-close
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </aside>
     <Header version={release?.version ?? ""} />
     <main id="main" tabindex="-1">
       <slot />
@@ -121,6 +146,23 @@ const release = await latestRelease();
     </script>
 
     <script>
+      const ann = document.querySelector<HTMLElement>(".ann");
+      const annClose = document.querySelector<HTMLButtonElement>(
+        "[data-ann-close]",
+      );
+
+      annClose?.addEventListener("click", () => {
+        if (ann) ann.hidden = true;
+        document.documentElement.classList.add("ann-off");
+        try {
+          localStorage.setItem("bdm-ann", "B");
+        } catch {
+          // Storage blocked: the notice hides for this visit only.
+        }
+      });
+    </script>
+
+    <script>
       import {
         detectPlatform,
         latestRelease,
@@ -130,7 +172,23 @@ const release = await latestRelease();
       } from "../lib/releases";
 
       void (async () => {
-        const platform = detectPlatform();
+        // Phones and tablets have no build, so they see the Windows default.
+        const detected = detectPlatform();
+        const platform = detected === "other" ? "windows" : detected;
+
+        // The CSS reveals only the mark that matches this attribute, and the
+        // label names the system before the release check can fail.
+        document.documentElement.dataset.platform = platform;
+
+        for (const button of document.querySelectorAll<HTMLElement>(
+          "[data-download-label]",
+        )) {
+          const label = button.querySelector("[data-download-text]");
+          if (label) {
+            label.textContent = `Download for ${platformNames[platform]}`;
+          }
+        }
+
         const data = document.getElementById("release-assets");
         const baked: ReleaseAsset[] = data?.textContent
           ? JSON.parse(data.textContent)
@@ -140,42 +198,31 @@ const release = await latestRelease();
         );
         const bakedVersion = badge?.textContent ?? "";
 
-        // The build read the newest release it could see, which is the one
-        // before the release this deploy shipped with. The browser asks again,
-        // so the badge and the buttons name the newest release; the baked
-        // values answer when GitHub cannot.
-        const release =
-          (await latestRelease()) ?? { version: bakedVersion, assets: baked };
-
-        if (badge && release.version) {
-          badge.textContent = release.version;
-          badge.hidden = false;
-        }
-
-        const asset =
-          platform === "other"
-            ? undefined
-            : pickAsset(release.assets, platform);
-
-        if (platform !== "other" && asset) {
-          // The CSS reveals only the mark that matches this attribute.
-          document.documentElement.dataset.platform = platform;
+        const applyRelease = (release: { version: string; assets: ReleaseAsset[] }) => {
+          if (badge && release.version) {
+            badge.textContent = release.version;
+            badge.hidden = false;
+          }
 
           for (const link of document.querySelectorAll<HTMLAnchorElement>(
             "[data-download]",
           )) {
-            link.href = asset.url;
+            const named = link.dataset.downloadOs;
+            const wanted =
+              named === "windows" || named === "macos" || named === "linux"
+                ? named
+                : platform;
+            const asset = pickAsset(release.assets, wanted);
+            if (asset) link.href = asset.url;
           }
+        };
 
-          for (const button of document.querySelectorAll<HTMLElement>(
-            "[data-download-label]",
-          )) {
-            const label = button.querySelector("[data-download-text]");
-            if (label) {
-              label.textContent = `Download for ${platformNames[platform]}`;
-            }
-          }
-        }
+        // The baked links are already direct downloads; apply them at once.
+        applyRelease({ version: bakedVersion, assets: baked });
+
+        // Then ask GitHub again so a newer release wins when it is reachable.
+        const fresh = await latestRelease();
+        if (fresh && fresh.assets.length) applyRelease(fresh);
       })();
     </script>
   </body>
