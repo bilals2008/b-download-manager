@@ -1,4 +1,5 @@
 import { NumberInput } from "@/components/settings/fields";
+import { FinishActions } from "@/components/settings/finish-actions";
 import { ScheduleSettings } from "@/components/settings/schedule-settings";
 import { SettingsButton } from "@/components/settings/settings-button";
 import {
@@ -265,6 +266,10 @@ export function DownloadsSettings({ settings, onChange }: DownloadsSettingsProps
             onChange={(value) => onChange("failureSoundVolume", value)}
           />
         </SettingRow>
+      </Section>
+
+      <Section title="When all downloads finish">
+        <FinishActions />
       </Section>
 
       <ScheduleSettings />

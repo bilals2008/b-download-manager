@@ -35,14 +35,14 @@ describe("searchPalette", () => {
   });
 
   it("finds a command by its name and keywords", () => {
-    const byName = searchPalette("insights", downloads);
+    const byName = searchPalette("rss", downloads);
     expect(byName[0]).toMatchObject({
       kind: "command",
-      command: "insights",
+      command: "rss",
     });
 
-    const byKeyword = searchPalette("stats", downloads);
-    expect(byKeyword[0]).toMatchObject({ kind: "command", command: "insights" });
+    const byKeyword = searchPalette("feed", downloads);
+    expect(byKeyword[0]).toMatchObject({ kind: "command", command: "rss" });
 
     const byWords = searchPalette("paste links", downloads);
     expect(byWords.some((item) => item.kind === "command" && item.command === "add-batch-clipboard")).toBe(true);

@@ -13,6 +13,7 @@ import {
   kbpsToBytes,
   MAX_CONNECTIONS,
   ruleFolderProblem,
+  ruleRenameProblem,
   type RuleAction,
 } from "@/lib/smart-rules";
 
@@ -165,6 +166,32 @@ export function RuleActions({
           />
         </div>
       </Row>
+
+      <div className="flex flex-col py-2">
+        <label htmlFor="rule-rename" className={LABEL}>
+          Rename file <span className={NOTE}>(optional)</span>
+        </label>
+        <div className="mt-1.5">
+          <TextInput
+            id="rule-rename"
+            mono
+            value={action.rename}
+            placeholder="{name}-{date}.{ext}"
+            invalid={ruleRenameProblem(action.rename) !== null}
+            onChange={(rename) => onChange({ ...action, rename })}
+          />
+        </div>
+        <p className={`mt-1.5 ${NOTE}`}>
+          Use {'{name}'}, {'{ext}'}, {'{host}'} and {'{date}'}. Leave {"{ext}"}{' '}
+          out to keep the original file type; add .{"{ext}"} to choose where it
+          goes.
+        </p>
+        {ruleRenameProblem(action.rename) ? (
+          <p className="mt-1 text-chrome-micro text-chrome-error">
+            {ruleRenameProblem(action.rename)}
+          </p>
+        ) : null}
+      </div>
 
       <Row label="Connections (0 = default)">
         <NumberInput

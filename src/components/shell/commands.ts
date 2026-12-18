@@ -25,7 +25,7 @@ export type ShellCommand =
   | "redownload"
   // Downloads
   | "command-palette"
-  | "insights"
+  | "rss"
   | "pause-all"
   | "resume-all"
   | "stop-all"

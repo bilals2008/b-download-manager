@@ -1,28 +1,28 @@
 import { CommandPalette } from "@/components/shell/command-palette";
 import type { ShellCommand } from "@/components/shell/commands";
-import { InsightsDialog } from "@/components/insights/insights-dialog";
+import { RssDialog } from "@/components/rss/rss-dialog";
 import type { DownloadStore } from "@/state/download-store/types";
 
 interface AppOverlaysProps {
   paletteOpen: boolean;
-  insightsOpen: boolean;
+  rssOpen: boolean;
   downloads: DownloadStore;
   onCommand: (command: ShellCommand) => void;
   onClosePalette: () => void;
-  onCloseInsights: () => void;
+  onCloseRss: () => void;
 }
 
 /**
- * The command palette and the insights window, mounted only while open. They
- * live outside `App` so the shell file stays under the size limit.
+ * The command palette and the RSS window, mounted only while open. They live
+ * outside `App` so the shell file stays under the size limit.
  */
 export function AppOverlays({
   paletteOpen,
-  insightsOpen,
+  rssOpen,
   downloads,
   onCommand,
   onClosePalette,
-  onCloseInsights,
+  onCloseRss,
 }: AppOverlaysProps) {
   function openDownload(id: number) {
     onClosePalette();
@@ -31,22 +31,9 @@ export function AppOverlays({
     downloads.selectRow(id, "replace");
   }
 
-  function selectInsightRows(ids: number[]) {
-    onCloseInsights();
-    downloads.setFilter("all");
-    downloads.setStatusFilter("all");
-    downloads.selectIds(ids);
-  }
-
   return (
     <>
-      {insightsOpen ? (
-        <InsightsDialog
-          downloads={downloads.downloads}
-          onSelectIds={selectInsightRows}
-          onClose={onCloseInsights}
-        />
-      ) : null}
+      {rssOpen ? <RssDialog onClose={onCloseRss} /> : null}
       {paletteOpen ? (
         <CommandPalette
           downloads={downloads.downloads}

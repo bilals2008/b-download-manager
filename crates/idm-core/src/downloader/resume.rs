@@ -234,7 +234,7 @@ fn share_remaining(
 pub(super) fn read_manifest(download: &Arc<Download>) -> Option<Manifest> {
     let text = std::fs::read_to_string(&download.manifest).ok()?;
     let manifest: Manifest = serde_json::from_str(&text).ok()?;
-    if !same_resource(&manifest.url, &crate::transfer::redacted(&download.url))
+    if !same_resource(&manifest.url, &crate::transfer::redacted(&download.current_url()))
         || manifest.segments.is_empty()
         || !manifest.is_consistent()
     {
@@ -334,7 +334,7 @@ pub fn save_manifest(download: &Download) {
     let manifest = Manifest {
         // The manifest lies next to the file, which may be in a folder that
         // is shared, so the password of the URL is not in it.
-        url: crate::transfer::redacted(&download.url),
+        url: crate::transfer::redacted(&download.current_url()),
         total: download.total.load(Ordering::SeqCst),
         segments,
         validator: download.validator(),

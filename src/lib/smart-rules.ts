@@ -28,6 +28,8 @@ export interface RuleAction {
   speedLimit: number;
   /** Connections this download uses. Zero means the app default. */
   connections: number;
+  /** A file name template using {name}, {ext}, {host} and {date}. */
+  rename: string;
 }
 
 export interface SmartRule {
@@ -100,6 +102,7 @@ export const EMPTY_ACTION: RuleAction = {
   queue: false,
   speedLimit: 0,
   connections: 0,
+  rename: "",
 };
 
 /** A new rule, ready to be filled in. It runs after the rules already there. */
@@ -344,6 +347,25 @@ export function ruleProblem(
   if (folder) {
     return folder;
   }
+  const rename = ruleRenameProblem(rule.action.rename);
+  if (rename) {
+    return rename;
+  }
+  return null;
+}
+
+/** What is wrong with a rename template, or null. */
+export function ruleRenameProblem(template: string): string | null {
+  const value = template.trim();
+  if (!value) {
+    return null;
+  }
+  if (value.length > 120) {
+    return "A rename template can be at most 120 characters.";
+  }
+  if (/[<>:"|?*\\/]/.test(value) || /[\u0000-\u001f]/.test(value)) {
+    return "A rename template cannot hold path separators or any of < > : \" | ? *.";
+  }
   return null;
 }
 
@@ -452,6 +474,9 @@ export function describeActions(action: RuleAction): string[] {
   }
   if (action.connections > 0) {
     lines.push(`${action.connections} connections`);
+  }
+  if (action.rename.trim()) {
+    lines.push(`Rename files as ${action.rename.trim()}`);
   }
   return lines;
 }

@@ -1,4 +1,5 @@
 mod actions;
+mod backup;
 mod bridge;
 mod clipboard;
 mod commands;
@@ -10,6 +11,7 @@ mod dest;
 mod dns;
 mod drive;
 mod extract;
+mod finish;
 mod gallery;
 mod grabber;
 mod lifecycle;
@@ -22,6 +24,8 @@ mod prefs;
 mod progress;
 mod proxy;
 mod queue;
+mod remote;
+mod rss;
 mod rules;
 
 mod schedule;
@@ -188,6 +192,12 @@ pub fn run() {
             // The proxy script is fetched with the same client policy as
             // everything else, and fetched again now and then.
             proxy::start(app.handle().clone());
+            // Feeds followed by the reader are checked in the background.
+            rss::start(app.handle().clone());
+            // The phone remote page starts only when the reader turned it on.
+            if let Err(error) = remote::apply(app.handle().clone()) {
+                idm_core::log::write("warn", &format!("the remote server did not start: {error}"));
+            }
 
             // A copied link is offered while the application is in the tray.
             clipboard::start(app.handle().clone());
@@ -261,6 +271,7 @@ pub fn run() {
             resume_download,
             cancel_download,
             retry_download,
+            renew_download_link,
             redownload_download,
             relocate_download,
             set_download_meta,
@@ -376,6 +387,22 @@ pub fn run() {
             set_window_background,
             open_path,
             set_expected_checksum,
+            rss::rss_feeds,
+            rss::rss_add_feed,
+            rss::rss_remove_feed,
+            rss::rss_set_enabled,
+            rss::rss_check_feeds,
+            finish::finish_settings,
+            finish::set_finish_settings,
+            remote::remote_info,
+            remote::set_remote_access,
+            remote::remote_new_token,
+            backup::backup_export,
+            backup::backup_import,
+            backup::links_export,
+            backup::links_import,
+            backup::write_text_file,
+            backup::read_text_file,
             verify::verify_open_window,
             verify::verify_take_prefill,
             verify::verify_inspect,

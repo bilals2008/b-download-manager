@@ -269,6 +269,11 @@ impl Manifest {
 pub struct Download {
     pub id: u64,
     pub url: String,
+    /// A fresh address for the same file, when the old one expired.
+    ///
+    /// The bytes and the manifest stay; only the link the next run asks for
+    /// changes, so a signed link can be renewed without starting over.
+    renewed_url: Mutex<Option<String>>,
     pub dest: PathBuf,
     pub dir: PathBuf,
     pub stem: String,
@@ -286,7 +291,10 @@ pub struct Download {
     pub control: Control,
     pub next_segment_id: AtomicU32,
     /// Where the bytes come from: an HTTP server or an FTP server.
-    pub source: Source,
+    ///
+    /// Held behind a lock so a renewed link can replace the source between
+    /// runs without throwing away the bytes already on disk.
+    source: Mutex<Arc<Source>>,
     /// The page the link was on, when the browser knew it.
     pub referer: Option<String>,
     /// The bandwidth cap for this download.

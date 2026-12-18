@@ -139,6 +139,17 @@ pub(crate) fn retry_download(
     actions::retry(&app, &state, id, restart.unwrap_or(false))
 }
 
+/// Give an expired link a fresh address and continue from the bytes on disk.
+#[tauri::command]
+pub(crate) fn renew_download_link(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u64,
+    url: String,
+) -> Result<(), String> {
+    actions::renew_link(&app, &state, id, url)
+}
+
 /// Start a finished or failed download again from the first byte. `conflict`
 /// is the answer to the File Exists question; the row stays as it is until
 /// that question is settled.

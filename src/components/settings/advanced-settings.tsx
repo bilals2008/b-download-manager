@@ -9,6 +9,7 @@ import {
   SettingsPage,
 } from "@/components/settings/settings-page";
 import { Tooltip } from "@/components/ui/tooltip";
+import { BackupTools, RemoteControl } from "@/components/settings/tool-settings";
 import { copyText } from "@/lib/clipboard";
 import { describeError, isDesktop } from "@/lib/errors";
 import { appPaths, openPath, type AppPaths } from "@/lib/ipc";
@@ -259,6 +260,14 @@ export function AdvancedSettings({
             />
           </SettingRow>
         ))}
+      </Section>
+
+      <Section title="Phone remote control">
+        <RemoteControl />
+      </Section>
+
+      <Section title="Backup and restore">
+        <BackupTools />
       </Section>
 
       <Section id="setting-reset" title="Reset">

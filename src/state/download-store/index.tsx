@@ -463,18 +463,6 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
         ...current,
         selected: visible.map((item) => item.id),
       })),
-    selectIds: (ids) =>
-      setState((current) => {
-        const kept = ids.filter((id) =>
-          current.downloads.some((item) => item.id === id),
-        );
-        return {
-          ...current,
-          selected: kept,
-          anchor: kept[0] ?? null,
-          cursor: kept[0] ?? null,
-        };
-      }),
     selectByFilter: (filter, path = null) =>
       setState((current) => ({
         ...current,

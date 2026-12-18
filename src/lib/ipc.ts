@@ -757,6 +757,11 @@ export function setQueuePosition(id: number, position: number): Promise<void> {
   return invoke<void>("set_queue_position", { id, position });
 }
 
+/** Give a stopped or failed download a fresh link and continue from its bytes. */
+export function renewDownloadLink(id: number, url: string): Promise<void> {
+  return invoke<void>("renew_download_link", { id, url });
+}
+
 /** Set the maximum number of simultaneous downloads the queue may start. */
 export function setMaxSimultaneous(max: number): Promise<number> {
   return invoke<number>("set_max_simultaneous", { max });

@@ -240,8 +240,8 @@ pub(super) async fn fetch_range(
     // instead, which `open` turns into an error.
     let validator = download.validator();
     let expected_total = (total > 0).then_some(total);
-    let opened = download
-        .source
+    let source = download.source();
+    let opened = source
         .open(from, to, covers_all, validator.as_deref(), expected_total)
         .await;
     let mut stream = match opened {

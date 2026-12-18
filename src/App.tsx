@@ -49,6 +49,12 @@ import {
   onMiniPanelVisibility,
   showMiniPanel,
 } from "@/lib/ipc-mini";
+import {
+  exportBackup,
+  exportLinks,
+  importBackup,
+  importLinks,
+} from "@/lib/portability";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { tellFriend } from "@/lib/invitation";
 import { nextTipIndex, saveTipCursor } from "@/lib/tips";
@@ -92,7 +98,7 @@ export default function App() {
   // The smart rules are a manager of their own, reached from Downloads: they
   // decide new starts, not the list, so they do not belong inside Options.
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [rssOpen, setRssOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
@@ -133,7 +139,7 @@ export default function App() {
     settingsOpen ||
     schedulerOpen ||
     rulesOpen ||
-    insightsOpen ||
+    rssOpen ||
     paletteOpen ||
     aboutOpen ||
     tipsOpen ||
@@ -482,8 +488,33 @@ export default function App() {
       case "command-palette":
         setPaletteOpen(true);
         break;
-      case "insights":
-        setInsightsOpen(true);
+      case "rss":
+        setRssOpen(true);
+        break;
+      case "export-list":
+        void exportBackup().catch((failure: unknown) =>
+          downloads.reportError(describeError(failure)),
+        );
+        break;
+      case "export-text":
+        void exportLinks().catch((failure: unknown) =>
+          downloads.reportError(describeError(failure)),
+        );
+        break;
+      case "import-list":
+        void importBackup().catch((failure: unknown) =>
+          downloads.reportError(describeError(failure)),
+        );
+        break;
+      case "import-text":
+        void importLinks()
+          .then((notice) => {
+            downloads.reload();
+            if (notice) {
+              console.info(notice);
+            }
+          })
+          .catch((failure: unknown) => downloads.reportError(describeError(failure)));
         break;
       case "open-downloads-folder":
         openDownloadsFolder();
@@ -682,11 +713,11 @@ export default function App() {
       ) : null}
       <AppOverlays
         paletteOpen={paletteOpen}
-        insightsOpen={insightsOpen}
+        rssOpen={rssOpen}
         downloads={downloads}
         onCommand={handleCommand}
         onClosePalette={() => setPaletteOpen(false)}
-        onCloseInsights={() => setInsightsOpen(false)}
+        onCloseRss={() => setRssOpen(false)}
       />
       <AboutDialog
         open={aboutOpen}

@@ -23,7 +23,12 @@ import {
   type Download,
 } from "@/lib/downloads";
 import { describeError, isDesktop } from "@/lib/errors";
-import { chooseFolder, type ConflictChoice, type StartRefusal } from "@/lib/ipc";
+import {
+  chooseFolder,
+  renewDownloadLink,
+  type ConflictChoice,
+  type StartRefusal,
+} from "@/lib/ipc";
 import { setExpectedChecksum, verifyOpenWindow } from "@/lib/ipc-verify";
 import { hashProblem } from "@/lib/verify";
 import { resetLearnedHost } from "@/lib/ipc-learned";
@@ -72,6 +77,11 @@ export function DownloadPropertiesDialog({
   const [opening, setOpening] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [resettingCap, setResettingCap] = useState(false);
+  const [link, setLink] = useState(item.url);
+  const [renewing, setRenewing] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+  const canRenew =
+    item.status === "error" || item.status === "stopped" || item.status === "paused";
 
   /** Keep the expected hash with the download, once the field is left. */
   async function rememberHash() {
@@ -221,6 +231,28 @@ export function DownloadPropertiesDialog({
     }
   }
 
+  async function renew() {
+    const value = link.trim();
+    if (!value) {
+      setRenewError("Paste a fresh link first.");
+      return;
+    }
+    if (value === item.url) {
+      setRenewError("That is the same link. Paste the new one from the site.");
+      return;
+    }
+    setRenewing(true);
+    setRenewError(null);
+    try {
+      await renewDownloadLink(item.id, value);
+      onClose();
+    } catch (failure) {
+      setRenewError(describeError(failure));
+    } finally {
+      setRenewing(false);
+    }
+  }
+
   const percent = progressOf(item);
 
   return (
@@ -347,6 +379,50 @@ export function DownloadPropertiesDialog({
             </p>
           ) : null}
         </div>
+
+        {canRenew ? (
+          <div>
+            <label htmlFor="download-properties-link" className={LABEL}>
+              Link expired? Paste a fresh link
+            </label>
+            <div className="flex items-start gap-2">
+              <input
+                id="download-properties-link"
+                className={`${FIELD} h-9 min-w-0 flex-1 font-mono`}
+                value={link}
+                spellCheck={false}
+                autoComplete="off"
+                disabled={renewing || busy}
+                placeholder="https://example.org/file?token=…"
+                onChange={(event) => {
+                  setLink(event.target.value);
+                  setRenewError(null);
+                }}
+              />
+              <DialogAction
+                tone="secondary"
+                disabled={renewing || busy || !link.trim()}
+                onClick={() => void renew()}
+              >
+                {renewing ? "Starting…" : "Use fresh link"}
+              </DialogAction>
+            </div>
+            <p className="mt-1.5 text-chrome-micro leading-4 text-chrome-muted">
+              Resumes from {formatSize(item.downloaded)} already saved when the new
+              link serves the same file. If it serves a different file, this
+              download starts again from the first byte.
+            </p>
+            {renewError ? (
+              <p
+                role="alert"
+                className="mt-1.5 flex items-start gap-1.5 text-chrome-micro text-chrome-error"
+              >
+                <WarningMark tone="red" className="mt-px size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{renewError}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div>
           <label htmlFor="download-properties-description" className={LABEL}>

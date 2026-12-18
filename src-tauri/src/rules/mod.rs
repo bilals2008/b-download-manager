@@ -43,6 +43,9 @@ pub const MAX_CONNECTIONS: u32 = 32;
 /// The longest category name a rule may name, matching the categories pane.
 const MAX_CATEGORY: usize = 40;
 
+/// The longest rename template, in characters.
+const MAX_RENAME: usize = 120;
+
 /// The order a size is compared in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +102,9 @@ pub struct Action {
     pub speed_limit: u64,
     /// The connections this download uses. Zero means the app default.
     pub connections: u32,
+    /// A file name template. Empty keeps the name the start came with.
+    /// Tokens: `{name}`, `{ext}`, `{host}`, `{date}`.
+    pub rename: String,
 }
 
 /// One smart rule.
@@ -242,7 +248,99 @@ fn clean_action(action: Action) -> Action {
         } else {
             0
         },
+        rename: clean_rename(&action.rename),
     }
+}
+
+/// A rename template the start can apply safely: no path separators, no
+/// characters Windows refuses in a file name, and a bounded length.
+fn clean_rename(pattern: &str) -> String {
+    let trimmed = pattern.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.chars().count() > MAX_RENAME
+        || trimmed.char_indices().any(|(_, c)| {
+            c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '/' | '\\')
+        })
+    {
+        return String::new();
+    }
+    trimmed.to_string()
+}
+
+/// The file name a rule's template gives an original name.
+///
+/// `{name}` is the original stem, `{ext}` the extension without its dot,
+/// `{host}` the link's host and `{date}` today as `YYYY-MM-DD`. A template
+/// without `{ext}` keeps the original extension, so `{name}-{date}` is a
+/// safe way to tag files without losing their type.
+pub fn rename_file(original: &str, pattern: &str, url: &str) -> String {
+    let pattern = clean_rename(pattern);
+    if pattern.is_empty() {
+        return original.to_string();
+    }
+    let path = Path::new(original);
+    let stem = path
+        .file_stem()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| original.to_string());
+    let extension = path
+        .extension()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let host = reqwest::Url::parse(url)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(|value| value.to_string()))
+        .unwrap_or_default();
+    let mut name = pattern
+        .replace("{name}", &stem)
+        .replace("{ext}", &extension)
+        .replace("{host}", &host)
+        .replace("{date}", &date_stamp());
+    if !extension.is_empty()
+        && !pattern.contains("{ext}")
+        && !name
+            .to_ascii_lowercase()
+            .ends_with(&format!(".{}", extension.to_ascii_lowercase()))
+    {
+        name.push('.');
+        name.push_str(&extension);
+    }
+    let cleaned: String = name
+        .chars()
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '/' | '\\')
+        })
+        .take(180)
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches([' ', '.']);
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        original.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Today in UTC as `YYYY-MM-DD`.
+fn date_stamp() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    let days = (seconds / 86_400) as i64;
+    // Howard Hinnant's civil_from_days, so the rule needs no date crate.
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
 }
 
 /// A folder a rule may send a file to: an absolute path that does not climb

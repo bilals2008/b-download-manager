@@ -80,11 +80,11 @@ export const PALETTE_COMMANDS: readonly PaletteCommand[] = [
     keywords: ["magnet", "peer", "seeding"],
   },
   {
-    command: "insights",
-    label: "Open download insights",
-    hint: "Charts, top sites and duplicate files.",
+    command: "rss",
+    label: "RSS auto-download…",
+    hint: "Follow feeds and add new matching items.",
     group: "Downloads",
-    keywords: ["stats", "statistics", "charts", "analytics", "duplicates", "report"],
+    keywords: ["rss", "atom", "feed", "podcast", "subscribe", "auto"],
   },
   {
     command: "pause-all",

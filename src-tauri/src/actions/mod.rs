@@ -90,6 +90,9 @@ impl Reporter for AppReporter {
         // The progress window of that download goes first: the completion
         // window says the same thing better, and two windows over one file
         // read as one that will not stay closed.
+        if info.status == Status::Completed {
+            crate::finish::on_completed(&self.0, info.id);
+        }
         if info.status == Status::Completed && self.0.state::<AppState>().show_complete_dialog() {
             crate::progress::close(&self.0, info.id);
             let app = self.0.clone();
@@ -321,6 +324,12 @@ pub fn start(
     if !rule.category.is_empty() {
         category = Some(rule.category.clone());
     }
+    if !rule.rename.is_empty() {
+        if let Some(name) = dest.file_name().map(|name| name.to_string_lossy().to_string()) {
+            let renamed = crate::rules::rename_file(&name, &rule.rename, &url);
+            dest.set_file_name(renamed);
+        }
+    }
     let queue = options.queue || rule.queue;
 
     // The check and the insert are one step: two starts that both found the
@@ -471,6 +480,44 @@ pub fn set_meta(
 /// `restart` forgets the bytes of the attempt that could not continue, which
 /// is the safe answer when the server does not support ranges. Without it the
 /// engine picks up from the parts and the manifest it still has.
+/// Give an expired link a fresh address and continue from the bytes on disk.
+///
+/// The row must be stopped, paused or failed: a running task keeps the link
+/// it was started with. The folder, the category and the parts stay as they
+/// are; the engine probes the new link and decides whether the old bytes can
+/// still be used.
+pub fn renew_link(
+    app: &AppHandle,
+    state: &AppState,
+    id: u64,
+    url: String,
+) -> Result<(), String> {
+    let download = state.get(id).ok_or("unknown download")?;
+    match download.status() {
+        Status::Running | Status::Queued => {
+            return Err("stop the download before changing its link".to_string())
+        }
+        Status::Completed => return Err("this download has already finished".to_string()),
+        _ => {}
+    }
+    let url = url.trim();
+    if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("ftp://"))
+    {
+        return Err("the URL must start with http://, https:// or ftp://.".to_string());
+    }
+    let source = idm_core::transfer::Source::parse(
+        url,
+        state.limits().proxy().as_deref(),
+        download.referer.as_deref(),
+    )?;
+    download.replace_source(source);
+    download.renew_link(url);
+    download.clear_error();
+    announce(app, &download);
+    state.save_index();
+    resume(app, state, id, false)
+}
+
 pub fn retry(app: &AppHandle, state: &AppState, id: u64, restart: bool) -> Result<(), String> {
     let download = state.get(id).ok_or("unknown download")?;
     match download.status() {

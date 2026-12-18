@@ -133,7 +133,7 @@ async fn moved_download(
     let work_dir = state.work_dir(old.id, &dest);
     let moved = Download::new_in(
         old.id,
-        old.url.clone(),
+        old.current_url(),
         dest,
         work_dir.as_deref(),
         old.max_connections,

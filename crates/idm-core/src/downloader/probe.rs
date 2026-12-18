@@ -10,7 +10,7 @@ pub(super) fn measure_location(download: &Arc<Download>, host: Option<String>) {
     let Some(host) = host.filter(|host| measurable(host)) else {
         return;
     };
-    let Ok(url) = reqwest::Url::parse(&download.url) else {
+    let Ok(url) = reqwest::Url::parse(&download.current_url()) else {
         return;
     };
     let Some(port) = url.port_or_known_default() else {
@@ -63,7 +63,8 @@ pub(super) async fn probe_with_retries(
         if download.is_cancelled(epoch) {
             return Err("cancelled".to_string());
         }
-        match download.source.probe().await {
+        let source = download.source();
+        match source.probe().await {
             Ok(probe) => {
                 download.note_status(None);
                 return Ok(probe);

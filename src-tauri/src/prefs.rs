@@ -80,6 +80,17 @@ pub struct DesktopPreferences {
     pub mini_panel_width: Option<f64>,
     #[serde(default)]
     pub mini_panel_height: Option<f64>,
+    /// What happens when the last active download finishes. `none`, `exit`,
+    /// `sleep`, `hibernate`, `shutdown` or `run`.
+    pub finish_action: String,
+    /// The command line `finish_action = "run"` runs.
+    pub finish_command: String,
+    /// Whether the phone remote control server listens on the local network.
+    pub remote_enabled: bool,
+    /// The port the remote server listens on.
+    pub remote_port: u16,
+    /// The pairing token of the remote server.
+    pub remote_token: String,
 }
 
 /// The queue's starting limit, for a file written before the choice existed.
@@ -107,6 +118,11 @@ impl Default for DesktopPreferences {
             mini_panel_y: None,
             mini_panel_width: None,
             mini_panel_height: None,
+            finish_action: "none".to_string(),
+            finish_command: String::new(),
+            remote_enabled: false,
+            remote_port: 27580,
+            remote_token: String::new(),
         }
     }
 }
@@ -264,6 +280,11 @@ mod tests {
             mini_panel_y: Some(420.5),
             mini_panel_width: Some(360.0),
             mini_panel_height: Some(320.0),
+            finish_action: "run".to_string(),
+            finish_command: "echo done".to_string(),
+            remote_enabled: true,
+            remote_port: 27600,
+            remote_token: "test-token".to_string(),
         };
 
         save(&path, &prefs).expect("a saved file");

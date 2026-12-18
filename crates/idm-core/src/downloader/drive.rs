@@ -61,7 +61,7 @@ pub(super) async fn drive(
         "info",
         &format!(
             "starting {} -> {} with {} connections",
-            download.url,
+            download.current_url(),
             download.dest.display(),
             download.max_connections
         ),
@@ -80,7 +80,7 @@ pub(super) async fn drive(
     download.set_resumable(probe.ranges && (probe.total.is_some() || probe.validator().is_some()));
 
     // A server that answers a range request with 200 cannot be segmented.
-    let host = crate::limits::host_of(&download.url);
+    let host = crate::limits::host_of(&download.current_url());
     let site_max = host
         .as_deref()
         .map(|host| limits.sites.resolve(host, download.max_connections))
@@ -215,7 +215,8 @@ pub(super) async fn drive(
                         // instead of failing it.
                         if error.contains(CHANGED_PREFIX) && !restarted {
                             restarted = true;
-                            if let Ok(fresh) = download.source.probe().await {
+                            let source = download.source();
+                            if let Ok(fresh) = source.probe().await {
                                 download
                                     .total
                                     .store(fresh.total.unwrap_or(0), Ordering::SeqCst);

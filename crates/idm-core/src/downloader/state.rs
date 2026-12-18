@@ -96,6 +96,7 @@ impl Download {
         Ok(Arc::new(Download {
             id,
             url,
+            renewed_url: Mutex::new(None),
             dest,
             dir,
             stem,
@@ -108,7 +109,7 @@ impl Download {
             error: Mutex::new(None),
             control: Control::new(),
             next_segment_id: AtomicU32::new(0),
-            source,
+            source: Mutex::new(Arc::new(source)),
             referer,
             limiter: Arc::new(SpeedLimiter::unlimited()),
             resumable: Mutex::new(None),
@@ -160,6 +161,35 @@ impl Download {
         }
     }
 
+    /// The address the next run asks for: the renewed link when the reader
+    /// gave one, otherwise the link the download started with.
+    pub fn current_url(&self) -> String {
+        self.renewed_url
+            .lock()
+            .expect("renewed url lock poisoned")
+            .clone()
+            .unwrap_or_else(|| self.url.clone())
+    }
+
+    /// Replace an expired link with a fresh one for the same file.
+    ///
+    /// The parts, the manifest and the destination stay; the engine decides
+    /// whether the bytes on disk still belong to the file the new link serves.
+    pub fn renew_link(&self, url: &str) {
+        *self.renewed_url.lock().expect("renewed url lock poisoned") = Some(url.to_string());
+    }
+
+    /// The source the next run reads from, cloned out so no lock is held over
+    /// a network wait.
+    pub(super) fn source(&self) -> Arc<Source> {
+        self.source.lock().expect("source lock poisoned").clone()
+    }
+
+    /// Point future runs at a freshly built source.
+    pub fn replace_source(&self, source: Source) {
+        *self.source.lock().expect("source lock poisoned") = Arc::new(source);
+    }
+
     pub fn info(&self) -> DownloadInfo {
         let total = self.total.load(Ordering::SeqCst);
         let (mut downloaded, connections, segments) = {
@@ -193,7 +223,7 @@ impl Download {
 
         DownloadInfo {
             id: self.id,
-            url: self.url.clone(),
+            url: self.current_url(),
             dest: self.dest.to_string_lossy().to_string(),
             total,
             downloaded,
