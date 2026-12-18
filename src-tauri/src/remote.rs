@@ -1,14 +1,15 @@
 //! Phone remote control: a small web page served on the local network.
 //!
-//! The server is off until the reader turns it on. Every API call needs the
-//! pairing token shown beside the address, so a device on the same network
-//! cannot control downloads without it.
+//! The server is off until the reader turns it on. Only private-network peers
+//! are accepted. A phone pairs with the 256-bit token shown in Settings and
+//! receives an HttpOnly, SameSite=Strict session cookie tied to its address.
+//! Every API request needs that session and a custom request header. Wrong
+//! tokens trigger a lockout, and a new token signs every device out.
 
-use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -18,13 +19,26 @@ use crate::backup::{default_folder, is_fetchable_url, url_file_name};
 use crate::conflict::Choice;
 use crate::state::AppState;
 
+mod http;
+mod page;
+mod sec;
+#[cfg(test)]
+mod tests;
+
+use http::{
+    has_request_header, is_json, json_error, read_request, write_response, Request, READ_TIMEOUT,
+    WRITE_TIMEOUT,
+};
+
 /// The default port of the remote page.
 const DEFAULT_PORT: u16 = 27580;
+const MAX_CONNECTIONS: usize = 32;
 
 struct RunningServer {
     stop: Arc<AtomicBool>,
     port: u16,
     token: String,
+    sessions: Arc<Mutex<sec::Sessions>>,
     handle: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -38,19 +52,8 @@ pub struct RemoteInfo {
     pub running: bool,
     pub port: u16,
     pub token: String,
+    pub sessions: usize,
     pub urls: Vec<String>,
-}
-
-fn new_token() -> String {
-    let mut bytes = [0u8; 16];
-    if getrandom::fill(&mut bytes).is_err() {
-        let fallback = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_nanos())
-            .unwrap_or(0);
-        bytes = fallback.to_le_bytes().repeat(2).try_into().unwrap_or([7u8; 16]);
-    }
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The machine's address on the local network, when one can be found.
@@ -79,6 +82,8 @@ fn local_addresses() -> Vec<String> {
     out
 }
 
+/// The pairing link puts the token in the URL fragment. The browser never
+/// sends a fragment to the server, so the token stays out of request logs.
 fn urls_for(port: u16, token: &str) -> Vec<String> {
     local_addresses()
         .into_iter()
@@ -88,19 +93,24 @@ fn urls_for(port: u16, token: &str) -> Vec<String> {
             } else {
                 ip
             };
-            format!("http://{host}:{port}/?token={token}")
+            format!("http://{host}:{port}/#t={token}")
         })
         .collect()
 }
 
 fn info_from(prefs: &crate::prefs::DesktopPreferences, running: bool) -> RemoteInfo {
     let server = SERVER.lock().ok().and_then(|guard| {
-        guard
-            .as_ref()
-            .map(|server| (server.port, server.token.clone()))
+        guard.as_ref().map(|server| {
+            let sessions = server
+                .sessions
+                .lock()
+                .map(|mut store| store.count(Instant::now()))
+                .unwrap_or(0);
+            (server.port, server.token.clone(), sessions)
+        })
     });
-    let (port, token) = match (running, server) {
-        (true, Some((port, token))) => (port, token),
+    let (port, token, sessions) = match (running, server) {
+        (true, Some((port, token, sessions))) => (port, token, sessions),
         _ => (
             if prefs.remote_port == 0 {
                 DEFAULT_PORT
@@ -108,6 +118,7 @@ fn info_from(prefs: &crate::prefs::DesktopPreferences, running: bool) -> RemoteI
                 prefs.remote_port
             },
             prefs.remote_token.clone(),
+            0,
         ),
     };
     RemoteInfo {
@@ -115,6 +126,7 @@ fn info_from(prefs: &crate::prefs::DesktopPreferences, running: bool) -> RemoteI
         running,
         port,
         token: token.clone(),
+        sessions,
         urls: if running && !token.is_empty() {
             urls_for(port, &token)
         } else {
@@ -132,6 +144,9 @@ fn stop_current() {
             if let Some(handle) = server.handle {
                 let _ = handle.join();
             }
+            if let Ok(mut sessions) = server.sessions.lock() {
+                sessions.clear();
+            }
         }
     }
 }
@@ -144,8 +159,10 @@ pub fn apply(app: AppHandle) -> Result<RemoteInfo, String> {
     if !prefs.remote_enabled {
         return Ok(info_from(&prefs, false));
     }
-    if prefs.remote_token.trim().is_empty() {
-        prefs.remote_token = new_token();
+    // Older builds wrote a 32-character token. Replace it before the server
+    // starts so every pairing uses the full 256-bit value.
+    if !sec::is_strong_token(&prefs.remote_token) {
+        prefs.remote_token = sec::new_token()?;
         state.set_preferences(prefs.clone());
         state.save_preferences();
     }
@@ -155,6 +172,7 @@ pub fn apply(app: AppHandle) -> Result<RemoteInfo, String> {
         prefs.remote_port
     };
     let token = prefs.remote_token.clone();
+    let local_ips = Arc::new(local_addresses());
     let listener = TcpListener::bind(("0.0.0.0", port))
         .map_err(|error| format!("The remote page could not listen on port {port}: {error}"))?;
     listener
@@ -162,16 +180,51 @@ pub fn apply(app: AppHandle) -> Result<RemoteInfo, String> {
         .map_err(|error| format!("The remote page could not start: {error}"))?;
     let stop = Arc::new(AtomicBool::new(false));
     let stop_flag = stop.clone();
+    let sessions = Arc::new(Mutex::new(sec::Sessions::new()));
+    let sessions_flag = sessions.clone();
+    let guard = Arc::new(Mutex::new(sec::Guard::new()));
+    let guard_flag = guard.clone();
+    let active = Arc::new(AtomicUsize::new(0));
+    let active_flag = active.clone();
     let server_token = token.clone();
+    let server_ips = local_ips.clone();
     let handle = std::thread::Builder::new()
         .name("remote-control".to_string())
         .spawn(move || {
             while !stop_flag.load(Ordering::SeqCst) {
                 match listener.accept() {
-                    Ok((stream, _)) => {
+                    Ok((stream, peer)) => {
+                        if !sec::is_lan_peer(peer.ip()) {
+                            continue;
+                        }
+                        if active_flag.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+                            continue;
+                        }
+                        active_flag.fetch_add(1, Ordering::SeqCst);
                         let app = app.clone();
                         let token = server_token.clone();
-                        std::thread::spawn(move || serve_connection(stream, app, token));
+                        let sessions = sessions_flag.clone();
+                        let guard = guard_flag.clone();
+                        let ips = server_ips.clone();
+                        let active_conn = active_flag.clone();
+                        let spawned = std::thread::Builder::new()
+                            .name("remote-connection".to_string())
+                            .spawn(move || {
+                                serve_connection(
+                                    stream,
+                                    peer,
+                                    app,
+                                    token,
+                                    sessions,
+                                    guard,
+                                    &ips,
+                                    port,
+                                );
+                                active_conn.fetch_sub(1, Ordering::SeqCst);
+                            });
+                        if spawned.is_err() {
+                            active_flag.fetch_sub(1, Ordering::SeqCst);
+                        }
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(100));
@@ -186,6 +239,7 @@ pub fn apply(app: AppHandle) -> Result<RemoteInfo, String> {
             stop,
             port,
             token,
+            sessions,
             handle: Some(handle),
         });
     }
@@ -237,178 +291,389 @@ pub(crate) fn set_remote_access(
     }
 }
 
-/// Replace the pairing token. Every old link stops working at once.
+/// Replace the pairing token. Every old link and signed-in phone stops at once.
 #[tauri::command]
 pub(crate) fn remote_new_token(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<RemoteInfo, String> {
     let mut prefs = state.preferences();
-    prefs.remote_token = new_token();
+    prefs.remote_token = sec::new_token()?;
     state.set_preferences(prefs);
     state.save_preferences();
     apply(app)
 }
 
-struct Request {
-    method: String,
-    target: String,
-    body: String,
+/// Check the session cookie for this peer. Refreshes the idle timeout.
+fn authenticated(
+    request: &Request,
+    peer: std::net::IpAddr,
+    sessions: &Arc<Mutex<sec::Sessions>>,
+) -> Option<String> {
+    let id = request
+        .headers
+        .get("cookie")
+        .and_then(|cookie| sec::session_from_cookie(cookie))?;
+    let valid = sessions
+        .lock()
+        .map(|mut store| store.valid(&id, peer, Instant::now()))
+        .unwrap_or(false);
+    valid.then_some(id)
 }
 
-fn read_request(stream: &mut TcpStream) -> Result<Request, String> {
-    let mut data: Vec<u8> = Vec::new();
-    let mut chunk = [0u8; 4096];
-    let header_end = loop {
-        let read = stream.read(&mut chunk).map_err(|error| error.to_string())?;
-        if read == 0 {
-            return Err("the request ended early".to_string());
-        }
-        data.extend_from_slice(&chunk[..read]);
-        if let Some(index) = data.windows(4).position(|window| window == b"\r\n\r\n") {
-            break index;
-        }
-        if data.len() > 64 * 1024 {
-            return Err("the request is too large".to_string());
-        }
-    };
-    let head = String::from_utf8_lossy(&data[..header_end]).to_string();
-    let mut lines = head.split("\r\n");
-    let first = lines.next().unwrap_or_default();
-    let mut parts = first.split_whitespace();
-    let method = parts.next().unwrap_or_default().to_uppercase();
-    let target = parts.next().unwrap_or("/").to_string();
-    let mut content_length = 0usize;
-    for line in lines {
-        if let Some((name, value)) = line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
-        }
-    }
-    if content_length > 256 * 1024 {
-        return Err("the request is too large".to_string());
-    }
-    let body_start = header_end + 4;
-    while data.len() < body_start + content_length {
-        let read = stream.read(&mut chunk).map_err(|error| error.to_string())?;
-        if read == 0 {
-            break;
-        }
-        data.extend_from_slice(&chunk[..read]);
-    }
-    let body = String::from_utf8_lossy(&data[body_start..data.len().min(body_start + content_length)])
-        .to_string();
-    Ok(Request {
-        method,
-        target,
-        body,
-    })
-}
-
-fn write_response(
-    stream: &mut TcpStream,
-    status: &str,
-    content_type: &str,
-    body: &str,
+fn serve_connection(
+    mut stream: TcpStream,
+    peer: std::net::SocketAddr,
+    app: AppHandle,
+    token: String,
+    sessions: Arc<Mutex<sec::Sessions>>,
+    guard: Arc<Mutex<sec::Guard>>,
+    local_ips: &[String],
+    port: u16,
 ) {
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let _ = stream.write_all(response.as_bytes());
-    let _ = stream.flush();
-}
-
-fn token_from(target: &str) -> String {
-    let Some((_, query)) = target.split_once('?') else {
-        return String::new();
-    };
-    for pair in query.split('&') {
-        if let Some(value) = pair.strip_prefix("token=") {
-            return value.to_string();
-        }
+    let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
+    let allowed = guard
+        .lock()
+        .map(|mut guard| guard.allow_request(peer.ip(), Instant::now()))
+        .unwrap_or(false);
+    if !allowed {
+        let body = json_error("Too many requests. Wait a minute and try again.");
+        write_response(
+            &mut stream,
+            "429 Too Many Requests",
+            "application/json",
+            &body,
+            None,
+            Some("Retry-After: 60"),
+        );
+        return;
     }
-    String::new()
-}
-
-fn same_token(left: &str, right: &str) -> bool {
-    left.len() == right.len()
-        && left.len() >= 8
-        && left
-            .bytes()
-            .zip(right.bytes())
-            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-            == 0
-}
-
-fn serve_connection(mut stream: TcpStream, app: AppHandle, token: String) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
-    let request = match read_request(&mut stream) {
-        Ok(request) => request,
-        Err(message) => {
-            write_response(&mut stream, "400 Bad Request", "text/plain; charset=utf-8", &message);
+    let nonce = match sec::new_nonce() {
+        Ok(value) => value,
+        Err(_) => {
+            let body = json_error("The server could not start a secure response.");
+            write_response(
+                &mut stream,
+                "500 Internal Server Error",
+                "application/json",
+                &body,
+                None,
+                None,
+            );
             return;
         }
     };
-    let route = request
-        .target
-        .split('?')
-        .next()
-        .unwrap_or("/")
-        .to_string();
-    if request.method == "GET" && (route == "/" || route == "/index.html") {
-        write_response(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE);
+    let request = match read_request(&mut stream) {
+        Ok(request) => request,
+        Err((status, message)) => {
+            let body = json_error(message);
+            write_response(
+                &mut stream,
+                status,
+                "application/json",
+                &body,
+                Some(&nonce),
+                None,
+            );
+            return;
+        }
+    };
+    let host = request
+        .headers
+        .get("host")
+        .map(String::as_str)
+        .unwrap_or("");
+    if !sec::host_allowed(host, port, local_ips) {
+        let body = json_error("This address is not allowed.");
+        write_response(
+            &mut stream,
+            "403 Forbidden",
+            "application/json",
+            &body,
+            Some(&nonce),
+            None,
+        );
         return;
     }
-    if !route.starts_with("/api/") {
-        write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not found");
+    let path = request.target.split('?').next().unwrap_or("/");
+    if request.method == "GET" && (path == "/" || path == "/index.html") {
+        let html = page::PAGE.replace("{{NONCE}}", &nonce);
+        write_response(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            &html,
+            Some(&nonce),
+            None,
+        );
         return;
     }
-    let supplied = token_from(&request.target);
-    if !same_token(&supplied, &token) {
+    if !path.starts_with("/api/") {
+        write_response(
+            &mut stream,
+            "404 Not Found",
+            "application/json",
+            &json_error("Not found."),
+            Some(&nonce),
+            None,
+        );
+        return;
+    }
+    if !has_request_header(&request.headers)
+        || !sec::origin_allowed(request.headers.get("origin").map(String::as_str), host)
+        || !sec::fetch_site_allowed(request.headers.get("sec-fetch-site").map(String::as_str))
+    {
+        let body = json_error("This request did not come from the remote page.");
+        write_response(
+            &mut stream,
+            "403 Forbidden",
+            "application/json",
+            &body,
+            Some(&nonce),
+            None,
+        );
+        return;
+    }
+    if path == "/api/login" {
+        if request.method != "POST" {
+            write_response(
+                &mut stream,
+                "405 Method Not Allowed",
+                "application/json",
+                &json_error("Use POST for this address."),
+                Some(&nonce),
+                Some("Allow: POST"),
+            );
+            return;
+        }
+        if !is_json(&request.headers) {
+            write_response(
+                &mut stream,
+                "415 Unsupported Media Type",
+                "application/json",
+                &json_error("Send the token as JSON."),
+                Some(&nonce),
+                None,
+            );
+            return;
+        }
+        let wait = guard
+            .lock()
+            .ok()
+            .and_then(|mut guard| guard.login_wait(peer.ip(), Instant::now()));
+        if let Some(seconds) = wait {
+            let body = json_error("Too many wrong tokens. Try again later.");
+            let retry = format!("Retry-After: {}", seconds.max(1));
+            write_response(
+                &mut stream,
+                "429 Too Many Requests",
+                "application/json",
+                &body,
+                Some(&nonce),
+                Some(&retry),
+            );
+            return;
+        }
+        let parsed: serde_json::Value = match serde_json::from_slice(&request.body) {
+            Ok(value) => value,
+            Err(_) => {
+                write_response(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json",
+                    &json_error("The request is not valid JSON."),
+                    Some(&nonce),
+                    None,
+                );
+                return;
+            }
+        };
+        let supplied = parsed
+            .get("token")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .trim();
+        if !sec::same_token(supplied, &token) {
+            if let Ok(mut guard) = guard.lock() {
+                guard.login_failed(peer.ip(), Instant::now());
+            }
+            write_response(
+                &mut stream,
+                "401 Unauthorized",
+                "application/json",
+                &json_error("The pairing token is not correct."),
+                Some(&nonce),
+                None,
+            );
+            return;
+        }
+        if let Ok(mut guard) = guard.lock() {
+            guard.login_ok(peer.ip(), Instant::now());
+        }
+        let session = {
+            let Ok(mut store) = sessions.lock() else {
+                write_response(
+                    &mut stream,
+                    "500 Internal Server Error",
+                    "application/json",
+                    &json_error("The pair could not be saved."),
+                    Some(&nonce),
+                    None,
+                );
+                return;
+            };
+            match store.create(peer.ip(), Instant::now()) {
+                Ok(id) => id,
+                Err(_) => {
+                    write_response(
+                        &mut stream,
+                        "500 Internal Server Error",
+                        "application/json",
+                        &json_error("The pair could not be saved."),
+                        Some(&nonce),
+                        None,
+                    );
+                    return;
+                }
+            }
+        };
+        let cookie = sec::cookie_header(&session);
+        write_response(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            r#"{"ok":true}"#,
+            Some(&nonce),
+            Some(&cookie),
+        );
+        return;
+    }
+    let Some(session_id) = authenticated(&request, peer.ip(), &sessions) else {
         write_response(
             &mut stream,
             "401 Unauthorized",
             "application/json",
-            r#"{"error":"The pairing token is not correct."}"#,
+            &json_error("Pair this device first."),
+            Some(&nonce),
+            None,
+        );
+        return;
+    };
+    if path == "/api/logout" {
+        if request.method != "POST" {
+            write_response(
+                &mut stream,
+                "405 Method Not Allowed",
+                "application/json",
+                &json_error("Use POST for this address."),
+                Some(&nonce),
+                Some("Allow: POST"),
+            );
+            return;
+        }
+        if let Ok(mut store) = sessions.lock() {
+            store.remove(&session_id);
+        }
+        let clear = sec::clear_cookie_header();
+        write_response(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            r#"{"ok":true}"#,
+            Some(&nonce),
+            Some(&clear),
         );
         return;
     }
-    if route == "/api/state" && request.method == "GET" {
+    if path == "/api/state" {
+        if request.method != "GET" {
+            write_response(
+                &mut stream,
+                "405 Method Not Allowed",
+                "application/json",
+                &json_error("Use GET for this address."),
+                Some(&nonce),
+                Some("Allow: GET"),
+            );
+            return;
+        }
         let state = app.state::<AppState>();
         let body = serde_json::json!({
             "downloads": state.infos(),
             "queue": state.queue().snapshot(),
         })
         .to_string();
-        write_response(&mut stream, "200 OK", "application/json", &body);
+        write_response(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            &body,
+            Some(&nonce),
+            None,
+        );
         return;
     }
-    if route == "/api/action" && request.method == "POST" {
+    if path == "/api/action" {
+        if request.method != "POST" {
+            write_response(
+                &mut stream,
+                "405 Method Not Allowed",
+                "application/json",
+                &json_error("Use POST for this address."),
+                Some(&nonce),
+                Some("Allow: POST"),
+            );
+            return;
+        }
+        if !is_json(&request.headers) {
+            write_response(
+                &mut stream,
+                "415 Unsupported Media Type",
+                "application/json",
+                &json_error("Send the action as JSON."),
+                Some(&nonce),
+                None,
+            );
+            return;
+        }
         let body = match handle_action(&app, &request.body) {
             Ok(()) => r#"{"ok":true}"#.to_string(),
             Err(message) => {
-                let escaped = serde_json::to_string(&message).unwrap_or_else(|_| "\"error\"".to_string());
                 write_response(
                     &mut stream,
                     "400 Bad Request",
                     "application/json",
-                    &format!(r#"{{"error":{escaped}}}"#),
+                    &json_error(&message),
+                    Some(&nonce),
+                    None,
                 );
                 return;
             }
         };
-        write_response(&mut stream, "200 OK", "application/json", &body);
+        write_response(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            &body,
+            Some(&nonce),
+            None,
+        );
         return;
     }
-    write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not found");
+    write_response(
+        &mut stream,
+        "404 Not Found",
+        "application/json",
+        &json_error("Not found."),
+        Some(&nonce),
+        None,
+    );
 }
 
-fn handle_action(app: &AppHandle, body: &str) -> Result<(), String> {
+fn handle_action(app: &AppHandle, body: &[u8]) -> Result<(), String> {
     let value: serde_json::Value =
-        serde_json::from_str(body).map_err(|_| "The request is not valid JSON.".to_string())?;
+        serde_json::from_slice(body).map_err(|_| "The request is not valid JSON.".to_string())?;
     let action = value
         .get("action")
         .and_then(serde_json::Value::as_str)
@@ -423,7 +688,7 @@ fn handle_action(app: &AppHandle, body: &str) -> Result<(), String> {
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or_default()
                 .trim();
-            if !is_fetchable_url(url) {
+            if url.len() > 2048 || !is_fetchable_url(url) {
                 return Err("Enter a link that starts with http://, https:// or ftp://.".to_string());
             }
             let dest = default_folder(app, &state).join(url_file_name(url, ""));
@@ -433,7 +698,10 @@ fn handle_action(app: &AppHandle, body: &str) -> Result<(), String> {
                 url.to_string(),
                 dest,
                 StartOptions {
-                    queue: value.get("queue").and_then(serde_json::Value::as_bool).unwrap_or(false),
+                    queue: value
+                        .get("queue")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false),
                     use_category_folder: true,
                     conflict: Choice::Rename,
                     ..Default::default()
@@ -459,100 +727,5 @@ fn handle_action(app: &AppHandle, body: &str) -> Result<(), String> {
             }
         }
         _ => Err("That action is not available.".to_string()),
-    }
-}
-
-/// The page a phone opens. Every request carries the token from the address.
-const PAGE: &str = r###"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>B Download Manager</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#e6edf3;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:46rem;margin:0 auto;padding:16px 14px 40px}
-h1{font-size:18px;margin:0 0 2px}p.sub{margin:0 0 14px;color:#8b949e;font-size:13px}
-.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;margin-bottom:10px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.row+.row{margin-top:8px}
-.name{font-weight:600;overflow-wrap:anywhere}.meta{color:#8b949e;font-size:12px;margin-top:2px;overflow-wrap:anywhere}
-.bar{height:6px;background:#30363d;border-radius:99px;overflow:hidden;margin:9px 0}
-.bar i{display:block;height:100%;background:#2f81f7;border-radius:99px}
-button{font:inherit;font-size:13px;border:1px solid #30363d;background:#21262d;color:#e6edf3;border-radius:7px;padding:7px 11px;cursor:pointer}
-button.primary{background:#238636;border-color:#2ea043}button.warn{background:#9e6a03;border-color:#bb8009}button.danger{background:#8e1c1c;border-color:#b62324}
-button:disabled{opacity:.5}.actions{display:flex;gap:6px;flex-wrap:wrap}
-input{font:inherit;flex:1;min-width:0;border:1px solid #30363d;background:#0d1117;color:#e6edf3;border-radius:7px;padding:9px 10px}
-form.add{display:flex;gap:8px}.empty{color:#8b949e;text-align:center;padding:28px 8px}
-#status{min-height:18px;font-size:12px;color:#f0883e;margin:6px 0}
-.status{text-transform:capitalize}
-</style></head><body><main>
-<h1>B Download Manager</h1><p class="sub">Remote control on your local network.</p>
-<div id="status" role="status"></div>
-<div id="login" class="card" hidden><div class="name">Pairing token</div><p class="meta">Enter the token shown in Options &gt; Advanced on the computer.</p>
-<form id="loginForm" class="add" style="margin-top:10px"><input id="tokenInput" autocomplete="off" placeholder="Token"><button class="primary" type="submit">Connect</button></form></div>
-<div id="app" hidden>
-<div class="card"><div class="row"><strong>Queue</strong><div class="actions"><button id="startQueue" class="primary">Start queue</button><button id="stopQueue" class="warn">Stop queue</button></div></div></div>
-<form id="addForm" class="card add"><input id="url" type="url" placeholder="Paste a download link" autocomplete="off" required><button class="primary" type="submit">Download</button></form>
-<div id="list"></div>
-</div>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-let token = new URLSearchParams(location.search).get('token') || localStorage.getItem('bdm-token') || '';
-if (token) localStorage.setItem('bdm-token', token);
-function note(text){ $('status').textContent = text || ''; }
-function esc(value){ return String(value == null ? '' : value).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-function fmt(bytes){ if (!bytes) return '0 B'; const units = ['B','KB','MB','GB','TB']; let i = 0; let n = bytes; while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + units[i]; }
-function fileName(dest){ return String(dest || '').split(/[\\/]/).pop() || 'Download'; }
-function apiUrl(path){ return path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token); }
-async function api(path, options){ const response = await fetch(apiUrl(path), options); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || ('Request failed: ' + response.status)); return data; }
-async function action(name, extra){ try { await api('/api/action', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(Object.assign({ action: name }, extra || {})) }); note(''); await refresh(); } catch (error) { note(error.message); } }
-const labels = { queued:'Queued', running:'Downloading', paused:'Paused', completed:'Completed', failed:'Failed', cancelled:'Stopped' };
-function buttons(item){
-  const id = item.id; const name = item.status;
-  if (name === 'running') return '<button data-act="pause" data-id="' + id + '" class="warn">Pause</button><button data-act="cancel" data-id="' + id + '" class="danger">Stop</button>';
-  if (name === 'paused' || name === 'failed' || name === 'cancelled') return '<button data-act="resume" data-id="' + id + '" class="primary">Resume</button><button data-act="cancel" data-id="' + id + '" class="danger">Stop</button>';
-  if (name === 'queued') return '<button data-act="dequeue" data-id="' + id + '">Remove from queue</button>';
-  return '';
-}
-function render(data){
-  const items = (data.downloads || []).slice().sort((a,b) => b.id - a.id);
-  if (!items.length) { $('list').innerHTML = '<div class="empty">No downloads yet. Paste a link above.</div>'; return; }
-  $('list').innerHTML = items.map(item => {
-    const total = item.total || 0; const done = item.downloaded || 0; const percent = total > 0 ? Math.min(100, Math.round(done / total * 100)) : 0;
-    const detail = (labels[item.status] || item.status) + ' · ' + fmt(done) + (total > 0 ? ' of ' + fmt(total) + ' (' + percent + '%)' : '');
-    const error = item.error ? '<div class="meta" style="color:#f85149">' + esc(item.error) + '</div>' : '';
-    return '<div class="card"><div class="row"><div style="min-width:0"><div class="name">' + esc(fileName(item.dest)) + '</div><div class="meta">' + esc(detail) + '</div>' + error + '</div><div class="actions">' + buttons(item) + '</div></div>' + (item.status === 'running' || item.status === 'paused' || item.status === 'queued' ? '<div class="bar"><i style="width:' + percent + '%"></i></div>' : '') + '</div>';
-  }).join('');
-}
-async function refresh(){ if (!token) return; try { const data = await api('/api/state'); render(data); } catch (error) { note(error.message); } }
-async function boot(){
-  if (!token) { $('login').hidden = false; $('app').hidden = true; return; }
-  try { const data = await api('/api/state'); $('login').hidden = true; $('app').hidden = false; render(data); } catch (error) { $('login').hidden = false; $('app').hidden = true; note(error.message); }
-}
-$('loginForm').addEventListener('submit', (event) => { event.preventDefault(); token = $('tokenInput').value.trim(); if (!token) return; localStorage.setItem('bdm-token', token); note(''); boot(); });
-$('addForm').addEventListener('submit', (event) => { event.preventDefault(); const url = $('url').value.trim(); if (!url) return; action('add', { url }).then(() => { if (!$('status').textContent) $('url').value = ''; }); });
-$('startQueue').addEventListener('click', () => action('start-queue'));
-$('stopQueue').addEventListener('click', () => action('stop-queue'));
-$('list').addEventListener('click', (event) => { const button = event.target.closest('button[data-act]'); if (!button) return; action(button.dataset.act, { id: Number(button.dataset.id) }); });
-boot();
-setInterval(refresh, 1500);
-</script></body></html>
-"###;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_token_is_long_and_hex() {
-        let token = new_token();
-        assert_eq!(token.len(), 32);
-        assert!(token.chars().all(|c| c.is_ascii_hexdigit()));
-        assert!(!same_token(&token, "short"));
-        assert!(same_token(&token, &token));
-    }
-
-    #[test]
-    fn the_token_is_read_from_the_address() {
-        assert_eq!(token_from("/api/state?token=abc123"), "abc123");
-        assert_eq!(token_from("/"), "");
     }
 }

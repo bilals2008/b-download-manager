@@ -147,17 +147,38 @@ fn now_seconds() -> u64 {
         .unwrap_or(0)
 }
 
+/// A backup never carries the remote pairing token or turns the remote page
+/// back on. The token is a secret; a shared backup must not leak it.
+fn desktop_for_backup(prefs: &DesktopPreferences) -> DesktopPreferences {
+    let mut desktop = prefs.clone();
+    desktop.remote_enabled = false;
+    desktop.remote_token.clear();
+    desktop
+}
+
+/// A restore keeps the current remote pairing token and leaves the remote page
+/// off until the reader turns it on again.
+fn desktop_for_restore(
+    mut desktop: DesktopPreferences,
+    current: &DesktopPreferences,
+) -> DesktopPreferences {
+    desktop.remote_enabled = false;
+    desktop.remote_token = current.remote_token.clone();
+    desktop
+}
+
 /// Build the backup file the window saves to disk.
 #[tauri::command]
 pub(crate) fn backup_export(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<String, String> {
+    let desktop = desktop_for_backup(&state.preferences());
     let backup = BackupFile {
         version: 1,
         exported_at: now_seconds(),
         engine: state.engine_settings(),
-        desktop: state.preferences(),
+        desktop,
         feeds: rss::load_store(&app).feeds,
     };
     serde_json::to_string_pretty(&backup)
@@ -180,7 +201,7 @@ pub(crate) fn backup_import(
     let rules = backup.engine.smart_rules.len();
     let categories = backup.engine.categories.len();
     let engine = backup.engine;
-    let desktop = backup.desktop;
+    let desktop = desktop_for_restore(backup.desktop, &state.preferences());
     rss::save_store(
         &app,
         &FeedStore {
@@ -303,6 +324,29 @@ mod tests {
         );
         assert_eq!(url_file_name("https://example.org/", "Episode: One"), "Episode One");
         assert_eq!(url_file_name("https://example.org/", ""), "download.bin");
+    }
+
+    #[test]
+    fn a_backup_never_carries_the_remote_token() {
+        let mut prefs = DesktopPreferences::default();
+        prefs.remote_enabled = true;
+        prefs.remote_token = "a".repeat(64);
+        prefs.remote_port = 27600;
+        let exported = desktop_for_backup(&prefs);
+        assert!(!exported.remote_enabled);
+        assert!(exported.remote_token.is_empty());
+        assert_eq!(exported.remote_port, 27600);
+
+        let current = DesktopPreferences {
+            remote_token: "b".repeat(64),
+            ..DesktopPreferences::default()
+        };
+        let mut incoming = exported;
+        incoming.remote_enabled = true;
+        incoming.remote_token = "c".repeat(64);
+        let restored = desktop_for_restore(incoming, &current);
+        assert!(!restored.remote_enabled);
+        assert_eq!(restored.remote_token, current.remote_token);
     }
 
     #[test]

@@ -97,7 +97,7 @@ export function RemoteControl() {
     try {
       const next = await remoteNewToken();
       setInfo(next);
-      setNotice("New token made. Old addresses no longer work.");
+      setNotice("New token made. Old links and signed-in phones stop at once.");
     } catch (failure) {
       setError(describeError(failure));
     } finally {
@@ -128,10 +128,10 @@ export function RemoteControl() {
       </SettingRow>
       <p className="pb-2 text-chrome-micro leading-4 text-chrome-muted">
         {info?.running
-          ? "The page is on. Open one of these addresses on a phone or tablet on the same network."
+          ? "The page is on. Open one of these addresses on a phone or tablet on the same network. Only local-network devices can connect, and every device must pair first."
           : on
             ? "Starting the remote page…"
-            : "Off by default. When it is on, a phone on the same network can see the list, pause, resume and add links."}
+            : "Off by default. When it is on, a phone on the same network must pair with the token before it can see the list or control downloads."}
       </p>
       {on && info ? (
         <>
@@ -158,7 +158,7 @@ export function RemoteControl() {
                     <p className="min-w-0 flex-1 font-mono text-chrome-micro break-all text-chrome-menu-text">
                       {url}
                     </p>
-                    <SettingsButton onClick={() => void copy(url, "Address")}>
+                    <SettingsButton onClick={() => void copy(url, "Pairing link")}>
                       Copy
                     </SettingsButton>
                   </div>
@@ -187,9 +187,13 @@ export function RemoteControl() {
             </div>
           </SettingRow>
           <p className="pb-2 text-chrome-micro leading-4 text-chrome-muted">
-            Anyone with the address and token on your network can control
-            downloads. Turn the switch off when you do not need it. A new token
-            makes every old address stop working.
+            {info.sessions > 0
+              ? `${info.sessions} ${info.sessions === 1 ? "device is" : "devices are"} signed in now. `
+              : "No device is signed in now. "}
+            Keep the token private. The link in the address bar never carries
+            the token, and a signed-in phone expires after 30 minutes without
+            use. A new token signs out every phone at once. Turn the switch off
+            when you do not need it.
           </p>
         </>
       ) : null}

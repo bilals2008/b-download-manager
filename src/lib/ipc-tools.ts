@@ -65,6 +65,7 @@ export interface RemoteInfo {
   running: boolean;
   port: number;
   token: string;
+  sessions: number;
   urls: string[];
 }
 
