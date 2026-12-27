@@ -286,43 +286,6 @@ fn named_by(url: &reqwest::Url, name: &str) -> Option<String> {
         .map(|(_, value)| value.into_owned())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::same_resource;
-
-    #[test]
-    fn a_renewed_signature_is_the_same_resource() {
-        assert!(same_resource(
-            "https://rr1.googlevideo.com/videoplayback?expire=1&sig=a",
-            "https://rr4.googlevideo.com/videoplayback?expire=2&sig=b"
-        ));
-    }
-
-    #[test]
-    fn another_file_is_not_the_same_resource() {
-        assert!(!same_resource(
-            "https://example.org/a/film.mp4",
-            "https://example.org/b/film.mp4"
-        ));
-        assert!(same_resource("not a url", "not a url"));
-        assert!(!same_resource("not a url", "still not a url"));
-    }
-
-    /// One endpoint, two videos: the path is the same, so the video the
-    /// address names is what tells them apart.
-    #[test]
-    fn two_videos_on_one_endpoint_are_not_the_same_resource() {
-        assert!(!same_resource(
-            "https://rr1.googlevideo.com/videoplayback?id=one&itag=137&sig=a",
-            "https://rr4.googlevideo.com/videoplayback?id=two&itag=137&sig=b"
-        ));
-        assert!(same_resource(
-            "https://rr1.googlevideo.com/videoplayback?id=one&itag=137&sig=a",
-            "https://rr4.googlevideo.com/videoplayback?id=one&itag=137&sig=b"
-        ));
-    }
-}
-
 pub fn save_manifest(download: &Download) {
     let mut segments = download
         .segments
@@ -498,5 +461,42 @@ pub fn relocate_resume_state(manifest: &Path, to_dir: &Path) -> Result<Relocated
 pub fn discard_relocated(state: &Relocated) {
     for file in &state.old_files {
         let _ = std::fs::remove_file(file);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_resource;
+
+    #[test]
+    fn a_renewed_signature_is_the_same_resource() {
+        assert!(same_resource(
+            "https://rr1.googlevideo.com/videoplayback?expire=1&sig=a",
+            "https://rr4.googlevideo.com/videoplayback?expire=2&sig=b"
+        ));
+    }
+
+    #[test]
+    fn another_file_is_not_the_same_resource() {
+        assert!(!same_resource(
+            "https://example.org/a/film.mp4",
+            "https://example.org/b/film.mp4"
+        ));
+        assert!(same_resource("not a url", "not a url"));
+        assert!(!same_resource("not a url", "still not a url"));
+    }
+
+    /// One endpoint, two videos: the path is the same, so the video the
+    /// address names is what tells them apart.
+    #[test]
+    fn two_videos_on_one_endpoint_are_not_the_same_resource() {
+        assert!(!same_resource(
+            "https://rr1.googlevideo.com/videoplayback?id=one&itag=137&sig=a",
+            "https://rr4.googlevideo.com/videoplayback?id=two&itag=137&sig=b"
+        ));
+        assert!(same_resource(
+            "https://rr1.googlevideo.com/videoplayback?id=one&itag=137&sig=a",
+            "https://rr4.googlevideo.com/videoplayback?id=one&itag=137&sig=b"
+        ));
     }
 }
