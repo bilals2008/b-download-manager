@@ -8,6 +8,20 @@
   section for its own version, and the release page uses the same words.
 -->
 
+## 2.3.0 - 27 December 2026
+
+### Torrents wait their turn
+
+- Only a set number of torrents run at the same time now, and the rest wait in a queue until a place is free. Choose how many in Settings → BitTorrent; zero means no limit.
+- A waiting torrent can be given a higher or lower priority, and the torrent you care about starts first.
+- While the app checks a torrent's files, the torrent window shows how much of the check is done.
+- Your saved torrent limits apply as soon as the app opens.
+
+### Videos
+
+- YouTube videos that ask for a sign-in check download again, because the app now finds what it needs from YouTube's home page.
+- Video and sound download faster, because each piece asked for from YouTube is kept short.
+
 ## 2.2.1 - 9 December 2026
 
 ### A smarter assistant setup

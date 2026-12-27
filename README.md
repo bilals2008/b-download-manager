@@ -34,7 +34,7 @@ No account · no cloud · no telemetry
 
 B Download Manager splits a file across multiple connections, writes each byte range to its own part file, and joins them when the last range lands. A crash-safe manifest records every finished range, so pausing, closing the app or losing power never costs you the bytes already on disk — the next run continues from exactly where it stopped.
 
-Around that engine sits a full download workstation: torrent and video capture, a browser extension that hands links straight to the app, a queue that runs on your schedule, and sixteen themes that repaint every window at once.
+Around that engine sits a full download workstation: torrent and video capture, a browser extension that hands links straight to the app, RSS auto-download, phone remote control on your local network, backups in one file, a queue that runs on your schedule, and sixteen themes that repaint every window at once.
 
 ## Download
 
@@ -74,6 +74,7 @@ Installed apps update themselves in place: releases are signed, and the in-app u
 - Ordered queue with a simultaneous-download limit, categories and conflict dialogs
 - Run the queue on chosen days and hours; it starts and stops by itself
 - Power off only when the queue is empty — never mid-download
+- Choose what happens when every download finishes: do nothing, exit the app, sleep, hibernate, shut down, or run a command
 - Archives unpack automatically when they finish, asking for a password only when one is needed
 
 **Around the web**
@@ -81,8 +82,16 @@ Installed apps update themselves in place: releases are signed, and the in-app u
 - Google Drive: single files or whole folders, documents converted to PDF or Word, image boards saved as a folder of pictures
 - Real-Debrid, AllDebrid and Premiumize unlock supported host links at your account's speed
 - Encrypted DNS or NextDNS, per-adapter binding (Wi-Fi or Ethernet), live server and ping on every transfer
+- RSS and Atom auto-download (Downloads › RSS auto-download…): follow feeds, filter items by include and exclude keywords, and add new matching items to the queue on a timer
+- Expired-link resume: replace a dead link with a fresh one for the same file and keep the bytes already on disk
+
+**Phone remote and backups**
+- Phone remote control on the local network: a small web page to add links and control downloads from a phone, off until you turn it on in Settings › Advanced. Only private-network peers are accepted; a phone pairs with a shown token and gets a session cookie, wrong tokens trigger a lockout, and a new token signs every device out
+- Backup and restore: settings, smart rules, categories and RSS feeds in one file, plus export and import of download links as a plain text list
 
 **Desktop fit**
+- Command palette (`Ctrl+K`): type to find any command and run it without leaving the keyboard
+- Live speed graph in the status bar, with a short history of download and upload speed
 - Sixteen themes plus Auto, following the system — one pick repaints every window, tray and browser panel included
 - English, French, German and Arabic, with a fully mirrored right-to-left layout
 - Nine built-in toolbar styles plus custom packs, a tray icon that follows the app's appearance, remembered window state

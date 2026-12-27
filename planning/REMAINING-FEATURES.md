@@ -17,6 +17,26 @@ Legend: ✅ done · 🔧 the engine code exists but nothing in the app can reach
   Properties → Checksum). `is_hash` no longer miscounts SHA-1/SHA-512.
 - ✅ Archive extraction of a finished file (`src-tauri/src/extract.rs`,
   row menu → Extract here).
+- ✅ RSS and Atom auto-download (`src-tauri/src/rss.rs`, `src/components/rss/`):
+  followed feeds are checked every ten minutes, new matching items are added
+  once (include/exclude keywords, optional queue), up to 50 feeds and 12 new
+  items per check. Opened from Downloads › RSS auto-download…
+- ✅ Backup and portability (`src-tauri/src/backup.rs`, `src/lib/portability.ts`,
+  Settings → Advanced → Backup and restore): settings, desktop preferences,
+  smart rules, categories and RSS feeds in one JSON file; download links
+  export and import as a plain text list.
+- ✅ Finish actions (`src-tauri/src/finish.rs`, Settings → Downloads → When a
+  download finishes): when no download is running or waiting, do nothing, exit,
+  sleep, hibernate, shut down with a cancellable 30-second delay, or run a
+  command. Never fires while another download is active or queued.
+- ✅ Command palette (`src/components/shell/command-palette.tsx`, `Ctrl+K`):
+  type to filter every shell command, arrow keys to move, Enter to run.
+- ✅ Live speed graph (`src/lib/speed-history.ts`,
+  `src/components/workspace/speed-sparkline.tsx`): the status bar draws the
+  last seconds of download and upload speed from one-second samples.
+- ✅ Fresh-link resume (`downloader/state.rs::renew_link`): an expired link is
+  replaced with a new one for the same file, keeping the bytes on disk when
+  they still belong to that file.
 
 ## Wave 1 — splits (blocks parallel work)
 
@@ -124,8 +144,13 @@ Kept here so nothing is lost. Each is a crate MDM has and this project lacks:
   bridge answers its routes only while the Advanced page lets it, deletes a
   file only on the second explicit call, and the assistant is refused the
   rest while the door is closed.
-- ❌ Phone / LAN remote control — removed from the app in 2.1.0; only the
-  loopback browser bridge remains.
+- ✅ Phone / LAN remote control — back after it was removed in 2.1.0
+  (`src-tauri/src/remote/`, Settings → Advanced → Phone remote control). A
+  small web page served on the LAN from port 27580, off until turned on.
+  Only private-network peers are accepted; a phone pairs with the shown
+  256-bit token and gets an HttpOnly, SameSite=Strict session cookie tied to
+  its address, every API call needs that session and a custom header, wrong
+  tokens lock out, and a new token signs every device out.
 - ✅ Queue and scheduler — Download later parks a link without starting it;
   the queue panel shows the running and waiting rows, Start/Stop, the limit,
   per-row start/pause/stop/reorder/remove, and the next schedule. Days of the
