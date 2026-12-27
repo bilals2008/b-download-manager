@@ -54,3 +54,4 @@ C:*
 # Agent tooling notes (local only)
 .qoder/
 .claude/
+.taste-skill/

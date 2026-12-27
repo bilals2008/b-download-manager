@@ -169,10 +169,7 @@ fn desktop_for_restore(
 
 /// Build the backup file the window saves to disk.
 #[tauri::command]
-pub(crate) fn backup_export(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<String, String> {
+pub(crate) fn backup_export(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let desktop = desktop_for_backup(&state.preferences());
     let backup = BackupFile {
         version: 1,
@@ -290,7 +287,10 @@ pub(crate) fn write_text_file(path: String, text: String) -> Result<(), String> 
     if path.as_os_str().is_empty() {
         return Err("no file was chosen.".to_string());
     }
-    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
         std::fs::create_dir_all(parent)
             .map_err(|error| format!("the folder could not be created: {error}"))?;
     }
@@ -322,16 +322,21 @@ mod tests {
             url_file_name("https://example.org/files/My%20Film.mp4?token=1", ""),
             "My Film.mp4"
         );
-        assert_eq!(url_file_name("https://example.org/", "Episode: One"), "Episode One");
+        assert_eq!(
+            url_file_name("https://example.org/", "Episode: One"),
+            "Episode One"
+        );
         assert_eq!(url_file_name("https://example.org/", ""), "download.bin");
     }
 
     #[test]
     fn a_backup_never_carries_the_remote_token() {
-        let mut prefs = DesktopPreferences::default();
-        prefs.remote_enabled = true;
-        prefs.remote_token = "a".repeat(64);
-        prefs.remote_port = 27600;
+        let prefs = DesktopPreferences {
+            remote_enabled: true,
+            remote_token: "a".repeat(64),
+            remote_port: 27600,
+            ..DesktopPreferences::default()
+        };
         let exported = desktop_for_backup(&prefs);
         assert!(!exported.remote_enabled);
         assert!(exported.remote_token.is_empty());

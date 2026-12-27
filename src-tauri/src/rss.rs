@@ -135,9 +135,12 @@ fn clean_settings(value: &str, limit: usize) -> String {
 fn clean_url(value: &str) -> Result<String, String> {
     let url = value.trim();
     if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return Err("Enter an RSS or Atom feed address that starts with http:// or https://.".to_string());
+        return Err(
+            "Enter an RSS or Atom feed address that starts with http:// or https://.".to_string(),
+        );
     }
-    let parsed = reqwest::Url::parse(url).map_err(|_| "That is not a valid feed address.".to_string())?;
+    let parsed =
+        reqwest::Url::parse(url).map_err(|_| "That is not a valid feed address.".to_string())?;
     if parsed.host_str().is_none() {
         return Err("That is not a valid feed address.".to_string());
     }
@@ -201,7 +204,11 @@ pub(crate) fn rss_remove_feed(app: AppHandle, id: String) -> Result<Vec<Feed>, S
 
 /// Turn one feed on or off.
 #[tauri::command]
-pub(crate) fn rss_set_enabled(app: AppHandle, id: String, enabled: bool) -> Result<Vec<Feed>, String> {
+pub(crate) fn rss_set_enabled(
+    app: AppHandle,
+    id: String,
+    enabled: bool,
+) -> Result<Vec<Feed>, String> {
     let mut store = load_store(&app);
     if let Some(feed) = store.feeds.iter_mut().find(|feed| feed.id == id) {
         feed.enabled = enabled;
@@ -265,7 +272,10 @@ async fn check_feed(
         .await
         .map_err(|error| format!("the feed could not be fetched: {error}"))?;
     if !response.status().is_success() {
-        return Err(format!("the feed answered with HTTP {}.", response.status().as_u16()));
+        return Err(format!(
+            "the feed answered with HTTP {}.",
+            response.status().as_u16()
+        ));
     }
     let text = response
         .text()
@@ -276,7 +286,11 @@ async fn check_feed(
         return Err("No RSS or Atom items were found at that address.".to_string());
     }
     if let Some(title) = parsed.title.as_deref() {
-        if !title.trim().is_empty() && (feed.title.is_empty() || feed.title == "Untitled feed" || feed.title == "Checking feed…") {
+        if !title.trim().is_empty()
+            && (feed.title.is_empty()
+                || feed.title == "Untitled feed"
+                || feed.title == "Checking feed…")
+        {
             feed.title = clean_settings(title, 120);
         }
     }
@@ -320,7 +334,10 @@ async fn check_feed(
             Err(refusal) => {
                 idm_core::log::write(
                     "warn",
-                    &format!("the feed {} skipped {}: {}", feed.url, item.link, refusal.message),
+                    &format!(
+                        "the feed {} skipped {}: {}",
+                        feed.url, item.link, refusal.message
+                    ),
                 );
             }
         }
@@ -453,7 +470,9 @@ fn tag_text(block: &str, tag: &str) -> Option<String> {
             continue;
         }
         let close = format!("</{}", tag.to_ascii_lowercase());
-        let close_start = lower[open_end + 1..].find(&close).map(|index| open_end + 1 + index)?;
+        let close_start = lower[open_end + 1..]
+            .find(&close)
+            .map(|index| open_end + 1 + index)?;
         let raw = &block[open_end + 1..close_start];
         let text = decode_entities(&unwrap_cdata(raw)).trim().to_string();
         return (!text.is_empty()).then_some(text);
@@ -500,7 +519,7 @@ fn attribute(element: &str, name: &str) -> Option<String> {
             || lower[..start]
                 .chars()
                 .next_back()
-                .is_none_or(|c| c.is_whitespace());
+                .map_or(true, |c| c.is_whitespace());
         let key_end = start + needle.len();
         let after_key = lower[key_end..].trim_start();
         if before_ok && after_key.starts_with('=') {
@@ -538,7 +557,10 @@ fn blocks(xml: &str, tag: &str) -> Vec<String> {
         let Some(open_end) = lower[after..].find('>').map(|index| after + index) else {
             break;
         };
-        let Some(close_start) = lower[open_end + 1..].find(&close).map(|index| open_end + 1 + index) else {
+        let Some(close_start) = lower[open_end + 1..]
+            .find(&close)
+            .map(|index| open_end + 1 + index)
+        else {
             break;
         };
         out.push(xml[open_end + 1..close_start].to_string());
@@ -556,7 +578,9 @@ fn link_from_attrs(attrs: &[String]) -> Option<String> {
     for wanted in ["enclosure", "alternate", ""] {
         for attr in attrs {
             if let Some(href) = attribute(attr, "href") {
-                let rel = attribute(attr, "rel").unwrap_or_default().to_ascii_lowercase();
+                let rel = attribute(attr, "rel")
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
                 if rel == wanted && is_fetchable_url(&href) {
                     return Some(href);
                 }
@@ -598,7 +622,11 @@ fn parse_feed(xml: &str) -> ParsedFeed {
             let title = tag_text(&block, "title").unwrap_or_else(|| "Feed item".to_string());
             let attrs = tag_attributes(&block, "link");
             let link = link_from_attrs(&attrs)
-                .or_else(|| tag_attributes(&block, "media:content").iter().find_map(|attr| attribute(attr, "url")))
+                .or_else(|| {
+                    tag_attributes(&block, "media:content")
+                        .iter()
+                        .find_map(|attr| attribute(attr, "url"))
+                })
                 .filter(|url| is_fetchable_url(url));
             let Some(link) = link else { continue };
             let id = tag_text(&block, "id").unwrap_or_else(|| link.clone());
@@ -635,7 +663,10 @@ mod tests {
         assert_eq!(parsed.title.as_deref(), Some("Example Cast"));
         assert_eq!(parsed.items.len(), 2);
         assert_eq!(parsed.items[0].title, "Episode & One");
-        assert_eq!(parsed.items[0].link, "https://cdn.example.org/ep1.mp3?token=1");
+        assert_eq!(
+            parsed.items[0].link,
+            "https://cdn.example.org/ep1.mp3?token=1"
+        );
         assert_eq!(parsed.items[0].id, "a1");
     }
 

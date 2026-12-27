@@ -211,14 +211,7 @@ pub fn apply(app: AppHandle) -> Result<RemoteInfo, String> {
                             .name("remote-connection".to_string())
                             .spawn(move || {
                                 serve_connection(
-                                    stream,
-                                    peer,
-                                    app,
-                                    token,
-                                    sessions,
-                                    guard,
-                                    &ips,
-                                    port,
+                                    stream, peer, app, token, sessions, guard, &ips, port,
                                 );
                                 active_conn.fetch_sub(1, Ordering::SeqCst);
                             });
@@ -321,6 +314,7 @@ fn authenticated(
     valid.then_some(id)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn serve_connection(
     mut stream: TcpStream,
     peer: std::net::SocketAddr,
@@ -689,7 +683,9 @@ fn handle_action(app: &AppHandle, body: &[u8]) -> Result<(), String> {
                 .unwrap_or_default()
                 .trim();
             if url.len() > 2048 || !is_fetchable_url(url) {
-                return Err("Enter a link that starts with http://, https:// or ftp://.".to_string());
+                return Err(
+                    "Enter a link that starts with http://, https:// or ftp://.".to_string()
+                );
             }
             let dest = default_folder(app, &state).join(url_file_name(url, ""));
             let started = actions::start(

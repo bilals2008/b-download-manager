@@ -311,10 +311,9 @@ fn split_host_port(host: &str) -> Option<(&str, Option<u16>)> {
         let after = &rest[end + 1..];
         let port = if after.is_empty() {
             None
-        } else if let Some(value) = after.strip_prefix(':') {
-            Some(value.parse::<u16>().ok()?)
         } else {
-            return None;
+            let value = after.strip_prefix(':')?;
+            Some(value.parse::<u16>().ok()?)
         };
         return Some((name, port));
     }
@@ -381,6 +380,8 @@ pub(super) fn origin_allowed(origin: Option<&str>, host_header: &str) -> bool {
 pub(super) fn fetch_site_allowed(site: Option<&str>) -> bool {
     match site {
         None => true,
-        Some(value) => value.eq_ignore_ascii_case("same-origin") || value.eq_ignore_ascii_case("none"),
+        Some(value) => {
+            value.eq_ignore_ascii_case("same-origin") || value.eq_ignore_ascii_case("none")
+        }
     }
 }
