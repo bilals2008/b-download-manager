@@ -98,14 +98,19 @@ const { version = "" } = Astro.props;
     pointer-events: none;
   }
 
-  /* The bar sits on the board, like the rest of the page. */
+  /* The bar sits on the page surface and grows one hairline once scrolled. */
   .nav {
     position: sticky;
     top: 0;
     z-index: 40;
-    border-bottom: 1px solid var(--board-edge);
-    background-color: var(--board);
-    color: var(--on-board);
+    border-bottom: 1px solid transparent;
+    background-color: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(12px);
+    color: var(--text);
+  }
+
+  .nav.is-scrolled {
+    border-bottom-color: var(--line);
   }
 
   .nav-inner {
@@ -126,12 +131,11 @@ const { version = "" } = Astro.props;
     gap: 0.65rem;
     flex: none;
     min-width: 0;
-    color: var(--on-board);
+    color: var(--text);
     font-family: var(--face-display);
-    font-size: 1.125rem;
-    font-weight: 800;
-    font-stretch: 80%;
-    letter-spacing: -0.005em;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
     line-height: 1.2;
     text-decoration: none;
   }
@@ -151,7 +155,7 @@ const { version = "" } = Astro.props;
 
   .brand-version {
     flex: none;
-    color: var(--on-board-2);
+    color: var(--text-3);
     font-family: var(--face-mono);
     font-size: 0.75rem;
     font-weight: 500;
@@ -172,9 +176,9 @@ const { version = "" } = Astro.props;
     min-height: 2.5rem;
     padding-inline: 0.65rem;
     border-radius: var(--radius-xs);
-    color: var(--on-board);
+    color: var(--text-2);
     font-size: var(--type-label);
-    font-weight: 600;
+    font-weight: 500;
     text-decoration: none;
     transition:
       color var(--duration-fast) var(--ease-out),
@@ -183,13 +187,13 @@ const { version = "" } = Astro.props;
 
   .nav-links a:hover,
   .nav-menu-links a:hover {
-    background-color: color-mix(in srgb, currentColor 12%, transparent);
+    background-color: var(--surface-2);
+    color: var(--text);
   }
 
   .nav-links a[aria-current="location"] {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.5em;
+    background-color: var(--surface-2);
+    color: var(--text);
   }
 
   .nav-github svg {
@@ -225,13 +229,13 @@ const { version = "" } = Astro.props;
     height: 2.5rem;
     border: 0;
     border-radius: var(--radius-sm);
-    color: var(--on-board);
+    color: var(--text);
     cursor: pointer;
     transition: background-color var(--duration-fast) var(--ease-out);
   }
 
   .nav-menu-toggle:hover {
-    background-color: color-mix(in srgb, currentColor 14%, transparent);
+    background-color: var(--surface-2);
   }
 
   .nav-menu-toggle span {
@@ -255,11 +259,11 @@ const { version = "" } = Astro.props;
     top: calc(100% + 0.6rem);
     width: min(19rem, calc(100vw - (var(--gutter) * 2)));
     padding: 0.4rem;
-    border: 0;
+    border: 1px solid var(--line);
     border-radius: var(--radius-md);
-    background-color: var(--paper);
-    color: var(--ink);
-    box-shadow: var(--shadow-lift);
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
   }
 
   .nav-menu-links {
@@ -270,16 +274,12 @@ const { version = "" } = Astro.props;
     display: flex;
     justify-content: space-between;
     border-radius: var(--radius-xs);
-    color: var(--ink);
+    color: var(--text);
     padding-inline: 0.7rem;
   }
 
   .nav-menu-links a:hover {
-    background-color: var(--paper-2);
-  }
-
-  .nav-menu-links a:hover {
-    background-color: var(--paper-2);
+    background-color: var(--surface-2);
   }
 
   .nav-menu-foot {

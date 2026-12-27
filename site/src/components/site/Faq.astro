@@ -98,28 +98,21 @@ const faqs: FaqItem[] = [
 
   .faq-link {
     margin-top: 1.75rem;
-    color: var(--on-board);
+    color: var(--link);
   }
 
   .faq-link:hover {
-    color: var(--on-board);
+    color: var(--link);
   }
 
-  /* The questions live on one label sheet, separated by hairlines. */
+  /* The questions sit on the page, one hairline apart. */
   .faq-list {
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    background-color: var(--paper);
-    color: var(--ink);
-    box-shadow: var(--shadow-sheet);
+    border-top: 1px solid var(--line);
+    color: var(--text);
   }
 
   .faq-item {
     border-bottom: 1px solid var(--line);
-  }
-
-  .faq-item:last-child {
-    border-bottom: 0;
   }
 
   .faq-question {
@@ -127,20 +120,17 @@ const faqs: FaqItem[] = [
     align-items: center;
     justify-content: space-between;
     gap: 1.5rem;
-    min-height: 3.75rem;
-    padding: 1.1rem 1.25rem;
-    color: var(--ink);
+    min-height: 3.5rem;
+    padding: 1.05rem 0;
+    color: var(--text);
     font-size: var(--type-body);
-    font-weight: 650;
+    font-weight: 600;
     line-height: 1.45;
-    transition:
-      color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out);
+    transition: color var(--duration-fast) var(--ease-out);
   }
 
   .faq-question:hover {
-    background-color: var(--paper-2);
-    color: var(--link);
+    color: var(--accent);
   }
 
   .faq-icon {
@@ -148,7 +138,7 @@ const faqs: FaqItem[] = [
     width: 0.875rem;
     height: 0.875rem;
     flex: none;
-    color: var(--ink-3);
+    color: var(--text-3);
   }
 
   .faq-icon::before,
@@ -175,8 +165,8 @@ const faqs: FaqItem[] = [
 
   .faq-answer {
     max-width: 62ch;
-    padding: 0 1.25rem 1.25rem;
-    color: var(--ink-2);
+    padding: 0 2rem 1.25rem 0;
+    color: var(--text-2);
     font-size: var(--type-small);
     line-height: 1.65;
     animation: faq-open 240ms var(--ease-out) both;
@@ -186,7 +176,7 @@ const faqs: FaqItem[] = [
     display: inline-block;
     margin-top: 0.65rem;
     color: var(--link);
-    font-weight: 650;
+    font-weight: 600;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
   }

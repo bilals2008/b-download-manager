@@ -1,8 +1,7 @@
 /*
-  One palette, two appearances. The world is a courier's waybill: the blue
-  board is the page, white label sheets carry what is read, black ink sits on
-  the sheets, and green is kept for the one action (Download) and for links
-  that lead nowhere else.
+  One palette, two appearances. A calm utility surface: a warm off-white page,
+  white panels, dark ink text, and one green accent kept for the primary
+  action and links. The dark theme inverts the same roles.
 
   Both surfaces import this file: the landing page through tokens.css, the docs
   through starlight.css. A colour changes here once.
@@ -11,99 +10,66 @@
 :root {
   color-scheme: light;
 
-  /* The board: the page. Text on it is --on-board or --on-board-2. */
-  --board: #1f63d6;
-  --board-deep: #1854bb;
-  --board-edge: #3b78e0;
-  --on-board: #ffffff;
-  --on-board-2: #e6eefd;
+  /* Page and panels */
+  --bg: #f7f7f4;
+  --bg-subtle: #efefeb;
+  --surface: #ffffff;
+  --surface-2: #f1f1ed;
 
-  /* Thermal-label stock: what is read. */
-  --paper: #fcfcfb;
-  --paper-2: #f0f3f7;
-  --ink: #111318;
-  --ink-2: #434956;
-  --ink-3: #5f6676;
-  --line: #dde1e8;
+  /* Text */
+  --text: #17181a;
+  --text-2: #4c5158;
+  --text-3: #71777f;
+  --line: #e3e4df;
+  --line-strong: #cbcec7;
 
-  /* The one action, and delivered. */
-  --go: #57cc5a;
-  --go-hover: #47b94a;
-  --go-ink: #08200b;
-  --link: #0d58c9;
-  --stamp: #1b7a26;
+  /* The one accent: primary actions, links, focus */
+  --accent: #147a3b;
+  --accent-hover: #0f6631;
+  --on-accent: #ffffff;
+  --accent-soft: #e7f2ea;
+  --link: #126b34;
+  --focus: #147a3b;
 
-  /* The bar and footer: always ink, whatever the theme. */
-  --bar: #111318;
-  --bar-ink: #fcfcfb;
-  --bar-muted: #b6bcc8;
-  --bar-line: #2a303c;
-
-  /* Focus and artwork */
-  --focus: #0d58c9;
+  /* Artwork */
   --figure-bg: #0d1117;
   --figure-ink: #eef1f6;
   --figure-muted: #98a1b1;
 
   /* Depth */
-  --shadow-sheet:
-    0 1px 0 rgb(6 22 60 / 0.14),
-    0 16px 32px -14px rgb(4 18 52 / 0.5);
-  --shadow-lift:
-    0 2px 0 rgb(6 22 60 / 0.16),
-    0 28px 48px -18px rgb(3 14 44 / 0.6);
-  --shadow-card:
-    0 1px 1px rgb(3 14 44 / 0.22),
-    0 6px 10px -4px rgb(3 14 44 / 0.3),
-    18px 34px 50px -16px rgb(3 14 44 / 0.55),
-    40px 70px 90px -40px rgb(3 14 44 / 0.45);
-
-  /* Aliases the docs and older components read. */
-  --page: var(--board);
-  --surface: var(--paper-2);
-  --muted: var(--ink-3);
-  --line-strong: var(--line);
-  --accent: var(--link);
-  --accent-soft: #e3edfd;
+  --shadow-sm:
+    0 1px 2px rgb(16 24 40 / 0.06),
+    0 1px 3px rgb(16 24 40 / 0.05);
+  --shadow-md:
+    0 2px 6px rgb(16 24 40 / 0.05),
+    0 12px 32px -16px rgb(16 24 40 / 0.22);
+  --shadow-lg:
+    0 10px 24px -16px rgb(16 24 40 / 0.18),
+    0 32px 64px -32px rgb(16 24 40 / 0.3);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --board: #0c1a33;
-  --board-deep: #081226;
-  --board-edge: #1c2e52;
-  --on-board: #f2f5fb;
-  --on-board-2: #c3cde0;
+  --bg: #0f1113;
+  --bg-subtle: #14171a;
+  --surface: #16191c;
+  --surface-2: #1c2024;
 
-  --paper: #11151d;
-  --paper-2: #192030;
-  --ink: #eef1f6;
-  --ink-2: #c3cad6;
-  --ink-3: #98a1b1;
-  --line: #2a3242;
+  --text: #f2f4f3;
+  --text-2: #b8bfc5;
+  --text-3: #868e96;
+  --line: #272c31;
+  --line-strong: #3a4047;
 
-  --link: #86b6ff;
-  --stamp: #6bdb6e;
+  --accent: #45c47d;
+  --accent-hover: #57d38d;
+  --on-accent: #04170c;
+  --accent-soft: #13251b;
+  --link: #72d59d;
+  --focus: #72d59d;
 
-  --bar: #0a0e16;
-  --bar-ink: #f2f5fb;
-  --bar-muted: #9aa4b5;
-  --bar-line: #232b3a;
-
-  --focus: #86b6ff;
-
-  --shadow-sheet:
-    0 1px 0 rgb(0 0 0 / 0.5),
-    0 18px 36px -16px rgb(0 0 0 / 0.8);
-  --shadow-lift:
-    0 2px 0 rgb(0 0 0 / 0.5),
-    0 30px 50px -18px rgb(0 0 0 / 0.9);
-  --shadow-card:
-    0 1px 1px rgb(0 0 0 / 0.5),
-    0 6px 10px -4px rgb(0 0 0 / 0.55),
-    18px 34px 50px -16px rgb(0 0 0 / 0.75),
-    40px 70px 90px -40px rgb(0 0 0 / 0.7);
-
-  --accent-soft: #1a2740;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --shadow-lg: 0 32px 64px -32px rgb(0 0 0 / 0.85);
 }

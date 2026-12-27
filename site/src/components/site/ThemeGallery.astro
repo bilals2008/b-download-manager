@@ -24,7 +24,7 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
       </p>
     </header>
 
-    <div class="sheet tg-stage reveal" data-tg-stage>
+    <div class="tg-stage reveal" data-tg-stage>
       <figure class="tg-preview">
         <figcaption class="tg-head">
           <b data-tg-name>Light</b>
@@ -224,10 +224,9 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
   .tg-stage {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: clamp(1.25rem, 3vw, 2.5rem);
+    gap: clamp(1.5rem, 4vw, 3rem);
     align-items: center;
     margin-top: clamp(2rem, 4vw, 3rem);
-    padding: clamp(1rem, 2.6vw, 1.75rem);
   }
 
   .tg-preview {
@@ -241,25 +240,22 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
     justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 0.6rem;
-    color: var(--ink);
+    color: var(--text);
     line-height: 1.2;
   }
 
   .tg-head b {
     font-family: var(--face-display);
-    font-size: 1.125rem;
-    font-stretch: 85%;
-    font-weight: 800;
-    letter-spacing: -0.005em;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
   }
 
   .tg-head span {
-    color: var(--ink-3);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-stretch: 78%;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    color: var(--text-3);
+    font-size: var(--type-caption);
+    font-weight: 500;
+    letter-spacing: 0;
   }
 
   .tg-pick {
@@ -284,9 +280,8 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
     background: transparent;
     color: var(--link);
     font-family: var(--face-sans);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-stretch: 85%;
+    font-size: var(--type-caption);
+    font-weight: 600;
     line-height: 1.2;
     cursor: pointer;
     transition: background-color var(--duration-fast) var(--ease-out);
@@ -328,10 +323,10 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
     border: 0;
     border-radius: var(--radius-xs);
     background: transparent;
-    color: var(--ink);
+    color: var(--text);
     font-family: var(--face-sans);
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.2;
     text-align: start;
     cursor: pointer;
@@ -355,7 +350,7 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
   }
 
   .tg-swatch:hover {
-    background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+    background-color: var(--surface-2);
   }
 
   .tg-swatch:focus-visible {
@@ -364,8 +359,9 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
   }
 
   .tg-swatch[aria-pressed="true"] {
-    background-color: var(--ink);
-    color: var(--paper);
+    background-color: var(--accent-soft);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
 
   @media (max-width: 61.25rem) {
@@ -391,7 +387,7 @@ const initial = APP_THEMES.find((theme) => theme.id === "light") ?? APP_THEMES[0
       flex: none;
       min-height: 2.25rem;
       padding: 0 0.6rem;
-      background-color: color-mix(in srgb, var(--ink) 6%, transparent);
+      background-color: var(--surface-2);
     }
   }
 </style>

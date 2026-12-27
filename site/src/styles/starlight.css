@@ -1,8 +1,8 @@
 /*
   Docs appearance. The landing page's palette and face are the only source of
   colour and type; this file maps them onto the variable names Starlight reads,
-  so the docs and the site cannot drift apart. The page is a paper sheet with an
-  ink bar on top.
+  so the docs and the site cannot drift apart. The docs read on the same page
+  surface as the landing page.
 */
 @import "./fonts.css";
 @import "./tokens.css";
@@ -20,78 +20,70 @@
   /* The mobile menu button matches the other bar icons. */
   --sl-menu-button-size: 2.25rem;
 
-  color-scheme: dark;
+  --sl-color-bg: var(--bg);
+  --sl-color-bg-nav: var(--bg);
+  --sl-color-bg-sidebar: var(--bg);
+  --sl-color-bg-inline-code: var(--surface-2);
+  --sl-color-black: var(--bg);
+  --sl-color-white: var(--text);
 
-  --sl-color-bg: var(--paper);
-  --sl-color-bg-nav: var(--bar);
-  --sl-color-bg-sidebar: var(--paper);
-  --sl-color-bg-inline-code: var(--paper-2);
-  --sl-color-black: var(--paper);
-  --sl-color-white: var(--ink);
-
-  --sl-color-text: var(--ink-2);
+  --sl-color-text: var(--text-2);
   --sl-color-text-accent: var(--link);
-  --sl-color-text-invert: var(--paper);
+  --sl-color-text-invert: var(--on-accent);
 
-  --sl-color-accent-low: var(--paper-2);
+  --sl-color-accent-low: var(--accent-soft);
   --sl-color-accent: var(--link);
-  --sl-color-accent-high: var(--ink);
-  --sl-color-bg-accent: var(--go);
+  --sl-color-accent-high: var(--text);
+  --sl-color-bg-accent: var(--accent);
 
   --sl-color-hairline: var(--line);
   --sl-color-hairline-light: var(--line);
   --sl-color-hairline-shade: var(--line);
 
   /* Text steps and the code-block frame, which read the neutral ramp. */
-  --sl-color-gray-1: var(--ink);
-  --sl-color-gray-2: var(--ink-2);
-  --sl-color-gray-3: var(--ink-3);
-  --sl-color-gray-4: var(--line);
+  --sl-color-gray-1: var(--text);
+  --sl-color-gray-2: var(--text-2);
+  --sl-color-gray-3: var(--text-3);
+  --sl-color-gray-4: var(--line-strong);
   --sl-color-gray-5: var(--line);
-  --sl-color-gray-6: var(--paper-2);
-  --sl-color-gray-7: var(--paper-2);
+  --sl-color-gray-6: var(--surface-2);
+  --sl-color-gray-7: var(--surface);
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-/* The bar is always ink. Everything on it reads in --bar-ink. */
+/* The docs bar sits on the page surface, with one hairline under it. */
 .header,
 .topbar {
-  --sl-color-text: var(--bar-ink);
-  --sl-color-white: var(--bar-ink);
-  --sl-color-gray-1: var(--bar-ink);
-  --sl-color-gray-2: var(--bar-ink);
-  --sl-color-gray-3: var(--bar-muted);
-  --sl-color-hairline: var(--bar-line);
-  --sl-color-text-accent: var(--bar-ink);
-  color: var(--bar-ink);
+  --sl-color-text: var(--text);
+  --sl-color-white: var(--text);
+  --sl-color-gray-1: var(--text);
+  --sl-color-gray-2: var(--text-2);
+  --sl-color-gray-3: var(--text-3);
+  --sl-color-hairline: var(--line);
+  --sl-color-text-accent: var(--text);
+  color: var(--text);
 }
 
 header.header {
-  background-color: var(--bar);
-  border-bottom: 1px solid var(--bar-line);
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--line);
 }
 
-/* The landing page's display face, so a heading reads the same on both sides. */
+/* The landing page's face, so a heading reads the same on both sides. */
 .sl-markdown-content :is(h1, h2, h3, h4, h5, h6),
 .page-title,
 .site-title {
   font-family: var(--face-display);
-  font-weight: 800;
-  font-stretch: 78%;
-  letter-spacing: -0.01em;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 
 .site-title {
-  color: var(--bar-ink);
-  font-stretch: 80%;
-  letter-spacing: 0;
+  color: var(--text);
+  letter-spacing: -0.02em;
 }
 
 .site-title:hover {
-  color: var(--bar-ink);
+  color: var(--text);
 }
 
 /* Sidebar: quiet group labels, roomier rows, a soft active state instead of a
@@ -109,24 +101,23 @@ header.header {
 }
 
 #starlight__sidebar summary .large {
-  color: var(--ink-3);
+  color: var(--text-3);
   font-family: var(--face-sans);
-  font-size: var(--type-micro);
-  font-weight: 750;
-  font-stretch: 74%;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
 #starlight__sidebar summary:hover .large {
-  color: var(--ink);
+  color: var(--text);
 }
 
 #starlight__sidebar summary svg {
   width: 0.85rem;
   height: 0.85rem;
-  color: var(--ink-3);
+  color: var(--text-3);
 }
 
 #starlight__sidebar ul ul li {
@@ -136,7 +127,7 @@ header.header {
 #starlight__sidebar ul a {
   padding: 0.4rem 0.6rem;
   border-radius: var(--radius-xs);
-  color: var(--ink-2);
+  color: var(--text-2);
   font-size: var(--type-label);
   line-height: 1.35;
   transition:
@@ -146,52 +137,50 @@ header.header {
 
 #starlight__sidebar ul a:hover,
 #starlight__sidebar ul a:focus-visible {
-  background-color: var(--paper-2);
-  color: var(--ink);
+  background-color: var(--surface-2);
+  color: var(--text);
 }
 
 #starlight__sidebar ul a[aria-current="page"] {
-  background-color: var(--paper-2);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  color: var(--ink);
-  font-weight: 650;
+  background-color: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
 }
 
 #starlight__sidebar ul a[aria-current="page"]:hover,
 #starlight__sidebar ul a[aria-current="page"]:focus-visible {
-  background-color: var(--paper-2);
-  color: var(--ink);
+  background-color: var(--accent-soft);
+  color: var(--text);
 }
 
-/* On this page: the same micro heading as the sidebar groups, so the right
+/* On this page: the same quiet heading as the sidebar groups, so the right
    rail reads as one system. */
 starlight-toc h2 {
   margin-bottom: 0.65rem;
-  color: var(--ink-3);
+  color: var(--text-3);
   font-family: var(--face-sans);
-  font-size: var(--type-micro);
-  font-weight: 750;
-  font-stretch: 74%;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 starlight-toc a {
   padding-block: 0.3rem;
   border-radius: var(--radius-xs);
-  color: var(--ink-3);
+  color: var(--text-3);
   font-size: var(--type-caption);
   line-height: 1.35;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
 starlight-toc a:hover {
-  color: var(--ink);
+  color: var(--text);
 }
 
 starlight-toc a[aria-current="true"] {
   color: var(--link);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* Previous and Next as bare rows: no card, no frame, just an arrow and a title. */
@@ -201,22 +190,22 @@ starlight-toc a[aria-current="true"] {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  color: var(--ink-2);
+  color: var(--text-2);
 }
 
 .pagination-links a:hover {
-  color: var(--ink);
+  color: var(--text);
 }
 
 .pagination-links a:focus-visible {
-  outline: 3px solid var(--link);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
 .pagination-links .link-title {
-  color: var(--ink);
+  color: var(--text);
   font-size: var(--type-small);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -230,34 +219,34 @@ starlight-toc a[aria-current="true"] {
   padding: 0.1em 0.35em;
   border: 1px solid var(--line);
   border-radius: 0.3rem;
-  background-color: var(--paper-2);
-  color: var(--ink);
+  background-color: var(--surface-2);
+  color: var(--text);
   font-family: var(--sl-font-mono);
   font-size: 0.85em;
 }
 
 /* The mobile menu button joins the bar's outline icon set instead of being a
-   filled white disc. Centred with flex, not `display: grid`: an unlayered
-   display rule would beat Starlight's `md:sl-hidden` and leak onto desktop. */
+   filled disc. Centred with flex, not `display: grid`: an unlayered display
+   rule would beat Starlight's `md:sl-hidden` and leak onto desktop. */
 .sl-menu-button {
   align-items: center;
   justify-content: center;
   width: var(--sl-menu-button-size);
   height: var(--sl-menu-button-size);
   padding: 0;
-  border: 1px solid var(--bar-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-xs);
   background-color: transparent;
-  color: var(--bar-muted);
+  color: var(--text-3);
   box-shadow: none;
 }
 
 .sl-menu-button:hover {
-  border-color: var(--bar-muted);
-  color: var(--bar-ink);
+  border-color: var(--line-strong);
+  color: var(--text);
 }
 
 .sl-menu-button:has(~ :popover-open) {
   background-color: transparent;
-  color: var(--bar-ink);
+  color: var(--text);
 }

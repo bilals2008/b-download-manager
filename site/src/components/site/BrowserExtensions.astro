@@ -46,42 +46,29 @@ const browsers = [
       </p>
     </header>
 
-    <div class="sheet carrier-sheet reveal">
-      <div class="carrier-row">
-        <h3 class="carrier-label">Browsers</h3>
-        <ul class="carrier-list" aria-label="Browser extensions">
-          {
-            browsers.map((browser) => (
-              <li>
-                <img src={browser.logo} width="24" height="24" alt="" loading="lazy" />
-                <div>
-                  <b>{browser.name}</b>
-                  <a
-                    href={browser.href}
-                    target={browser.external ? "_blank" : undefined}
-                    rel={browser.external ? "noreferrer" : undefined}
-                  >
-                    {browser.label}
-                    <Icon
-                      name={browser.external ? "arrow-up-right" : "arrow-right"}
-                      size={13}
-                    />
-                  </a>
-                </div>
-              </li>
-            ))
-          }
-        </ul>
-      </div>
-      <div class="carrier-row">
-        <h3 class="carrier-label">How it works</h3>
-        <p class="carrier-text">
-          Firefox installs from Mozilla Add-ons; Chrome, Edge, Brave, Opera,
-          Vivaldi and Safari load from this repository. The extension talks to
-          the app only on this computer. There is no account and no code to copy.
-        </p>
-      </div>
-    </div>
+    <ul class="browser-list reveal" aria-label="Browser extensions">
+      {
+        browsers.map((browser) => (
+          <li class="browser-item">
+            <img src={browser.logo} width="28" height="28" alt="" loading="lazy" />
+            <div>
+              <b>{browser.name}</b>
+              <a
+                href={browser.href}
+                target={browser.external ? "_blank" : undefined}
+                rel={browser.external ? "noreferrer" : undefined}
+              >
+                {browser.label}
+                <Icon
+                  name={browser.external ? "arrow-up-right" : "arrow-right"}
+                  size={13}
+                />
+              </a>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </section>
 
@@ -91,113 +78,73 @@ const browsers = [
     margin-bottom: clamp(2rem, 4vw, 3rem);
   }
 
-  .carrier-sheet {
-    overflow: hidden;
-  }
-
-  .carrier-row {
+  .browser-list {
     display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-    padding: 22px clamp(18px, 3vw, 32px);
-    border-top: 1.5px solid var(--line);
-  }
-
-  .carrier-row:first-child {
-    border-top: 0;
-  }
-
-  .carrier-label {
-    padding-top: 6px;
-    color: var(--ink-3);
-    font-family: var(--face-sans);
-    font-size: 12px;
-    font-stretch: 74%;
-    font-weight: 750;
-    letter-spacing: 0.045em;
-    line-height: 1.4;
-    text-transform: uppercase;
-  }
-
-  /* Icon, browser name and link share one line, two browsers to a row. */
-  .carrier-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 32px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background-color: var(--line);
     list-style: none;
   }
 
-  .carrier-list li {
+  .browser-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 0.85rem;
     min-width: 0;
-    min-height: 32px;
+    padding: 1.1rem 1.25rem;
+    background-color: var(--surface);
   }
 
-  .carrier-list li > div {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .carrier-list img {
+  .browser-item img {
     flex: none;
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
   }
 
-  .carrier-list b {
-    color: var(--ink);
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
+  .browser-item div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
   }
 
-  .carrier-list a {
+  .browser-item b {
+    color: var(--text);
+    font-size: var(--type-label);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .browser-item a {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     color: var(--link);
-    font-size: 13.5px;
-    font-weight: 600;
-    line-height: 1.3;
+    font-size: var(--type-caption);
+    font-weight: 500;
+    line-height: 1.35;
     text-decoration: underline;
     text-underline-offset: 3px;
     white-space: nowrap;
   }
 
-  .carrier-list a:hover {
+  .browser-item a:hover {
     text-decoration-thickness: 2px;
   }
 
-  .carrier-text {
-    max-width: 68ch;
-    color: var(--ink-2);
-    font-size: 15.5px;
-    line-height: 1.55;
-  }
-
-  @media (max-width: 64rem) {
-    .carrier-row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
-    }
-
-    .carrier-label {
-      padding-top: 0;
+  @media (max-width: 60rem) {
+    .browser-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  @media (max-width: 40rem) {
-    .carrier-list {
+  @media (max-width: 32rem) {
+    .browser-list {
       grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
     }
   }
 </style>

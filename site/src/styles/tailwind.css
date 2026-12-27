@@ -1,45 +1,42 @@
 /*
   The Tailwind bridge. Components read the CSS variables in tokens.css; these
   aliases make the same tokens available as Tailwind utilities (text-hero,
-  bg-board, text-ink-2) for any markup that prefers them. One value, two front
-  doors. Only the landing imports this: the docs pipeline has no Tailwind.
+  bg-surface, text-text-2) for any markup that prefers them. One value, two
+  front doors. Only the landing imports this: the docs pipeline has no Tailwind.
 */
 @theme inline {
   --font-sans: var(--face-sans);
   --font-display: var(--face-display);
   --font-mono: var(--face-mono);
 
-  --color-board: var(--board);
-  --color-board-deep: var(--board-deep);
-  --color-board-edge: var(--board-edge);
-  --color-on-board: var(--on-board);
-  --color-on-board-2: var(--on-board-2);
-  --color-paper: var(--paper);
-  --color-paper-2: var(--paper-2);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
   --color-line: var(--line);
-  --color-go: var(--go);
-  --color-go-hover: var(--go-hover);
-  --color-go-ink: var(--go-ink);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
   --color-link: var(--link);
-  --color-bar: var(--bar);
-  --color-bar-ink: var(--bar-ink);
 
   --text-hero: var(--type-hero);
-  --text-hero--line-height: 0.98;
-  --text-hero--letter-spacing: -0.015em;
+  --text-hero--line-height: 1.02;
+  --text-hero--letter-spacing: -0.03em;
 
   --text-section: var(--type-section);
-  --text-section--line-height: 1.05;
-  --text-section--letter-spacing: -0.01em;
+  --text-section--line-height: 1.12;
+  --text-section--letter-spacing: -0.025em;
 
   --text-step: var(--type-step);
-  --text-step--line-height: 1.2;
+  --text-step--line-height: 1.25;
 
   --text-lede: var(--type-lede);
-  --text-lede--line-height: 1.5;
+  --text-lede--line-height: 1.55;
 
   --text-body: var(--type-body);
   --text-body--line-height: 1.6;
@@ -57,6 +54,5 @@
   --text-feature--line-height: 1.4;
 
   --text-micro: var(--type-micro);
-  --text-micro--line-height: 1.2;
-  --text-micro--letter-spacing: 0.06em;
+  --text-micro--line-height: 1.25;
 }

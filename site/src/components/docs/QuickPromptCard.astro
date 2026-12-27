@@ -38,7 +38,7 @@ const href = "https://quickprompt-web.netlify.app/";
   }
 
   .qp:hover {
-    border-color: var(--accent);
+    border-color: var(--line-strong);
     background-color: var(--accent-soft);
     transform: translateY(-1px);
   }
@@ -47,7 +47,7 @@ const href = "https://quickprompt-web.netlify.app/";
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    color: var(--ink);
+    color: var(--text);
     font-size: var(--type-label);
     font-weight: 600;
     line-height: 1.2;
@@ -55,7 +55,7 @@ const href = "https://quickprompt-web.netlify.app/";
   }
 
   .qp:hover .qp__name {
-    color: var(--accent);
+    color: var(--link);
   }
 
   .qp:focus-visible {
@@ -64,25 +64,25 @@ const href = "https://quickprompt-web.netlify.app/";
   }
 
   .qp__name :global(.qp__mark) {
-    color: var(--accent);
+    color: var(--link);
   }
 
   .qp__arrow {
     align-self: center;
-    color: var(--muted);
+    color: var(--text-3);
     transition:
       color var(--duration-fast) var(--ease-out),
       transform var(--duration-fast) var(--ease-out);
   }
 
   .qp:hover .qp__arrow {
-    color: var(--accent);
+    color: var(--link);
     transform: translate(1px, -1px);
   }
 
   .qp__desc {
     grid-column: 1 / -1;
-    color: var(--muted);
+    color: var(--text-3);
     font-size: var(--type-caption);
     line-height: 1.45;
   }

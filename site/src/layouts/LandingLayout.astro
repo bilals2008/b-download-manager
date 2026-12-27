@@ -26,7 +26,7 @@ const downloadHref =
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#1f63d6" />
+    <meta name="theme-color" content="#f7f7f4" />
     <meta name="generator" content={Astro.generator} />
 
     <meta property="og:type" content="website" />
@@ -40,7 +40,14 @@ const downloadHref =
     <link rel="apple-touch-icon" href="/images/app-icon.png" />
     <link
       rel="preload"
-      href="/fonts/archivo-latin.woff2"
+      href="/fonts/space-grotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/fonts/dm-sans-latin.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -75,7 +82,7 @@ const downloadHref =
           themeColor.setAttribute(
             "content",
             getComputedStyle(document.documentElement)
-              .getPropertyValue("--page")
+              .getPropertyValue("--bg")
               .trim(),
           );
         }
@@ -110,7 +117,7 @@ const downloadHref =
     <a class="skip-link" href="#main">Skip to content</a>
     <aside class="ann" aria-label="News">
       <div class="container-page ann-inner">
-        <span class="ann-stamp">New</span>
+        <span class="ann-tag">New</span>
         <p class="ann-text">
           <b>Torrents, a queue schedule, captions and Google Drive</b> are in the
           app now. <span class="ann-sep" aria-hidden="true">·</span>
