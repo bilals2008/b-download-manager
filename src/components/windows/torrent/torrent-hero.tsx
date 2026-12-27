@@ -64,6 +64,13 @@ function Stat({
 export function TorrentHero({ job }: TorrentHeroProps) {
   const history = useTorrentHistory(job);
   const percent = Math.round(fraction(job) * 100);
+  const checking = job.recheck;
+  // A check of the files is what the job is doing right now, so the meter and
+  // the line under the name follow the check instead of a stalled download.
+  const meter = checking
+    ? Math.min(1, Math.max(0, checking.done / Math.max(1, checking.total)))
+    : fraction(job);
+  const meterPercent = Math.round(meter * 100);
   const connected = job.peers.filter((peer) => peer.connected).length;
   const done = job.status.state === "completed" || job.status.state === "seeding";
 
@@ -84,8 +91,10 @@ export function TorrentHero({ job }: TorrentHeroProps) {
                 : "text-chrome-muted",
             )}
           >
-            {statusSentence(job.status)} · {formatSize(job.downloaded)} of{" "}
-            {formatSize(job.totalLength)}
+            {checking
+              ? `Checking files ${checking.done} of ${checking.total}`
+              : statusSentence(job.status)}{" "}
+            · {formatSize(job.downloaded)} of {formatSize(job.totalLength)}
           </p>
         </div>
         <p className="shrink-0 text-2xl leading-7 font-medium tabular-nums text-chrome-title-text">
@@ -99,15 +108,15 @@ export function TorrentHero({ job }: TorrentHeroProps) {
         aria-label={`Progress of ${job.name}`}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={percent}
+        aria-valuenow={meterPercent}
         className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-progress-track"
       >
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
-            PROGRESS_FILL[fillOf(job)],
+            PROGRESS_FILL[checking ? "paused" : fillOf(job)],
           )}
-          style={{ width: `${percent}%` }}
+          style={{ width: `${meterPercent}%` }}
         />
       </div>
 

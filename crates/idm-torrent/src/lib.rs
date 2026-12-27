@@ -46,7 +46,7 @@ pub use crate::pieces::{file_selection, PieceMap};
 pub use crate::portmap::Status as PortMappingStatus;
 pub use crate::safe::safe_path;
 pub use crate::session::{
-    JobFile, JobRequest, JobSource, JobStatus, TorrentClient, TorrentJob, TrackerHealth,
-    TrackerState,
+    JobFile, JobRequest, JobSource, JobStatus, RecheckProgress, TorrentClient, TorrentJob,
+    TrackerHealth, TrackerState,
 };
 pub use crate::tracker::{announce, AnnounceResult};

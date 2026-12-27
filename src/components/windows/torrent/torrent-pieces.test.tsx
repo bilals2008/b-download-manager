@@ -35,6 +35,8 @@ function job(patch: Partial<TorrentJob> = {}): TorrentJob {
     leechers: 0,
     addedAt: 0,
     error: null,
+    priority: 0,
+    recheck: null,
     ...patch,
   };
 }

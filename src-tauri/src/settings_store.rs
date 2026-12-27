@@ -45,6 +45,10 @@ const MAX_TORRENT_UPLOAD_KBPS: u64 = 1_000_000;
 /// took in. Sharing that long is not a limit anyone means.
 const MAX_TORRENT_SEED_RATIO: f64 = 100.0;
 
+/// The largest number of torrents that may run at once. Zero is no ceiling,
+/// and fifty is already more than a home connection can carry.
+const MAX_TORRENT_MAX_ACTIVE: u32 = 50;
+
 /// The longest a finished torrent keeps sharing: a year of minutes. Past that
 /// is a job that never ends, which a zero already says.
 const MAX_TORRENT_SEED_MINUTES: u64 = 525_600;
@@ -178,6 +182,9 @@ pub struct EngineSettings {
     /// NAT-PMP when no IGD answers). Off by default: opening a port on the
     /// reader's router is a choice they make, not one made for them.
     pub torrent_port_mapping: bool,
+    /// How many torrents may run at once; the rest wait in the queue, in
+    /// priority order. Zero is no ceiling, and three is the default.
+    pub torrent_max_active: u32,
 }
 
 impl Default for EngineSettings {
@@ -224,6 +231,7 @@ impl Default for EngineSettings {
             torrent_dht_nodes: Vec::new(),
             torrent_lpd: true,
             torrent_port_mapping: false,
+            torrent_max_active: 3,
         }
     }
 }
@@ -318,6 +326,7 @@ pub fn sanitize(mut settings: EngineSettings) -> EngineSettings {
         0.0
     };
     settings.torrent_seed_minutes = settings.torrent_seed_minutes.min(MAX_TORRENT_SEED_MINUTES);
+    settings.torrent_max_active = settings.torrent_max_active.min(MAX_TORRENT_MAX_ACTIVE);
     settings.torrent_dht_nodes = clean_dht_nodes(&settings.torrent_dht_nodes);
     // A port is a u16, so 0..=65535 is all the type can hold and nothing is
     // clamped away; zero stays the engine's own announce port.

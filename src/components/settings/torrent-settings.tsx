@@ -32,6 +32,7 @@ const INITIAL: TorrentSettingsValues = {
   dhtNodes: [],
   lpd: true,
   portMapping: false,
+  maxActive: 3,
 };
 
 /** What the router's port mapping is doing, in one plain line. */
@@ -274,6 +275,32 @@ export function TorrentSettings() {
 
   return (
     <SettingsPage page="torrent">
+      <Section title="Queue">
+        <p className="pb-2 text-chrome-micro leading-4 text-chrome-muted">
+          Only this many torrents run at the same time; the rest wait as
+          queued. A waiting job takes the next free slot by priority, then by
+          age.
+        </p>
+        <SettingRow
+          settingId="setting-torrent-max-active"
+          htmlFor="torrent-max-active"
+          label="Run at most"
+        >
+          <NumberInput
+            id="torrent-max-active"
+            value={settings.maxActive}
+            min={0}
+            max={50}
+            suffix="torrents"
+            disabled={!desktop}
+            onChange={(maxActive) => save({ ...settings, maxActive })}
+          />
+        </SettingRow>
+        <p className="pt-2 text-chrome-micro leading-4 text-chrome-muted">
+          0 means no limit.
+        </p>
+      </Section>
+
       <Section title="Sharing">
         <p className="pb-2 text-chrome-micro leading-4 text-chrome-muted">
           A finished torrent can keep uploading to the swarm. It costs upload

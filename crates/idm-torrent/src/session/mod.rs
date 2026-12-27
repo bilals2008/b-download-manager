@@ -2,13 +2,17 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tokio::task::JoinHandle;
 
+mod queue;
 mod trackers;
+
+pub(crate) use queue::SlotHook;
 
 #[cfg(test)]
 mod tests;
@@ -20,10 +24,9 @@ use crate::magnet::{parse_magnet, MagnetInfo};
 use crate::metainfo::{parse_torrent, Metainfo};
 use crate::options::TorrentOptions;
 use crate::peer::PeerInfo;
-use crate::pieces::{file_progress, file_selection, piece_bitmap, present_bytes, PieceMap};
+use crate::pieces::{file_progress, file_selection, piece_bitmap, PieceMap};
 use crate::portmap::{PortMap, Status as PortMappingStatus};
 use crate::safe::safe_path;
-use crate::storage::pieces_on_disk;
 use crate::tracker_list::TrackerEdits;
 use crate::util::base64_encode;
 
@@ -41,6 +44,8 @@ pub enum JobStatus {
     Downloading,
     /// The job is paused.
     Paused,
+    /// The job is waiting for a free slot in the queue.
+    Queued,
     /// Everything is there.
     Completed,
     /// Everything is there and the job is uploading.
@@ -58,6 +63,7 @@ impl JobStatus {
             JobStatus::NoPeers => "No peers yet.".into(),
             JobStatus::Downloading => "Downloading.".into(),
             JobStatus::Paused => "Paused.".into(),
+            JobStatus::Queued => "Waiting in the queue.".into(),
             JobStatus::Completed => "Finished.".into(),
             JobStatus::Seeding => "Seeding.".into(),
             JobStatus::Failed(why) => why.clone(),
@@ -163,6 +169,16 @@ pub struct TrackerState {
     pub next_in: Option<u64>,
 }
 
+/// How far a check of the files on disk has got.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecheckProgress {
+    /// How many pieces have been hashed.
+    pub done: u64,
+    /// How many pieces the torrent has.
+    pub total: u64,
+}
+
 /// A job, as the application sees it.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -216,6 +232,10 @@ pub struct TorrentJob {
     pub added_at: u64,
     /// What went wrong, when something did.
     pub error: Option<String>,
+    /// The queue priority: higher runs first, and zero is normal.
+    pub priority: i32,
+    /// The check of the files on disk, while one is running.
+    pub recheck: Option<RecheckProgress>,
 }
 
 /// A job of the client.
@@ -228,6 +248,12 @@ struct Entry {
     state: Arc<Mutex<JobState>>,
     task: Option<JoinHandle<()>>,
     added_at: u64,
+    /// The order the job was added in, which breaks a priority tie.
+    order: u64,
+    /// The queue priority: higher runs first, and zero is normal.
+    priority: i32,
+    /// Whether the reader paused this job by hand, so the queue leaves it be.
+    user_paused: bool,
     sequential: bool,
     /// The trackers the reader added and dropped, shared with the running job.
     edits: Arc<Mutex<TrackerEdits>>,
@@ -244,6 +270,12 @@ pub struct TorrentClient {
     /// The router's port mapping, when the reader asks for it, with the
     /// port it was asked for.
     portmap: Mutex<Option<(u16, Arc<PortMap>)>>,
+    /// How many torrents may run at once; zero is no limit.
+    max_active: Mutex<usize>,
+    /// Called when a slot may have come free, so the queue looks again.
+    hook: Mutex<Option<SlotHook>>,
+    /// The next order number handed to a new job.
+    next_order: AtomicU64,
 }
 
 impl TorrentClient {
@@ -255,6 +287,9 @@ impl TorrentClient {
             options: Arc::new(Mutex::new(TorrentOptions::default())),
             lpd: Arc::new(Mutex::new(None)),
             portmap: Mutex::new(None),
+            max_active: Mutex::new(0),
+            hook: Mutex::new(None),
+            next_order: AtomicU64::new(0),
         }
     }
 
@@ -365,6 +400,7 @@ impl TorrentClient {
         control.set_limits(*self.limits.lock().expect("the limits"));
         if request.start_paused {
             control.set_paused(true);
+            control.set_queued(false);
         }
         let state = Arc::new(Mutex::new(JobState::new()));
         if let Source::Magnet(magnet) = &source {
@@ -379,7 +415,7 @@ impl TorrentClient {
             state.status = if request.start_paused {
                 JobStatus::Paused
             } else {
-                JobStatus::Looking
+                JobStatus::Queued
             };
         }
         {
@@ -389,6 +425,7 @@ impl TorrentClient {
                     "{id} is already a job of this session"
                 )));
             }
+            let order = self.next_order.fetch_add(1, Ordering::Relaxed);
             jobs.insert(
                 id.clone(),
                 Entry {
@@ -400,18 +437,23 @@ impl TorrentClient {
                     state: state.clone(),
                     task: None,
                     added_at: now_millis(),
+                    order,
+                    priority: 0,
+                    user_paused: request.start_paused,
                     sequential: request.sequential,
                     edits: Arc::new(Mutex::new(TrackerEdits::default())),
                 },
             );
         }
-        self.start(&id).await?;
+        // The queue decides whether the job starts now or waits for a slot.
+        self.reconcile();
         Ok(id)
     }
 
-    /// Start a job that was paused.
-    pub async fn start(&self, id: &str) -> Result<(), TorrentError> {
+    /// Spawn the loop of a job that has no task yet.
+    pub fn start(&self, id: &str) -> Result<(), TorrentError> {
         let mut jobs = self.jobs.lock().expect("the jobs");
+        let hook = self.hook.lock().ok().and_then(|held| held.clone());
         let entry = jobs
             .get_mut(id)
             .ok_or_else(|| TorrentError::Failed(format!("{id} is not a job of this session")))?;
@@ -430,45 +472,73 @@ impl TorrentClient {
             lpd: self.lpd.clone(),
             sequential: entry.sequential,
             edits: entry.edits.clone(),
+            slot_hook: hook,
         });
         entry.task = Some(tokio::spawn(engine::run(job)));
         Ok(())
     }
 
-    /// Stop a job where it is; the bytes that are there stay.
+    /// Stop a job where it is; the bytes that are there stay. The slot it
+    /// held goes to the next job in the queue.
     pub fn pause(&self, id: &str) -> Result<(), TorrentError> {
-        let jobs = self.jobs.lock().expect("the jobs");
-        let entry = jobs
-            .get(id)
-            .ok_or_else(|| TorrentError::Failed(format!("{id} is not a job of this session")))?;
-        entry.control.set_paused(true);
+        {
+            let mut jobs = self.jobs.lock().expect("the jobs");
+            let entry = jobs.get_mut(id).ok_or_else(|| {
+                TorrentError::Failed(format!("{id} is not a job of this session"))
+            })?;
+            entry.user_paused = true;
+            entry.control.set_queued(false);
+            entry.control.set_paused(true);
+            if entry.task.is_none() {
+                if let Ok(mut state) = entry.state.lock() {
+                    state.status = JobStatus::Paused;
+                }
+            }
+        }
+        self.reconcile();
         Ok(())
     }
 
-    /// Let a job go on.
+    /// Let a job go on. It runs when a slot is free; until then it is queued.
     pub fn resume(&self, id: &str) -> Result<(), TorrentError> {
-        let jobs = self.jobs.lock().expect("the jobs");
-        let entry = jobs
-            .get(id)
-            .ok_or_else(|| TorrentError::Failed(format!("{id} is not a job of this session")))?;
-        entry.control.set_paused(false);
+        {
+            let mut jobs = self.jobs.lock().expect("the jobs");
+            let entry = jobs.get_mut(id).ok_or_else(|| {
+                TorrentError::Failed(format!("{id} is not a job of this session"))
+            })?;
+            entry.user_paused = false;
+            if entry.task.is_some() {
+                entry.control.set_paused(false);
+            }
+        }
+        self.reconcile();
         Ok(())
     }
 
     /// Stop every job of the session where it is.
     pub fn pause_all(&self) {
-        let jobs = self.jobs.lock().expect("the jobs");
-        for entry in jobs.values() {
+        let mut jobs = self.jobs.lock().expect("the jobs");
+        for entry in jobs.values_mut() {
+            entry.user_paused = true;
+            entry.control.set_queued(false);
             entry.control.set_paused(true);
+            if entry.task.is_none() {
+                if let Ok(mut state) = entry.state.lock() {
+                    state.status = JobStatus::Paused;
+                }
+            }
         }
     }
 
-    /// Let every job of the session go on.
+    /// Let every job of the session go on; the queue keeps its ceiling.
     pub fn resume_all(&self) {
-        let jobs = self.jobs.lock().expect("the jobs");
-        for entry in jobs.values() {
-            entry.control.set_paused(false);
+        {
+            let mut jobs = self.jobs.lock().expect("the jobs");
+            for entry in jobs.values_mut() {
+                entry.user_paused = false;
+            }
         }
+        self.reconcile();
     }
 
     /// Remove a job, and with it the files it wrote.
@@ -500,6 +570,7 @@ impl TorrentClient {
         if delete_files {
             let _ = tokio::fs::remove_dir_all(&entry.directory).await;
         }
+        self.reconcile();
         Ok(())
     }
 
@@ -548,39 +619,6 @@ impl TorrentClient {
             .lock()
             .map_err(|_| TorrentError::Failed("the job is not running".into()))?;
         state.wanted = wanted;
-        Ok(())
-    }
-
-    /// Check the files on disk against the torrent again: the pieces that are
-    /// there are found by hashing them, and the job goes on with those.
-    pub fn recheck(&self, id: &str) -> Result<(), TorrentError> {
-        let jobs = self.jobs.lock().expect("the jobs");
-        let entry = jobs
-            .get(id)
-            .ok_or_else(|| TorrentError::Failed(format!("{id} is not a job of this session")))?;
-        let (metainfo, wanted) = {
-            let state = entry
-                .state
-                .lock()
-                .map_err(|_| TorrentError::Failed("the job is not running".into()))?;
-            let metainfo = match &entry.source {
-                Source::Metainfo(metainfo) => Some(metainfo.clone()),
-                Source::Magnet(_) => state.metainfo.clone(),
-            };
-            (
-                metainfo.ok_or_else(|| {
-                    TorrentError::Failed("the torrent has no file list yet".into())
-                })?,
-                state.wanted.clone(),
-            )
-        };
-        let chosen = file_selection(&metainfo, &wanted);
-        let have = pieces_on_disk(&entry.directory, &metainfo, &chosen)?;
-        let piece_map = PieceMap::new(metainfo.piece_length, metainfo.total_length);
-        if let Ok(mut state) = entry.state.lock() {
-            state.have = have;
-            state.downloaded = present_bytes(&piece_map, &state.have);
-        }
         Ok(())
     }
 
@@ -714,6 +752,8 @@ impl TorrentClient {
             leechers: state.leechers,
             added_at: entry.added_at,
             error: state.error.clone(),
+            priority: entry.priority,
+            recheck: state.recheck,
         }
     }
 }

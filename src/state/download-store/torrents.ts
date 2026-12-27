@@ -34,6 +34,8 @@ function rowStatus(job: TorrentSummary): Download["status"] {
   switch (job.status.state) {
     case "paused":
       return "paused";
+    case "queued":
+      return "queued";
     case "completed":
     case "seeding":
       return "completed";

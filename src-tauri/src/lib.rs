@@ -204,6 +204,9 @@ pub fn run() {
             // A torrent that finishes or breaks says so in the notification
             // area, because its window is usually closed by then.
             torrent_notify::start(app.handle().clone());
+            // The saved torrent limits and the queue ceiling apply before the
+            // first job runs, not only after the reader saves them again.
+            crate::torrent::apply_limits(&app.state::<AppState>().engine_settings());
             // The queue's schedule is read on a clock, so a window that opens
             // while nobody is looking still starts the queue.
             schedule::start(app.handle().clone());
@@ -292,6 +295,7 @@ pub fn run() {
             torrent::torrent_job,
             torrent::torrent_pause,
             torrent::torrent_resume,
+            torrent::torrent_set_priority,
             torrent::torrent_set_seeding,
             torrent::torrent_seeding,
             torrent::set_torrent_seeding,
@@ -308,7 +312,7 @@ pub fn run() {
             torrent::torrent_settings,
             torrent::set_torrent_settings,
             torrent::torrent_port_mapping,
-            torrent::show_torrent_window,
+            torrent::window::show_torrent_window,
             delete_download_file,
             remove_download,
             set_speed_limit,

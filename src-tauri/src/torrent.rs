@@ -15,13 +15,12 @@
 //! a path, or an address the file sits at, and both arrive here as bytes.
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State};
 
 use idm_torrent::{JobRequest, JobSource, TorrentClient, TorrentJob};
 
@@ -37,8 +36,16 @@ pub struct Torrents {
 static TORRENTS: OnceLock<Torrents> = OnceLock::new();
 
 pub(crate) fn torrents() -> &'static Torrents {
-    TORRENTS.get_or_init(|| Torrents {
-        client: TorrentClient::new(),
+    TORRENTS.get_or_init(|| {
+        let client = TorrentClient::new();
+        // When a job finishes, fails or fills its slot, the queue looks again
+        // so the next waiting torrent starts without a poll of its own.
+        client.set_slot_hook(Arc::new(|| {
+            if let Some(torrents) = TORRENTS.get() {
+                torrents.client.reconcile();
+            }
+        }));
+        Torrents { client }
     })
 }
 
@@ -118,6 +125,15 @@ pub struct TorrentSettings {
     /// Whether the router is asked to open the torrent port.
     #[serde(default)]
     pub port_mapping: bool,
+    /// How many torrents may run at once; zero is no limit.
+    #[serde(default = "default_max_active")]
+    pub max_active: u32,
+}
+
+/// The default ceiling of active torrents: a home connection and a home disk
+/// do better with a few at a time than with all of them.
+fn default_max_active() -> u32 {
+    3
 }
 
 /// The default of a switch that ships on.
@@ -214,7 +230,7 @@ pub async fn torrent_start(
     if seeding {
         let _ = torrents().client.set_seeding(&id, true);
     }
-    show(&app, Some(id.as_str()));
+    window::show(&app, Some(id.as_str()));
     torrents()
         .client
         .job(&id)
@@ -282,7 +298,7 @@ pub fn torrent_set_seeding(id: String, seeding: bool) -> Result<(), String> {
 /// edited, or one that was moved in by hand, is either taken as it is or
 /// downloaded again — never trusted because it has the right name.
 #[tauri::command]
-pub fn torrent_recheck(id: String) -> Result<(), String> {
+pub async fn torrent_recheck(id: String) -> Result<(), String> {
     torrents()
         .client
         .recheck(&id)
@@ -519,6 +535,7 @@ pub fn set_torrent_settings(
         saved.torrent_dht_nodes = settings.dht_nodes;
         saved.torrent_lpd = settings.lpd;
         saved.torrent_port_mapping = settings.port_mapping;
+        saved.torrent_max_active = settings.max_active;
     });
     let saved = state.engine_settings();
     // The file is written by modify_settings; the jobs that are running are
@@ -543,6 +560,9 @@ pub fn apply_limits(settings: &EngineSettings) {
         settings.torrent_seed_ratio,
         settings.torrent_seed_minutes,
     );
+    torrents()
+        .client
+        .set_max_active(settings.torrent_max_active as usize);
     idm_torrent::set_nodes(settings.torrent_dht_nodes.clone());
     // The options start sockets and tasks, which need the async runtime;
     // the settings save itself is synchronous.
@@ -586,7 +606,18 @@ fn saved_settings(settings: &EngineSettings) -> TorrentSettings {
         dht_nodes: settings.torrent_dht_nodes.clone(),
         lpd: settings.torrent_lpd,
         port_mapping: settings.torrent_port_mapping,
+        max_active: settings.torrent_max_active,
     }
+}
+
+/// Set the queue priority of a torrent: higher runs first, zero is normal.
+/// The jobs past the active ceiling wait as queued, in priority order.
+#[tauri::command]
+pub fn torrent_set_priority(id: String, priority: i32) -> Result<(), String> {
+    torrents()
+        .client
+        .set_priority(&id, priority)
+        .map_err(|error| error.to_string())
 }
 
 /// Whether the source is a magnet link rather than a file or an address.
@@ -665,74 +696,9 @@ async fn fetch_torrent(source: &str, proxy: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// The torrent window. One window shows every job, the way the video window
-/// shows every manifest.
-pub const WINDOW: &str = "torrent";
+pub mod window;
 
-/// The window opens wide: the left pane lists the jobs and the right one shows
-/// the files, the peers and the trackers of the job that is chosen, which is
-/// two panes side by side rather than a column.
-const WIDTH: f64 = 1040.0;
-const HEIGHT: f64 = 700.0;
-const MIN_WIDTH: f64 = 760.0;
-const MIN_HEIGHT: f64 = 520.0;
-
-/// Open the torrent window, or bring it forward. The job that was just added
-/// is named, so the window can show it first; a window that is only being
-/// raised names none.
-fn show(app: &AppHandle, id: Option<&str>) {
-    let app = app.clone();
-    let id = id.map(str::to_string);
-    let _ = app
-        .clone()
-        .run_on_main_thread(move || show_now(&app, id.as_deref()));
-}
-
-fn show_now(app: &AppHandle, id: Option<&str>) {
-    if let Some(window) = app.get_webview_window(WINDOW) {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-        if let Some(id) = id {
-            let _ = window.emit("torrent://job", json!({ "id": id }));
-        }
-        return;
-    }
-
-    let mut builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-        .title("Torrents")
-        .inner_size(WIDTH, HEIGHT)
-        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
-        .decorations(false)
-        .center()
-        .visible(false);
-    // The marker says what this window is before the page loads. It is set
-    // whether or not a job is named, because a window without it renders the
-    // main window again and never becomes visible.
-    let marker = match id {
-        Some(id) => format!("window.__BDM_TORRENT__ = {{ id: \"{id}\" }};"),
-        None => "window.__BDM_TORRENT__ = {};".to_string(),
-    };
-    builder = builder.initialization_script(marker);
-    match builder.build() {
-        Ok(window) => crate::window_style::round_corners(&window),
-        Err(error) => {
-            idm_core::log::write("warn", &format!("the torrent window did not open: {error}"))
-        }
-    }
-}
-
-/// Open the torrent window, or bring the one that is there forward. There is
-/// one window for every job, so this never opens a second one.
-///
-/// Async on purpose: the window is built on the main thread, the one the
-/// window toolkit runs on, and a synchronous command runs on that same
-/// thread — there `run_on_main_thread` runs the build inline, inside the
-/// webview's IPC handler, and WebView2 never finishes creating the window.
-#[tauri::command(async)]
-pub fn show_torrent_window(app: AppHandle) {
-    show(&app, None);
-}
+pub use window::{show_torrent_window, WINDOW};
 
 #[cfg(test)]
 mod tests {
@@ -767,6 +733,7 @@ mod tests {
             torrent_dht_nodes: vec!["dht.example.org:6881".into()],
             torrent_lpd: false,
             torrent_port_mapping: true,
+            torrent_max_active: 5,
             ..EngineSettings::default()
         };
         assert_eq!(
@@ -780,6 +747,7 @@ mod tests {
                 dht_nodes: vec!["dht.example.org:6881".into()],
                 lpd: false,
                 port_mapping: true,
+                max_active: 5,
             }
         );
     }

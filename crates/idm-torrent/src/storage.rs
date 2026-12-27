@@ -186,61 +186,87 @@ pub fn pieces_on_disk(
     metainfo: &Metainfo,
     chosen: &[usize],
 ) -> Result<Vec<bool>, TorrentError> {
+    pieces_on_disk_with(root, metainfo, chosen, |_, _| {})
+}
+
+/// The pieces of a torrent that are already on disk, reporting progress as
+/// each piece is hashed. `progress(done, total)` is called once per piece in
+/// order, so a reader watching a large torrent sees the count move instead of
+/// a button that looks stuck.
+pub fn pieces_on_disk_with(
+    root: &Path,
+    metainfo: &Metainfo,
+    chosen: &[usize],
+    mut progress: impl FnMut(u64, u64),
+) -> Result<Vec<bool>, TorrentError> {
+    use std::io::{Seek, SeekFrom};
+
     let piece_map = PieceMap::new(metainfo.piece_length, metainfo.total_length);
-    let mut hashers: Vec<sha1::Sha1> = (0..piece_map.count).map(|_| sha1::Sha1::new()).collect();
     let mut indices: Vec<usize> = chosen.to_vec();
     indices.sort_unstable();
     indices.dedup();
 
+    // Every chosen file is opened once. A file that is whole is read where it
+    // is; a file that is still being written is read from its part file. A
+    // file that is not there counts as missing bytes, never as zeros.
+    let mut files: Vec<(u64, u64, Option<std::fs::File>)> = Vec::with_capacity(indices.len());
     for index in indices {
         let Some(file) = metainfo.files.get(index) else {
             continue;
         };
-        let Some(relative) = safe_path(&file.path) else {
-            continue;
-        };
-        let path = root.join(relative);
-        // A file that is whole is read where it is; a file that is still
-        // being written is read from its part file.
-        let source = if path.exists() {
-            path
-        } else {
-            part_path(&path)
-        };
-        let Ok(mut handle) = std::fs::File::open(&source) else {
-            continue;
-        };
-        let file_end = file.offset + file.length;
-        let mut at = 0u64;
-        while at < file.length {
-            let piece = piece_map.index_at(file.offset + at);
-            if piece >= piece_map.count {
-                break;
-            }
-            let piece_end = piece_map.offset_of(piece) + piece_map.length_of(piece);
-            let to = file_end.min(piece_end);
-            let amount = (to - (file.offset + at)) as usize;
-            let mut buffer = vec![0u8; amount];
-            // A file that is shorter than it should be stops here: the rest
-            // of the piece is missing, and its hash will not match.
-            if handle.read_exact(&mut buffer).is_err() {
-                break;
-            }
-            hashers[piece as usize].update(&buffer);
-            at += amount as u64;
-        }
+        let handle = safe_path(&file.path).and_then(|relative| {
+            let path = root.join(relative);
+            let source = if path.exists() {
+                path
+            } else {
+                part_path(&path)
+            };
+            std::fs::File::open(source).ok()
+        });
+        files.push((file.offset, file.length, handle));
     }
 
-    let mut have = Vec::with_capacity(piece_map.count as usize);
-    for (index, hasher) in hashers.into_iter().enumerate() {
+    let count = piece_map.count;
+    let mut have = Vec::with_capacity(count as usize);
+    for piece in 0..count {
+        let start = piece_map.offset_of(piece);
+        let end = start + piece_map.length_of(piece);
+        let mut hasher = sha1::Sha1::new();
+        let mut complete = true;
+        for (offset, length, handle) in files.iter_mut() {
+            let file_start = *offset;
+            let file_end = *offset + *length;
+            if end <= file_start || start >= file_end {
+                continue;
+            }
+            let from = file_start.max(start);
+            let to = file_end.min(end);
+            let amount = (to - from) as usize;
+            let Some(handle) = handle.as_mut() else {
+                complete = false;
+                continue;
+            };
+            let mut buffer = vec![0u8; amount];
+            // A file shorter than it should be fails the read here: the rest
+            // of the piece is missing, and its hash will not match.
+            if handle.seek(SeekFrom::Start(from - file_start)).is_err()
+                || handle.read_exact(&mut buffer).is_err()
+            {
+                complete = false;
+                continue;
+            }
+            hasher.update(&buffer);
+        }
         let mut digest = [0u8; 20];
         digest.copy_from_slice(&hasher.finalize());
-        let matches = metainfo
-            .pieces
-            .get(index)
-            .map(|hash| hash.eq_ignore_ascii_case(&hex_encode(&digest)))
-            .unwrap_or(false);
+        let matches = complete
+            && metainfo
+                .pieces
+                .get(piece as usize)
+                .map(|hash| hash.eq_ignore_ascii_case(&hex_encode(&digest)))
+                .unwrap_or(false);
         have.push(matches);
+        progress(piece + 1, count);
     }
     Ok(have)
 }

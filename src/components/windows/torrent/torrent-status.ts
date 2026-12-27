@@ -16,6 +16,8 @@ export function statusSentence(status: TorrentStatus): string {
       return "Downloading";
     case "paused":
       return "Paused";
+    case "queued":
+      return "Queued";
     case "completed":
       return "Finished";
     case "seeding":
@@ -29,6 +31,7 @@ export function statusSentence(status: TorrentStatus): string {
 export function statusTone(status: TorrentStatus): TorrentTone {
   switch (status.state) {
     case "paused":
+    case "queued":
       return "paused";
     case "completed":
     case "seeding":
@@ -56,7 +59,11 @@ export function canResume(job: TorrentJob): boolean {
 
 /** Whether a working job can be held. */
 export function canPause(job: TorrentJob): boolean {
-  return isMoving(job.status) || job.status.state === "idle";
+  return (
+    isMoving(job.status) ||
+    job.status.state === "idle" ||
+    job.status.state === "queued"
+  );
 }
 
 /** How much of the job is on disk, from 0 to 1. */

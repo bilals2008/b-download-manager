@@ -18,6 +18,7 @@ import { TorrentHero } from "./torrent-hero";
 import { TorrentOverview } from "./torrent-overview";
 import { TorrentPeers } from "./torrent-peers";
 import { TorrentPieces } from "./torrent-pieces";
+import { TorrentPriority } from "./torrent-priority";
 import { TorrentTabs, type TorrentTabId } from "./torrent-tabs";
 import { TorrentTrackers } from "./torrent-trackers";
 import { isDone } from "./torrent-status";
@@ -183,13 +184,16 @@ export function TorrentDetails({ job, busy, run }: TorrentDetailsProps) {
             {seeding ? "Stop seeding" : "Seed"}
           </DialogAction>
         ) : null}
+        <TorrentPriority job={job} busy={busy} run={run} />
         <DialogAction
           tone="quiet"
           icon={wheel("recheck")}
-          disabled={busy}
+          disabled={busy || job.recheck !== null}
           onClick={() => act("recheck", () => torrentRecheck(job.infoHash))}
         >
-          Recheck
+          {job.recheck
+            ? `Checking ${job.recheck.done}/${job.recheck.total}`
+            : "Recheck"}
         </DialogAction>
         <DialogAction
           tone="quiet"

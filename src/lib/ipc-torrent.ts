@@ -77,6 +77,7 @@ export type TorrentStatus =
   | { state: "noPeers" }
   | { state: "downloading" }
   | { state: "paused" }
+  | { state: "queued" }
   | { state: "completed" }
   | { state: "seeding" }
   | { state: "failed"; message: string };
@@ -145,6 +146,10 @@ export interface TorrentJob {
   addedAt: number;
   /** What went wrong, when something did. */
   error: string | null;
+  /** The queue priority: higher runs first, and zero is normal. */
+  priority: number;
+  /** How far the check of the files on disk has got, while one is running. */
+  recheck: { done: number; total: number } | null;
 }
 
 /** One job, as the download list shows it: enough for a row, nothing more. */
@@ -211,6 +216,8 @@ export interface TorrentSettings {
   lpd: boolean;
   /** Whether the router is asked to open the torrent port. */
   portMapping: boolean;
+  /** How many torrents may run at once; zero is no limit. */
+  maxActive: number;
 }
 
 /** What the router's port mapping is doing. */
@@ -281,6 +288,11 @@ export function torrentPause(id: string): Promise<void> {
 /** Let a job go on. */
 export function torrentResume(id: string): Promise<void> {
   return invoke<void>("torrent_resume", { id });
+}
+
+/** Set the queue priority of a job: higher runs first, zero is normal. */
+export function torrentSetPriority(id: string, priority: number): Promise<void> {
+  return invoke<void>("torrent_set_priority", { id, priority });
 }
 
 /** Turn the upload of a job on or off. */
