@@ -5,7 +5,7 @@
 //! The clients that still return a signed, direct `url` for every format are
 //! asked here — no JavaScript player, no external tool — and their formats
 //! become the same `Files` plan the rest of the media path already downloads
-//! and muxes. iOS is the primary client; the ANDROID_VR client follows it, so
+//! and muxes. visionOS is the primary client; iOS and ANDROID_VR follow it, so
 //! one client losing its URL rights does not stop every video.
 //!
 //! Each request needs the page's `visitorData` and `signatureTimestamp`

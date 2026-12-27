@@ -171,7 +171,7 @@ pub(super) fn maybe_redirect(
         .pace
         .lock()
         .expect("pace lock poisoned")
-        .rates(Instant::now());
+        .settled_rates(Instant::now());
 
     // A free slot is what a rebalance needs; a stalled range is handed over
     // even when every slot is busy, because its connection is holding one
@@ -205,6 +205,11 @@ pub(super) fn maybe_redirect(
 }
 
 /// Request one byte range and write it into the segment's part file.
+///
+/// A host that paces long responses (YouTube's media servers) is asked for a
+/// bounded chunk at a time, all inside this one connection, so a range of any
+/// length is fetched at line speed. Every other host gets its whole range in
+/// one request.
 pub(super) async fn fetch_range(
     download: &Arc<Download>,
     limits: &Limits,
@@ -224,130 +229,202 @@ pub(super) async fn fetch_range(
 
     download.set_seg_status(seg_id, SegmentStatus::Connecting);
 
-    // The whole file in one range, or a file whose size is unknown: the
-    // server may answer with the whole file instead of the range. A range
-    // that starts after the first byte is never the whole file, whatever its
-    // end says.
     let total = download.total.load(Ordering::SeqCst);
-    let covers_all = from == 0
-        && match to {
-            None => true,
-            Some(to) => total > 0 && to + 1 == total && seg_start == 0,
-        };
-
     // The validator proves that every range is answered from the same version
     // of the file. A server whose copy changed answers the whole file
     // instead, which `open` turns into an error.
     let validator = download.validator();
     let expected_total = (total > 0).then_some(total);
     let source = download.source();
-    let opened = source
-        .open(from, to, covers_all, validator.as_deref(), expected_total)
-        .await;
-    let mut stream = match opened {
-        Ok(stream) => stream,
-        Err(error) => {
-            // The status is the one fact a caller needs to tell "the address
-            // was refused" from "the network blinked", and it is gone once
-            // the refusal has been rendered into a message.
-            download.note_status(error.status);
-            return Err(error);
-        }
-    };
-    download.set_seg_status(seg_id, SegmentStatus::Receiving);
-
-    let Some(part) = download.seg_part(seg_id) else {
-        // The range was given up while the connection was opening: another
-        // connection owns the file now, and this one has nothing to write.
-        return Ok(());
-    };
-    let mut file = OpenOptions::new()
-        .create(true)
-        // The part file holds the bytes of one range, from the first byte of
-        // the range. It is never truncated here: a resumed download writes
-        // over the bytes it has and keeps the rest.
-        .truncate(false)
-        .write(true)
-        .open(&part)
-        .map_err(|e| TransferError::permanent(e.to_string()))?;
+    let chunk_limit = crate::media::youtube::range_request_limit(&download.current_url());
 
     let base = from - seg_start;
-    file.seek(SeekFrom::Start(base))
-        .map_err(|e| TransferError::permanent(e.to_string()))?;
+    let mut file: Option<std::fs::File> = None;
 
     let mut written = 0u64;
+    let mut cursor = from;
     // Set when the response was dropped because the user paused or stopped
     // the download. Such a response is not the end of a file whose size the
     // server never told, so the range must not be closed as if it were.
     let mut interrupted = false;
 
-    while let Some(item) = stream.next().await {
-        // A pause or a cancel reaches a range that is streaming: the response
-        // is dropped, which closes its connection, and the task waits for the
-        // resume or ends. A resume asks for the range again from the byte the
-        // part file ended on.
-        if download.control.is_paused() || download.is_cancelled(epoch) {
-            interrupted = true;
-            if download.control.is_paused() {
-                download.set_seg_status(seg_id, SegmentStatus::Paused);
+    loop {
+        // What this one request asks for: the rest of the range, or at most
+        // one bounded chunk on a host that paces long responses.
+        let request_to = match (to, chunk_limit) {
+            (Some(end), Some(limit)) if end >= cursor && end - cursor + 1 > limit => {
+                Some(cursor + limit - 1)
             }
+            (Some(end), _) => Some(end),
+            (None, _) => None,
+        };
+        // The whole file in one range, or a file whose size is unknown: the
+        // server may answer with the whole file instead of the range. A range
+        // that starts after the first byte is never the whole file, whatever
+        // its end says.
+        let covers_all = cursor == 0
+            && match request_to {
+                None => true,
+                Some(end) => total > 0 && end + 1 == total && seg_start == 0,
+            };
+
+        let opened = source
+            .open(
+                cursor,
+                request_to,
+                covers_all,
+                validator.as_deref(),
+                expected_total,
+            )
+            .await;
+        let mut stream = match opened {
+            Ok(stream) => stream,
+            Err(error) => {
+                // The status is the one fact a caller needs to tell "the
+                // address was refused" from "the network blinked", and it is
+                // gone once the refusal has been rendered into a message.
+                download.note_status(error.status);
+                return Err(error);
+            }
+        };
+        download.set_seg_status(seg_id, SegmentStatus::Receiving);
+
+        // The part file is opened once the server has answered the first
+        // request, so a refused address fails before a file is touched and a
+        // disk that cannot be written fails on the first answer, not on a
+        // retry of the network.
+        if file.is_none() {
+            let Some(part) = download.seg_part(seg_id) else {
+                // The range was given up while the connection was opening:
+                // another connection owns the file now.
+                return Ok(());
+            };
+            let mut opened = OpenOptions::new()
+                .create(true)
+                // The part file holds the bytes of one range, from the first
+                // byte of the range. It is never truncated here: a resumed
+                // download writes over the bytes it has and keeps the rest.
+                .truncate(false)
+                .write(true)
+                .open(&part)
+                .map_err(|e| TransferError::permanent(e.to_string()))?;
+            opened
+                .seek(SeekFrom::Start(base))
+                .map_err(|e| TransferError::permanent(e.to_string()))?;
+            file = Some(opened);
+        }
+
+        let mut chunk_written = 0u64;
+        while let Some(item) = stream.next().await {
+            // A pause or a cancel reaches a range that is streaming: the
+            // response is dropped, which closes its connection, and the task
+            // waits for the resume or ends. A resume asks for the range again
+            // from the byte the part file ended on.
+            if download.control.is_paused() || download.is_cancelled(epoch) {
+                interrupted = true;
+                if download.control.is_paused() {
+                    download.set_seg_status(seg_id, SegmentStatus::Paused);
+                }
+                break;
+            }
+
+            let bytes = item.map_err(TransferError::msg)?;
+            if bytes.is_empty() {
+                continue;
+            }
+
+            // The segment may have been shortened while this request was
+            // running, because a new connection took over the tail of the
+            // range. A range that is gone was given up as a whole: the other
+            // connection fetches the file.
+            let Some((_, seg_end, _)) = download.seg_snapshot(seg_id) else {
+                return Ok(());
+            };
+            let position = cursor + chunk_written;
+            if position >= seg_end {
+                break;
+            }
+
+            let take = ((seg_end - position).min(bytes.len() as u64)) as usize;
+
+            // The bandwidth caps are applied before the bytes hit the disk.
+            limits.global_speed.reserve(take as u64).await;
+            download.limiter.reserve(take as u64).await;
+
+            file.as_mut()
+                .expect("the part file is open")
+                .write_all(&bytes[..take])
+                .map_err(|e| TransferError::permanent(e.to_string()))?;
+            chunk_written += take as u64;
+            written += take as u64;
+
+            download.record_progress(seg_id, base + written, SegmentStatus::Receiving);
+
+            // The head of the file is the data of the first range. It is kept
+            // while it streams in, so the other ranges can be compared with
+            // it as soon as it is there.
+            if seg_start == 0 {
+                let mut head = download.head.lock().expect("head lock poisoned");
+                if head.len() < verify::HEAD_BUFFER {
+                    let take = (verify::HEAD_BUFFER - head.len()).min(take);
+                    head.extend_from_slice(&bytes[..take]);
+                }
+            }
+
+            // The range may have been rolled back while this request was
+            // running, because the data was not the data of this range.
+            let Some((_, _, current)) = download.seg_snapshot(seg_id) else {
+                // The plan was given up (the download fell back to one
+                // connection) while this chunk was being written.
+                return Ok(());
+            };
+            if current < base + written {
+                return Err(TransferError::msg(ROLLED_BACK_MESSAGE));
+            }
+        }
+
+        if let Some(file) = file.as_mut() {
+            file.flush()
+                .map_err(|e| TransferError::permanent(e.to_string()))?;
+        }
+
+        if interrupted {
             break;
         }
 
-        let bytes = item.map_err(TransferError::msg)?;
-        if bytes.is_empty() {
-            continue;
-        }
-
-        // The segment may have been shortened while this request was running,
-        // because a new connection took over the tail of the range. A range
-        // that is gone was given up as a whole: the other connection fetches
-        // the file.
-        let Some((_, seg_end, _)) = download.seg_snapshot(seg_id) else {
+        let Some((_, seg_end, downloaded)) = download.seg_snapshot(seg_id) else {
             return Ok(());
         };
-        let position = from + written;
-        if position >= seg_end {
+        // The segment may have been shortened, finished or given up while
+        // this request ran: there is no next chunk to ask for.
+        if cursor + chunk_written >= seg_end
+            || (seg_end != UNKNOWN_END && downloaded >= seg_end - seg_start)
+        {
             break;
         }
 
-        let take = ((seg_end - position).min(bytes.len() as u64)) as usize;
-
-        // The bandwidth caps are applied before the bytes hit the disk.
-        limits.global_speed.reserve(take as u64).await;
-        download.limiter.reserve(take as u64).await;
-
-        file.write_all(&bytes[..take])
-            .map_err(|e| TransferError::permanent(e.to_string()))?;
-        written += take as u64;
-
-        download.record_progress(seg_id, base + written, SegmentStatus::Receiving);
-
-        // The head of the file is the data of the first range. It is kept
-        // while it streams in, so the other ranges can be compared with it
-        // as soon as it is there.
-        if seg_start == 0 {
-            let mut head = download.head.lock().expect("head lock poisoned");
-            if head.len() < verify::HEAD_BUFFER {
-                let take = (verify::HEAD_BUFFER - head.len()).min(take);
-                head.extend_from_slice(&bytes[..take]);
+        if let Some(end) = request_to {
+            let wanted = end - cursor + 1;
+            if chunk_written < wanted {
+                // The connection closed before the end of the chunk. The rest
+                // is asked for again from the byte the part file reached.
+                return Err(TransferError::msg(format!(
+                    "the response ended after {chunk_written} of {wanted} bytes"
+                )));
             }
         }
 
-        // The range may have been rolled back while this request was
-        // running, because the data was not the data of this range.
-        let Some((_, _, current)) = download.seg_snapshot(seg_id) else {
-            // The plan was given up (the download fell back to one
-            // connection) while this chunk was being written.
+        cursor += chunk_written;
+        let Some((_, _, downloaded)) = download.seg_snapshot(seg_id) else {
             return Ok(());
         };
-        if current < base + written {
-            return Err(TransferError::msg(ROLLED_BACK_MESSAGE));
+        let Some(end) = to else {
+            break;
+        };
+        if cursor > end || (seg_end != UNKNOWN_END && downloaded >= seg_end - seg_start) {
+            break;
         }
     }
-
-    file.flush()
-        .map_err(|e| TransferError::permanent(e.to_string()))?;
 
     // A segment whose length the server never told us ends with the response.
     // An interrupted response is not an end: the rest is asked for again after

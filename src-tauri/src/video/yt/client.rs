@@ -2,6 +2,36 @@
 
 use super::*;
 
+/// The visionOS client version the player response is asked from.
+const VISIONOS_CLIENT_VERSION: &str = "1.02";
+const VISIONOS_UA: &str =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
+/// The visionOS client. It answers with plain, unciphered stream addresses
+/// that carry no throttling parameter, and googlevideo serves every range of
+/// them. It is asked first; the mobile clients answer when it refuses a video
+/// (a Made-for-Kids video, for example).
+pub(super) fn visionos_profile(visitor: &str) -> PlayerProfile {
+    PlayerProfile {
+        label: "VISIONOS",
+        user_agent: VISIONOS_UA,
+        player_client: json!({
+            "clientName": "VISIONOS",
+            "clientVersion": VISIONOS_CLIENT_VERSION,
+            "deviceMake": "Apple",
+            "deviceModel": "RealityDevice17,1",
+            "userAgent": VISIONOS_UA,
+            "osName": "visionOS",
+            "osVersion": "26.5.23O471",
+            "hl": "en",
+            "gl": "US",
+            "visitorData": visitor,
+        }),
+        client_name: Some("101"),
+        client_version: VISIONOS_CLIENT_VERSION,
+    }
+}
+
 pub(super) fn ios_profile(visitor: &str) -> PlayerProfile {
     PlayerProfile {
         label: "iOS",

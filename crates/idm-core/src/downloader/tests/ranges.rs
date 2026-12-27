@@ -314,6 +314,67 @@ async fn a_transient_range_failure_is_retried() {
 /// A file that starts on one range grows as soon as that range is worth a
 /// second connection. A single range has nothing to be compared with, so the
 /// balance rule that holds back the others must not hold it at one forever.
+/// YouTube's media servers pace one long response, so a range longer than
+/// the limit is asked for in bounded pieces, all on the same connection. The
+/// file still holds every byte, and no piece is longer than the limit.
+#[tokio::test]
+async fn a_youtube_range_is_fetched_in_bounded_pieces() {
+    let limit = crate::media::youtube::RANGE_REQUEST_LIMIT as usize;
+    let total = limit * 2 + 4096;
+    let data: Vec<u8> = (0..total).map(|i| (i % 251) as u8).collect();
+    let (url, requests) = spawn_range_server(data.clone());
+    // Any host whose path ends in `/videoplayback` is a YouTube media address.
+    let url = url.replace("/file.bin", "/videoplayback");
+    let dir = temp_dir("youtube-pieces");
+    let dest = dir.join("out.bin");
+
+    let download = Download::new(71, url, dest.clone(), 1, None, None).expect("download");
+    run(silent(), Limits::default(), download.clone()).await;
+
+    assert_eq!(
+        download.info().status,
+        Status::Completed,
+        "error: {:?}",
+        download.info().error
+    );
+    assert_eq!(std::fs::read(&dest).expect("destination"), data);
+
+    let mut pieces = 0usize;
+    while let Ok(head) = requests.try_recv() {
+        let range = head
+            .lines()
+            .find(|line| line.to_ascii_lowercase().starts_with("range:"))
+            .and_then(|line| line.split(':').nth(1))
+            .map(|value| value.trim().trim_start_matches("bytes=").to_string())
+            .unwrap_or_default();
+        let (start, end) = range
+            .split_once('-')
+            .map(|(start, end)| {
+                (
+                    start.parse::<usize>().unwrap_or(0),
+                    end.parse::<usize>().unwrap_or(0),
+                )
+            })
+            .expect("a byte range");
+        if start == 0 && end == 0 {
+            // The one-byte probe.
+            continue;
+        }
+        let span = end.saturating_sub(start) + 1;
+        assert!(
+            span <= limit,
+            "a request asked for {span} bytes, more than the {limit} limit"
+        );
+        pieces += 1;
+    }
+    assert!(
+        pieces >= 3,
+        "the long range was expected in pieces, {pieces} data request(s) were made"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[tokio::test]
 async fn a_single_range_gets_a_second_connection() {
     let data: Vec<u8> = (0..2 * 1024 * 1024u32).map(|i| (i % 251) as u8).collect();

@@ -234,8 +234,10 @@ fn share_remaining(
 pub(super) fn read_manifest(download: &Arc<Download>) -> Option<Manifest> {
     let text = std::fs::read_to_string(&download.manifest).ok()?;
     let manifest: Manifest = serde_json::from_str(&text).ok()?;
-    if !same_resource(&manifest.url, &crate::transfer::redacted(&download.current_url()))
-        || manifest.segments.is_empty()
+    if !same_resource(
+        &manifest.url,
+        &crate::transfer::redacted(&download.current_url()),
+    ) || manifest.segments.is_empty()
         || !manifest.is_consistent()
     {
         return None;

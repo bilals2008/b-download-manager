@@ -1,6 +1,6 @@
 //! Resolving a watch page: the remembered answer, the page read, and the learned throttling transforms.
 
-use super::client::{ask_player, ios_profile, vr_profile};
+use super::client::{ask_player, ios_profile, visionos_profile, vr_profile};
 use super::parse::{check_playable, digits_after, merge_failures, plan_from, text_between};
 use super::*;
 
@@ -91,6 +91,28 @@ pub(super) async fn remember(
     Ok((manifest, source))
 }
 
+/// The visitor identity a page of youtube.com carries.
+fn visitor_of(html: &str) -> Option<String> {
+    text_between(html, "\"VISITOR_DATA\":\"", '"')
+        .or_else(|| text_between(html, "\"visitorData\":\"", '"'))
+        .map(str::to_string)
+}
+
+/// Read one page of youtube.com the way the desktop browser does.
+async fn get_page(client: &reqwest::Client, url: &str) -> Result<String, YtError> {
+    let page = client
+        .get(url)
+        .header("user-agent", DESKTOP_UA)
+        .header("accept-language", "en-US,en;q=0.9")
+        .header("cookie", "CONSENT=YES+1")
+        .send()
+        .await
+        .map_err(|error| YtError::Page(error.to_string()))?;
+    page.text()
+        .await
+        .map_err(|error| YtError::Page(error.to_string()))
+}
+
 /// Read the watch page, ask each client, and keep the best answer.
 async fn read_page(id: &str, fallback_title: &str) -> Result<(Manifest, SourcePlan), YtError> {
     let client = idm_core::net::client_builder(None, None, None)
@@ -99,31 +121,45 @@ async fn read_page(id: &str, fallback_title: &str) -> Result<(Manifest, SourcePl
         .map_err(|error| YtError::Page(error.to_string()))?;
 
     // 1. Read the watch page for the visitor data and the signature timestamp.
-    let page = client
-        .get(format!("https://www.youtube.com/watch?v={id}&hl=en&gl=US"))
-        .header("user-agent", DESKTOP_UA)
-        .header("accept-language", "en-US,en;q=0.9")
-        .header("cookie", "CONSENT=YES+1")
-        .send()
-        .await
-        .map_err(|error| YtError::Page(error.to_string()))?;
-    let html = page
-        .text()
-        .await
-        .map_err(|error| YtError::Page(error.to_string()))?;
-    let visitor = text_between(&html, "\"VISITOR_DATA\":\"", '"')
-        .or_else(|| text_between(&html, "\"visitorData\":\"", '"'))
-        .ok_or(YtError::NoVisitor)?;
-    let sts = digits_after(&html, "\"STS\":").unwrap_or(DEFAULT_STS);
+    let html = get_page(
+        &client,
+        &format!("https://www.youtube.com/watch?v={id}&hl=en&gl=US"),
+    )
+    .await?;
+    let (visitor, sts) = match visitor_of(&html) {
+        Some(visitor) => (
+            visitor,
+            digits_after(&html, "\"STS\":").unwrap_or(DEFAULT_STS),
+        ),
+        // YouTube can send the watch page to its "sorry" page (HTTP 429)
+        // for an address it holds back, while the home page still answers.
+        // The visitor identity only says which client is asking, so the home
+        // page gives one the player call can use.
+        None => {
+            let home = get_page(&client, "https://www.youtube.com/?hl=en&gl=US").await?;
+            let visitor = visitor_of(&home).ok_or(YtError::NoVisitor)?;
+            let sts = digits_after(&home, "\"STS\":").unwrap_or(DEFAULT_STS);
+            idm_core::log::write(
+                "info",
+                "the watch page gave no visitor identity; the home page gave one",
+            );
+            (visitor, sts)
+        }
+    };
 
-    // 2. Ask each client in turn. iOS is first; the VR client answers when iOS
-    //    does not, so one client losing its URL rights no longer stops every
-    //    video on the page.
+    // 2. Ask each client in turn. visionOS is first: it returns plain addresses
+    //    without the throttling parameter, which download at full speed. iOS
+    //    and the VR client answer when visionOS refuses a video, so one client
+    //    losing its URL rights no longer stops every video on the page.
     let mut failures: Vec<YtError> = Vec::new();
     let mut fallback: Option<(Manifest, SourcePlan)> = None;
     let mut throttled_note = false;
-    for profile in [ios_profile(visitor), vr_profile(visitor)] {
-        let data = match ask_player(&client, id, visitor, sts, &profile).await {
+    for profile in [
+        visionos_profile(&visitor),
+        ios_profile(&visitor),
+        vr_profile(&visitor),
+    ] {
+        let data = match ask_player(&client, id, &visitor, sts, &profile).await {
             Ok(data) => data,
             Err(error) => {
                 failures.push(error);
@@ -166,4 +202,22 @@ async fn read_page(id: &str, fallback_title: &str) -> Result<(Manifest, SourcePl
         return Ok(answer);
     }
     Err(merge_failures(failures))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visitor_of;
+
+    #[test]
+    fn the_visitor_identity_is_read_in_both_spellings() {
+        assert_eq!(
+            visitor_of(r#"x"VISITOR_DATA":"abc_123",y"#).as_deref(),
+            Some("abc_123")
+        );
+        assert_eq!(
+            visitor_of(r#"x"visitorData":"def-456",y"#).as_deref(),
+            Some("def-456")
+        );
+        assert_eq!(visitor_of("<html>sorry</html>"), None);
+    }
 }

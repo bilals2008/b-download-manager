@@ -1,4 +1,4 @@
-use super::client::{ios_profile, vr_profile};
+use super::client::{ios_profile, visionos_profile, vr_profile};
 use super::parse::{
     check_playable, codec_of, digits_after, merge_failures, plan_from, player_version, text_between,
 };
@@ -69,8 +69,14 @@ fn a_page_value_is_read_without_a_regex() {
 
 #[test]
 fn a_fallback_client_names_itself() {
+    let visionos = visionos_profile("Cgtabc");
     let ios = ios_profile("Cgtabc");
     let vr = vr_profile("Cgtabc");
+    // visionOS is the primary client: it answers with plain addresses that
+    // carry no throttling parameter.
+    assert_eq!(visionos.player_client["clientName"], "VISIONOS");
+    assert_eq!(visionos.player_client["visitorData"], "Cgtabc");
+    assert_eq!(visionos.client_name, Some("101"));
     assert_eq!(ios.player_client["clientName"], "iOS");
     assert!(ios.client_name.is_some());
     assert_eq!(vr.player_client["clientName"], "ANDROID_VR");

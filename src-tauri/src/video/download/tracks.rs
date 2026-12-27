@@ -397,8 +397,9 @@ pub(super) async fn run_files(
 
     // The picture and the sound are two different signed addresses, so fetching
     // them at the same time is two requests to two addresses — not two requests
-    // to one. Each still uses a single connection, which is what keeps either
-    // address from being refused (see `media::youtube::one_connection_only`).
+    // to one. Each track uses the connection count the reader chose. The
+    // engine bounds each YouTube request to a short range, so no single
+    // response grows long enough for the server to pace it.
     run_pair(
         app,
         job.id,

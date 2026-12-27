@@ -37,6 +37,9 @@ struct Beat {
     /// Bytes and moment of the newest sample.
     bytes: u64,
     at: Instant,
+    /// When the connection was first seen. A rate over less than a full
+    /// window says nothing about a connection that has only just started.
+    since: Instant,
 }
 
 /// What each connection of a download has taken, and when.
@@ -74,6 +77,7 @@ impl Watch {
                         window_at: now,
                         bytes: downloaded,
                         at: now,
+                        since: now,
                     },
                 );
             }
@@ -117,6 +121,23 @@ impl Watch {
             })
             .collect()
     }
+
+    /// The rates of the connections that have been watched for a full window.
+    ///
+    /// The supervisor judges a connection only on these: a connection that
+    /// sent its first bytes half a second ago has no window yet, and calling
+    /// it slow would hand its tail over while it is still warming up.
+    pub fn settled_rates(&mut self, now: Instant) -> HashMap<u32, f64> {
+        let settled: Vec<u32> = self
+            .beats
+            .iter()
+            .filter(|(_, beat)| now.saturating_duration_since(beat.since) >= WINDOW)
+            .map(|(id, _)| *id)
+            .collect();
+        let mut rates = self.rates(now);
+        rates.retain(|id, _| settled.contains(id));
+        rates
+    }
 }
 
 /// The median of a list of rates.
@@ -137,8 +158,10 @@ fn median(mut rates: Vec<f64>) -> Option<f64> {
 ///
 /// A range is a candidate when it still has a worthwhile tail (`MIN_SPLIT`),
 /// when at least [`MIN_MOVING`] other ranges are moving, and when its own rate
-/// is below [`STALLED_SHARE`] of their median. A range that has not been seen
-/// moving at all is the strongest candidate of all.
+/// is below [`STALLED_SHARE`] of their median. A range that has not delivered
+/// a byte yet has no rate at all and is not called stalled: its connection is
+/// still opening and has not had a chance to move. A range that ran and then
+/// stopped reads as zero after its window and is found.
 pub fn stalled(segments: &[Segment], rates: &HashMap<u32, f64>) -> Option<u32> {
     let unfinished: Vec<&Segment> = segments
         .iter()
@@ -163,7 +186,10 @@ pub fn stalled(segments: &[Segment], rates: &HashMap<u32, f64>) -> Option<u32> {
         let Some(benchmark) = median(others) else {
             continue;
         };
-        let rate = rates.get(&candidate.id).copied().unwrap_or(0.0);
+        // No sample yet means the connection is still opening, not stalled.
+        let Some(rate) = rates.get(&candidate.id).copied() else {
+            continue;
+        };
         if rate <= benchmark * STALLED_SHARE
             && (best.is_none() || rate < best.map(|b| b.1).unwrap_or(f64::MAX))
         {
@@ -180,11 +206,13 @@ pub fn stalled(segments: &[Segment], rates: &HashMap<u32, f64>) -> Option<u32> {
 /// has a worthwhile tail left and lags the others. `None` when every range is
 /// moving at much the same rate, because splitting then buys nothing.
 pub fn lagging(segments: &[Segment], rates: &HashMap<u32, f64>) -> Option<u32> {
+    // Only ranges with a rate sample count: a range still opening is not slow.
     let moving: Vec<&Segment> = segments
         .iter()
         .filter(|segment| !segment.done())
         .filter(|segment| segment.end != crate::segmenter::UNKNOWN_END)
         .filter(|segment| segment.len().saturating_sub(segment.downloaded) >= MIN_SPLIT)
+        .filter(|segment| rates.contains_key(&segment.id))
         .collect();
     if moving.len() < 2 {
         return None;
@@ -250,6 +278,30 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_that_has_not_sent_a_byte_yet_is_not_stalled() {
+        let segments = vec![
+            segment(0, 0, 8 * MIN_SPLIT, MIN_SPLIT),
+            segment(1, 8 * MIN_SPLIT, 16 * MIN_SPLIT, MIN_SPLIT),
+            segment(2, 16 * MIN_SPLIT, 24 * MIN_SPLIT, 0),
+        ];
+        // Range 2 is still opening: it has no rate sample at all.
+        let moving = rates(&[(0, 1_000_000.0), (1, 1_200_000.0)]);
+        assert_eq!(stalled(&segments, &moving), None);
+    }
+
+    #[test]
+    fn a_connection_that_has_not_sent_a_byte_yet_is_not_rebalanced() {
+        let segments = vec![
+            segment(0, 0, 8 * MIN_SPLIT, MIN_SPLIT),
+            segment(1, 8 * MIN_SPLIT, 16 * MIN_SPLIT, MIN_SPLIT),
+            segment(2, 16 * MIN_SPLIT, 24 * MIN_SPLIT, 0),
+        ];
+        // Range 2 is still opening, so the two moving ranges are left alone.
+        let moving = rates(&[(0, 2_000_000.0), (1, 1_800_000.0)]);
+        assert_eq!(lagging(&segments, &moving), None);
+    }
+
+    #[test]
     fn two_connections_are_never_enough_to_call_one_stalled() {
         let segments = vec![
             segment(0, 0, 8 * MIN_SPLIT, MIN_SPLIT),
@@ -299,6 +351,21 @@ mod tests {
         ];
         let moving = rates(&[(0, 1_000_000.0), (1, 900_000.0)]);
         assert_eq!(lagging(&segments, &moving), None);
+    }
+
+    #[test]
+    fn a_connection_younger_than_a_window_is_not_judged() {
+        let mut watch = Watch::new();
+        let start = Instant::now();
+        watch.record_at(0, 0, start);
+        watch.record_at(0, 10_000, start + Duration::from_millis(500));
+        // Half a second of history is not a window.
+        assert!(watch
+            .settled_rates(start + Duration::from_secs(1))
+            .is_empty());
+        // After a full window the rate is read over that window.
+        let rates = watch.settled_rates(start + WINDOW);
+        assert_eq!(rates.get(&0).copied(), Some(2_500.0));
     }
 
     #[test]

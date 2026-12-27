@@ -196,15 +196,20 @@ fn query_values(entry: &str) -> Option<HashMap<String, String>> {
     (!values.is_empty()).then_some(values)
 }
 
+/// The most bytes one range request to YouTube's media servers should ask for.
+///
+/// googlevideo serves a bounded range at line speed, but paces any single
+/// response longer than about 12 MB down to a trickle. Ten megabytes is the
+/// size yt-dlp's own downloader asks for, for the same reason; 8 MiB leaves
+/// room under that cliff and divides evenly.
+pub const RANGE_REQUEST_LIMIT: u64 = 8 * 1024 * 1024;
+
 /// Whether an address belongs to YouTube's media servers.
 ///
-/// Those servers accept one request at a time on a signed address: a second
-/// connection opened on the same address while the first is still running is
-/// refused with `403`, which is exactly what a track fetched in parallel used
-/// to look like — the first range answered and every other one was refused,
-/// even on a freshly resolved page and a healthy network. The bytes are the
-/// same either way, so such a track is fetched one connection at a time.
-pub fn one_connection_only(url: &str) -> bool {
+/// Those servers accept parallel range requests on one signed address. What
+/// they do pace is one long response, which is why the engine asks a YouTube
+/// address in bounded chunks (see [`range_request_limit`]).
+pub fn is_media_url(url: &str) -> bool {
     let Ok(url) = Url::parse(url) else {
         return false;
     };
@@ -214,6 +219,13 @@ pub fn one_connection_only(url: &str) -> bool {
     }
     // A media address served through another host keeps the player's path.
     url.path().ends_with("/videoplayback")
+}
+
+/// The largest range a single request to `url` may ask for, when the host
+/// paces long responses. `None` for every other host: its ranges are asked
+/// for as they are.
+pub fn range_request_limit(url: &str) -> Option<u64> {
+    is_media_url(url).then_some(RANGE_REQUEST_LIMIT)
 }
 
 #[cfg(test)]
@@ -267,20 +279,25 @@ mod tests {
     }
 
     #[test]
-    fn a_youtube_media_address_takes_one_connection() {
+    fn a_youtube_media_address_asks_in_bounded_chunks() {
         // Every googlevideo edge, including a mirror served from the manifest
-        // host, refuses a second simultaneous request on one signed address.
-        assert!(one_connection_only(
-            "https://rr6---sn-1vob-aixe.googlevideo.com/videoplayback?itag=160&sig=a"
-        ));
-        assert!(one_connection_only(
-            "https://manifest.googlevideo.com/api/manifest/hls_variant/itag/0"
-        ));
-        assert!(one_connection_only(
-            "https://cdn.example.org/videoplayback?itag=18"
-        ));
-        // An ordinary file still uses every connection the reader allowed.
-        assert!(!one_connection_only("https://example.org/video.mp4"));
-        assert!(!one_connection_only("not a url"));
+        // host, paces one long response; its requests are kept under the cliff.
+        assert_eq!(
+            range_request_limit(
+                "https://rr6---sn-1vob-aixe.googlevideo.com/videoplayback?itag=160&sig=a"
+            ),
+            Some(RANGE_REQUEST_LIMIT)
+        );
+        assert_eq!(
+            range_request_limit("https://manifest.googlevideo.com/api/manifest/hls_variant/itag/0"),
+            Some(RANGE_REQUEST_LIMIT)
+        );
+        assert_eq!(
+            range_request_limit("https://cdn.example.org/videoplayback?itag=18"),
+            Some(RANGE_REQUEST_LIMIT)
+        );
+        // An ordinary file keeps its whole range in one request.
+        assert_eq!(range_request_limit("https://example.org/video.mp4"), None);
+        assert_eq!(range_request_limit("not a url"), None);
     }
 }
