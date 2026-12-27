@@ -10,6 +10,35 @@ edit one before its release ships if a bullet needs better words.
 
 ---
 
+## [2.3.0] - 28 December 2026
+
+### Added
+
+- **torrents:** Limit active torrents, add queue priority and show recheck progress
+- **site:** Redesign site with calm utility style, new fonts and theme-aware footer
+- **app:** Harden phone remote control with sessions, lockout and LAN checks
+- **app:** Add RSS auto-download, fresh-link resume, remote control, finish actions and backup
+- **app:** Add command palette, insights, live speed graph and status filter header
+- **site:** Add a live app theme gallery
+- **site:** Film light and dark feature stills
+- **site:** Rebuild the hero and download sheet with platform buttons
+- **site:** Restyle the shared components and docs header
+- **site:** Switch the site to a waybill palette and Archivo type
+
+### Changed
+
+- Update README, roadmap, What's New and site hero for 2.3.0
+
+### Fixed
+
+- **downloads:** Stop stalling video tails and unblock YouTube page reads
+- **site:** Round the right corners of the hero split button
+- **app:** Polish idle speed graph and insights window focus
+- **site:** Link announcement download to the direct release file
+- **site:** Point every download button at the direct release file
+- **site:** Resolve release assets when the GitHub API is rate limited
+
+
 ## [2.2.1] - 9 December 2026
 
 ### Added

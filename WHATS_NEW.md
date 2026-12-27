@@ -8,19 +8,30 @@
   section for its own version, and the release page uses the same words.
 -->
 
-## 2.3.0 - 27 December 2026
+## 2.3.0 - 28 December 2026
 
-### Torrents wait their turn
+### Torrents
 
-- Only a set number of torrents run at the same time now, and the rest wait in a queue until a place is free. Choose how many in Settings → BitTorrent; zero means no limit.
-- A waiting torrent can be given a higher or lower priority, and the torrent you care about starts first.
-- While the app checks a torrent's files, the torrent window shows how much of the check is done.
-- Your saved torrent limits apply as soon as the app opens.
+- Only a set number of torrents run at the same time now, and the rest wait in a queue by priority. Choose the number in Settings → BitTorrent.
+- While the app checks a torrent's files, the window shows how far it has got, and your torrent limits apply as soon as the app opens.
 
 ### Videos
 
-- YouTube videos that ask for a sign-in check download again, because the app now finds what it needs from YouTube's home page.
-- Video and sound download faster, because each piece asked for from YouTube is kept short.
+- YouTube videos that ask for a sign-in check download again, and video downloads no longer slow to a stop near the end.
+
+### Feeds and links
+
+- Downloads → RSS auto-download… follows feeds by itself, and a dead link can be replaced with a fresh one for the same file, keeping the bytes already saved.
+
+### Your phone and settings
+
+- Phone remote control is back in Settings → Advanced: open the page on a phone on your own network to add links and control downloads.
+- Settings → Advanced can back up and restore your settings, rules, categories and feeds in one file, and Settings → Downloads chooses what happens when every download finishes.
+
+### The window and the site
+
+- The window gains a command palette on Ctrl+K and a live speed graph in the status bar.
+- The website has a new look, with a gallery that shows every app theme in place.
 
 ## 2.2.1 - 9 December 2026
 
