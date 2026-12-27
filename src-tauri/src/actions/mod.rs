@@ -325,7 +325,10 @@ pub fn start(
         category = Some(rule.category.clone());
     }
     if !rule.rename.is_empty() {
-        if let Some(name) = dest.file_name().map(|name| name.to_string_lossy().to_string()) {
+        if let Some(name) = dest
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+        {
             let renamed = crate::rules::rename_file(&name, &rule.rename, &url);
             dest.set_file_name(renamed);
         }
@@ -486,12 +489,7 @@ pub fn set_meta(
 /// it was started with. The folder, the category and the parts stay as they
 /// are; the engine probes the new link and decides whether the old bytes can
 /// still be used.
-pub fn renew_link(
-    app: &AppHandle,
-    state: &AppState,
-    id: u64,
-    url: String,
-) -> Result<(), String> {
+pub fn renew_link(app: &AppHandle, state: &AppState, id: u64, url: String) -> Result<(), String> {
     let download = state.get(id).ok_or("unknown download")?;
     match download.status() {
         Status::Running | Status::Queued => {
@@ -501,8 +499,7 @@ pub fn renew_link(
         _ => {}
     }
     let url = url.trim();
-    if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("ftp://"))
-    {
+    if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("ftp://")) {
         return Err("the URL must start with http://, https:// or ftp://.".to_string());
     }
     let source = idm_core::transfer::Source::parse(

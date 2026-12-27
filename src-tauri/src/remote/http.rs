@@ -99,12 +99,18 @@ pub(super) fn read_request(
             return Err(("400 Bad Request", "A request header is not valid."));
         };
         let name = name.trim().to_ascii_lowercase();
-        if name.is_empty() || !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         {
             return Err(("400 Bad Request", "A request header name is not valid."));
         }
         let value = value.trim();
-        if value.bytes().any(|byte| byte == 0 || byte == b'\r' || byte == b'\n') {
+        if value
+            .bytes()
+            .any(|byte| byte == 0 || byte == b'\r' || byte == b'\n')
+        {
             return Err(("400 Bad Request", "A request header value is not valid."));
         }
         if name == "transfer-encoding" {
@@ -137,9 +143,12 @@ pub(super) fn read_request(
     }
     let body_start = header_end + 4;
     while data.len() < body_start + content_length {
-        let read = stream
-            .read(&mut chunk)
-            .map_err(|_| ("408 Request Timeout", "The request body did not arrive in time."))?;
+        let read = stream.read(&mut chunk).map_err(|_| {
+            (
+                "408 Request Timeout",
+                "The request body did not arrive in time.",
+            )
+        })?;
         if read == 0 {
             return Err(("400 Bad Request", "The request body ended early."));
         }

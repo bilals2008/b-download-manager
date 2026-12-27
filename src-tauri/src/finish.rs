@@ -36,7 +36,9 @@ pub struct FinishSettings {
 pub(crate) fn finish_settings(state: State<'_, AppState>) -> FinishSettings {
     let prefs = state.preferences();
     FinishSettings {
-        action: sanitize_action(&prefs.finish_action).unwrap_or("none").to_string(),
+        action: sanitize_action(&prefs.finish_action)
+            .unwrap_or("none")
+            .to_string(),
         command: prefs.finish_command,
     }
 }
@@ -101,8 +103,7 @@ pub fn on_completed(app: &AppHandle, id: u64) {
         // Another download still moving or waiting in the queue means the
         // batch is not finished yet.
         let busy = state.list().iter().any(|download| {
-            download.id != id
-                && matches!(download.status(), Status::Running | Status::Queued)
+            download.id != id && matches!(download.status(), Status::Running | Status::Queued)
         });
         if busy {
             return;
@@ -139,7 +140,9 @@ fn perform(app: &AppHandle, action: &str, command: &str) {
                 }
                 #[cfg(not(windows))]
                 {
-                    std::process::Command::new("sh").args(["-c", command]).spawn()
+                    std::process::Command::new("sh")
+                        .args(["-c", command])
+                        .spawn()
                 }
             };
             if let Err(error) = result {
@@ -162,9 +165,7 @@ fn spawn_power(action: &str) {
         "sleep" => std::process::Command::new("rundll32.exe")
             .args(["powrprof.dll,SetSuspendState", "0,1,0"])
             .spawn(),
-        "hibernate" => std::process::Command::new("shutdown")
-            .args(["/h"])
-            .spawn(),
+        "hibernate" => std::process::Command::new("shutdown").args(["/h"]).spawn(),
         "shutdown" => std::process::Command::new("shutdown")
             .args([
                 "/s",
@@ -178,9 +179,15 @@ fn spawn_power(action: &str) {
     };
     #[cfg(not(windows))]
     let result = match action {
-        "sleep" => std::process::Command::new("systemctl").args(["suspend"]).spawn(),
-        "hibernate" => std::process::Command::new("systemctl").args(["hibernate"]).spawn(),
-        "shutdown" => std::process::Command::new("shutdown").args(["-h", "+1"]).spawn(),
+        "sleep" => std::process::Command::new("systemctl")
+            .args(["suspend"])
+            .spawn(),
+        "hibernate" => std::process::Command::new("systemctl")
+            .args(["hibernate"])
+            .spawn(),
+        "shutdown" => std::process::Command::new("shutdown")
+            .args(["-h", "+1"])
+            .spawn(),
         _ => return,
     };
     if let Err(error) = result {

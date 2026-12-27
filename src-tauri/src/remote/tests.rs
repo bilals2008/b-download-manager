@@ -134,8 +134,12 @@ fn wrong_tokens_lock_the_peer_out_and_requests_are_rate_limited() {
     assert!(wait.is_some());
     assert!(wait.unwrap() > 0);
     // Still locked near the end, open again after the lock window.
-    assert!(guard.login_wait(peer, start + LOGIN_LOCK - Duration::from_secs(1)).is_some());
-    assert!(guard.login_wait(peer, start + LOGIN_LOCK + Duration::from_secs(1)).is_none());
+    assert!(guard
+        .login_wait(peer, start + LOGIN_LOCK - Duration::from_secs(1))
+        .is_some());
+    assert!(guard
+        .login_wait(peer, start + LOGIN_LOCK + Duration::from_secs(1))
+        .is_none());
 
     let mut guard = Guard::new();
     for _ in 0..RATE_MAX {
